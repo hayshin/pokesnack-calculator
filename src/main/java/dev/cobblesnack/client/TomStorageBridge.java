@@ -86,8 +86,13 @@ public final class TomStorageBridge {
             Class var11 = var10.getParameterTypes()[2];
             Object var12 = actionProxy(var11, () -> openCalculator(var0, var1));
             Object var13 = var10.newInstance(var7, var8, var12);
+            Method var14 = Arrays.stream(var9.getMethods())
+               .filter(var0x -> var0x.getName().equals("anchorRightOf") && var0x.getParameterCount() == 2)
+               .findFirst()
+               .orElseThrow();
             addDrawableChild(var1, var13);
-         } catch (Throwable var14) {
+            var14.invoke(var13, var1, var2);
+         } catch (Throwable var15) {
          }
       }
    }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+
+- Anchored the CobbleSnack launcher to the right side of the Campfire Pot and supported Tom's Storage terminals.
+- Kept the launcher visible and correctly positioned when a Tom's Storage terminal changes size and rebuilds its controls.
+
 ## 1.0.1
 
 - Fixed valid structure results being hidden when a Pokémon also had an unavailable ordinary route.

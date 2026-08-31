@@ -46,10 +46,12 @@ public final class CobbleSnackClient implements ClientModInitializer {
       ScreenEvents.AFTER_INIT.register((AfterInit)(client, screen, scaledWidth, scaledHeight) -> {
          TomStorageBridge.installTerminalOpenButton(client, screen, scaledWidth, scaledHeight);
          if (isCobblemonPotScreen(screen)) {
-            int x = Math.min(scaledWidth - 106, scaledWidth / 2 + 92);
             int y = Math.max(6, scaledHeight / 2 - 84);
-            PokeSnackIconButton calculatorButton = new PokeSnackIconButton(x, y, button -> client.setScreen(new SnackCalculatorScreen(screen)));
+            PokeSnackIconButton calculatorButton = new PokeSnackIconButton(
+               4, y, button -> client.setScreen(new SnackCalculatorScreen(screen))
+            );
             Screens.getButtons(screen).add(calculatorButton);
+            calculatorButton.anchorRightOf(screen, scaledWidth);
          }
       });
    }
