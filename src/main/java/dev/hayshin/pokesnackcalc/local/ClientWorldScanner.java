@@ -170,7 +170,8 @@ public final class ClientWorldScanner {
 
    /**
     * Pokémon in the 3×3-chunk box Cobblemon counts toward the spawn cap ({@code Spawner.calculateSpawnActionsForArea}).
-    * The client can't tell owned or busy Pokémon apart, which the server doesn't count, so this is an upper bound.
+    * The server counts every Pokémon entity there, owned and sent-out ones included (only entities saved with
+    * {@code CountsTowardsSpawnCap: false} are skipped), so this matches what it sees.
     */
    public static int nearbyPokemon(MinecraftClient client, BlockPos center) {
       Identifier pokemon = Identifier.of("cobblemon", "pokemon");

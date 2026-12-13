@@ -2383,9 +2383,10 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       lines.add("NOTE|Inside structure: " + StructureChoices.label(this.localStructure));
-      int spawnCap = (int)Math.round(9 * Math.max(1.0, config.pokemonPerChunk()));
+      int spawnCap = (int)Math.ceil(9 * Math.max(1.0, config.pokemonPerChunk()));
       if (nearbyPokemon >= spawnCap) {
-         lines.add("NOTE|" + nearbyPokemon + " Pokémon are nearby. Snacks stop spawning while " + spawnCap + "+ wild Pokémon are within ~24 blocks (your own don't count).");
+         lines.add("NOTE|" + nearbyPokemon + " Pokémon are nearby. Snacks stop spawning while " + spawnCap
+            + "+ Pokémon are within ~24 blocks, your own sent-out ones included." + SKY_PLATFORM_TIP);
       }
 
       if (targetName != null) {
@@ -2457,6 +2458,9 @@ public final class SnackCalculatorScreen extends Screen {
       );
    }
 
+   /** Spawn zones from the player's own spawner search only ±maxVerticalCorrectionBlocks (64) for ground. */
+   private static final String SKY_PLATFORM_TIP = " Tip: build a small dirt or grass platform (about 15×15) more than 64 blocks above all nearby ground and stand by the snack; wild Pokémon can't spawn around you there. Spawns that need caves or no sky won't work on it.";
+
    /** Explains Cobblemon's entity gap and names the mobs to move, kill or recall. */
    private static String blockerText(LocalSnapshot snapshot, SnackConfig config) {
       List<LocalSnapshot.Blocker> blockers = snapshot.blockers();
@@ -2470,11 +2474,12 @@ public final class SnackCalculatorScreen extends Screen {
          : "Some spots are blocked: ";
       return String.format(
          Locale.ROOT,
-         "%sCobblemon skips spawn spots within %.0f blocks of any mob (minimumDistanceBetweenEntities in Cobblemon's main.json). Blocking, by distance from the snack and spots blocked: %s%s. Your own sent-out Pokémon count too; other players count if you're the nearest player.",
+         "%sCobblemon skips spawn spots within %.0f blocks of any mob (minimumDistanceBetweenEntities in Cobblemon's main.json). Blocking, by distance from the snack and spots blocked: %s%s. Your own sent-out Pokémon count too; other players count if you're the nearest player.%s",
          lead,
          config.minimumDistanceBetweenEntities(),
          names,
-         more
+         more,
+         SKY_PLATFORM_TIP
       );
    }
 
