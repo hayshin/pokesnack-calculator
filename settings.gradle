@@ -9,4 +9,4 @@ pluginManagement {
     }
 }
 
-rootProject.name = "CobbleSnack"
+rootProject.name = "pokesnack-calculator"

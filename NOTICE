@@ -1,13 +1,15 @@
-CobbleSnack
-Copyright (c) 2026 Arseeus2
+PokeSnack Calculator Cobblemon
+Copyright (c) 2026 hayshin
 
-CobbleSnack's source code is licensed under the MIT License. See LICENSE.
+This project is a fork of CobbleSnack by Arseeus2
+(https://github.com/Arseeus2/CobbleSnack, https://modrinth.com/mod/cobblesnack),
+used under the MIT License. See LICENSE.
 
 The bundled E19-style minimap sprites are derived from resources distributed
 under the Mozilla Public License 2.0. Their license and attribution notice are
 included at:
 
-src/main/resources/META-INF/licenses/cobblesnack/LICENSE_E19_MPL-2.0.txt
-src/main/resources/META-INF/licenses/cobblesnack/NOTICE_E19_MINIMAP_ICONS.txt
+src/main/resources/META-INF/licenses/pokesnack_calculator/LICENSE_E19_MPL-2.0.txt
+src/main/resources/META-INF/licenses/pokesnack_calculator/NOTICE_E19_MINIMAP_ICONS.txt
 
 Those sprite files remain subject to their original license.

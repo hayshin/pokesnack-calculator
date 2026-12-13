@@ -9,3 +9,9 @@ out/
 *.log
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
+
+# devenv and direnv
+.devenv*
+devenv.local.nix
+devenv.local.yaml
+.direnv/

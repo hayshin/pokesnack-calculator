@@ -43,7 +43,7 @@ java {
 
 jar {
     from("LICENSE") {
-        rename { "LICENSE_cobblesnack" }
+        rename { "LICENSE_pokesnack_calculator" }
     }
 }
 

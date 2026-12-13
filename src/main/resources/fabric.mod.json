@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "id": "cobblesnack",
+  "id": "pokesnack_calculator",
   "version": "${version}",
-  "name": "CobbleSnack",
-  "description": "Client-side Poké Snack spawn calculator and optimizer for Cobblemon/Cobbleverse.",
+  "name": "PokeSnack Calculator Cobblemon",
+  "description": "Client-side Poké Snack calculator for Cobblemon and Cobbleverse: finds the best seasonings for a target Pokémon using Cobblemon's real spawn math. Fork of CobbleSnack by Arseeus2.",
   "authors": [
-    "Arseeus2"
+    "hayshin"
   ],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "dev.cobblesnack.client.CobbleSnackClient"
+      "dev.hayshin.pokesnackcalc.client.PokeSnackCalcClient"
     ]
   },
   "depends": {
@@ -23,5 +23,11 @@
   "suggests": {
     "cobblemon": ">=1.7.0",
     "toms_storage": "*"
+  },
+  "contributors": [
+    "Arseeus2 (original CobbleSnack)"
+  ],
+  "contact": {
+    "sources": "https://forgejo.hayshin.dev/TODO/pokesnack-calculator"
   }
 }
