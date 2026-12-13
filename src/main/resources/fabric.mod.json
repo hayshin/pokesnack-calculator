@@ -3,7 +3,7 @@
   "id": "pokesnack_calculator",
   "version": "${version}",
   "name": "PokeSnack Calculator Cobblemon",
-  "description": "Client-side Poké Snack calculator for Cobblemon and Cobbleverse: finds the best seasonings for a target Pokémon using Cobblemon's real spawn math. Fork of CobbleSnack by Arseeus2.",
+  "description": "Client-side Poké Snack calculator for Cobblemon and Cobbleverse. Finds the best seasonings and location for a Pokémon. Fork of CobbleSnack by Arseeus2.",
   "authors": [
     "hayshin"
   ],

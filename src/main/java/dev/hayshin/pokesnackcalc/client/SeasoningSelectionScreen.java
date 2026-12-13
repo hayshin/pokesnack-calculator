@@ -56,7 +56,7 @@ public final class SeasoningSelectionScreen extends Screen {
    }
 
    private SeasoningSelectionScreen(Screen parent, Set<String> excluded, Consumer<Set<String>> onExclusionsChanged) {
-      super(Text.literal("Exclude ingredients from best-snack search (click to toggle)"));
+      super(Text.literal("Excluded ingredients (click to toggle)"));
       this.parent = parent;
       this.selected = Seasoning.NONE;
       this.onSelected = null;

@@ -227,10 +227,7 @@ public final class SnackCalculatorScreen extends Screen {
       this.rightPanelWidth = Math.max(1, this.uiWidth - this.leftPanelWidth - 12);
       if (this.outputLines.isEmpty()) {
          this.statusLine = PerformanceWarmup.species().size() + " Pokémon detected";
-         this.outputLines = List.of(
-            "Select seasonings and a biome to simulate a snack.",
-            "Or select a Pokémon and click Calculate best PokéSnack to auto-fill the best recipe and biome."
-         );
+         this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
       }
 
       int number3 = this.uiTop + 18;
@@ -458,8 +455,8 @@ public final class SnackCalculatorScreen extends Screen {
       if (this.selectedBiomeId != null && !this.availableBiomes.contains(this.selectedBiomeId)) {
          this.selectedBiomeId = null;
          if (this.hasComputedResults()) {
-            this.statusLine = "Saved biome is not available in this world/server.";
-            this.outputLines = List.of("Your Pokémon and seasonings were kept. Calculate again for an accessible location.");
+            this.statusLine = "Saved biome isn't in this world";
+            this.outputLines = List.of("Calculate again to find a location here.");
             this.resultsScrollOffset = 0;
          }
       }
@@ -471,10 +468,7 @@ public final class SnackCalculatorScreen extends Screen {
 
       if (this.statusLine.isBlank() && !this.restoredRememberedState) {
          this.statusLine = index.browserSpecies().size() + " wild Pokémon detected";
-         this.outputLines = List.of(
-            "Select seasonings and a biome to simulate a snack.",
-            "Or select a Pokémon and click Calculate best PokéSnack to auto-fill the best seasonings and biome."
-         );
+         this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
       }
 
       if (!value.isEmpty()) {
@@ -670,10 +664,7 @@ public final class SnackCalculatorScreen extends Screen {
          this.selectedSpawnForm = null;
          this.refreshAvailableBiomes();
          this.statusLine = PerformanceWarmup.species().size() + " Pokémon detected";
-         this.outputLines = List.of(
-            "Select seasonings and a biome to simulate a snack.",
-            "Or select a Pokémon and click Calculate best PokéSnack to auto-fill the best recipe and biome."
-         );
+         this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
          this.refreshButtonLabels();
          this.rebuildMainPokemonFilter();
          this.saveRememberedState();
@@ -1522,7 +1513,7 @@ public final class SnackCalculatorScreen extends Screen {
                      16777045,
                      number,
                      1.1F,
-                     List.of("Target odds", "Chance that one spawn attempt is this Pokémon.", "Attempts whose rarity bucket has no spawn here produce nothing.")
+                     List.of("Chance that one spawn attempt is this Pokémon.")
                   );
                   break;
                case "STRUCTURECHANCE":
@@ -1556,7 +1547,7 @@ public final class SnackCalculatorScreen extends Screen {
                      16777045,
                      number,
                      1.1F,
-                     List.of("Expected target spawns", "Chance per attempt divided by the time between attempts.", "Real results vary a lot from snack to snack.")
+                     List.of("Chance per attempt ÷ time between attempts. Real results vary a lot.")
                   );
                   break;
                case "ASSUME":
@@ -1609,7 +1600,7 @@ public final class SnackCalculatorScreen extends Screen {
                         8454016,
                         number,
                         1.0F,
-                        List.of("This route is more common when these rules are true.", "The shown odds do not assume this boost.")
+                        List.of("Spawns more often when these hold. Not counted in the odds.")
                      );
                   }
 
@@ -1621,7 +1612,7 @@ public final class SnackCalculatorScreen extends Screen {
                         16755200,
                         number,
                         1.0F,
-                        List.of("This route is less common when these rules are true.")
+                        List.of("Spawns less often when these hold.")
                      );
                   }
                   break;
@@ -1695,7 +1686,7 @@ public final class SnackCalculatorScreen extends Screen {
             flag = true;
          }
 
-         List list = number3 < 0 ? List.of() : List.of("Click the number to use this alternative.");
+         List list = number3 < 0 ? List.of() : List.of("Click the number to use it.");
          resultVisualLines.add(new SnackCalculatorScreen.ResultVisualLine(value3, number, 1.0F, List.of(), -1, -1, list, number3 < 0 ? null : text2, number3, number4));
       }
    }
@@ -1783,10 +1774,8 @@ public final class SnackCalculatorScreen extends Screen {
          this.selectedBiomeId = null;
       }
 
-      this.statusLine = species.displayName() + " • " + this.availableBiomes.size() + " viable biome(s)";
-      this.outputLines = List.of(
-         "Click Calculate best PokéSnack to auto-fill the best seasonings and biome.", "Or pick seasonings manually and simulate them in a biome."
-      );
+      this.statusLine = species.displayName() + " • " + this.availableBiomes.size() + " biomes";
+      this.outputLines = List.of("Press Calculate best PokéSnack.");
       this.resultsScrollOffset = 0;
       this.refreshButtonLabels();
       this.rebuildMainPokemonFilter();
@@ -1795,7 +1784,7 @@ public final class SnackCalculatorScreen extends Screen {
    private void openBiomePicker() {
       MinecraftClient instance = MinecraftClient.getInstance();
       if (instance.world == null) {
-         this.statusLine = "Join a world/server first so the synced biome registry is available.";
+         this.statusLine = "Join a world first.";
       } else {
          if (this.availableBiomes.isEmpty()) {
             this.refreshAvailableBiomes();
@@ -1839,7 +1828,7 @@ public final class SnackCalculatorScreen extends Screen {
          if (!key.isEmpty()) {
             String value = ((RegistryKey)key.get()).getValue().toString();
             if (this.selectedPokemon != null && !this.availableBiomes.contains(value)) {
-               this.statusLine = this.selectedPokemon.displayName() + " has no viable Poké Snack spawn route in your current biome.";
+               this.statusLine = this.selectedPokemon.displayName() + " can't spawn from a snack in this biome.";
             } else {
                this.selectedBiomeId = value;
                this.statusLine = "Using current biome: " + BiomeCatalog.friendlyName(value);
@@ -1849,7 +1838,7 @@ public final class SnackCalculatorScreen extends Screen {
             }
          }
       } else {
-         this.statusLine = "Join a world/server first.";
+         this.statusLine = "Join a world first.";
       }
    }
 
@@ -1881,7 +1870,7 @@ public final class SnackCalculatorScreen extends Screen {
          && this.hasComputedResults()
          && !this.outputLines.stream().anyMatch(item -> item != null && item.startsWith("STALE|"))) {
          ArrayList arrayList = new ArrayList();
-         arrayList.add("STALE|Ingredients changed — simulate or calculate again to update these results.");
+         arrayList.add("STALE|Ingredients changed. Simulate or calculate again.");
          arrayList.addAll(this.outputLines);
          this.outputLines = List.copyOf(arrayList);
          this.statusLine = "Results are out of date";
@@ -1901,7 +1890,7 @@ public final class SnackCalculatorScreen extends Screen {
             }
 
             if (!keepBiome && !this.availableBiomes.contains(value2)) {
-               this.statusLine = "That alternative's biome is no longer available. Recalculate to refresh the results.";
+               this.statusLine = "That biome isn't available anymore. Calculate again.";
             } else {
                Seasoning[] seasonings = new Seasoning[]{Seasoning.NONE, Seasoning.NONE, Seasoning.NONE};
                String[] texts = parts[2].split(",", -1);
@@ -1918,8 +1907,8 @@ public final class SnackCalculatorScreen extends Screen {
                this.rememberCurrentResultIngredients();
                this.outputLines = this.outputLines.stream().filter(item -> item == null || !item.startsWith("STALE|")).toList();
                this.statusLine = keepBiome
-                  ? "Applied snack #" + text2 + " • Simulate here again to see its spawns"
-                  : "Applied alternative #" + text2 + " • " + BiomeCatalog.friendlyName(value2);
+                  ? "Using snack #" + text2 + ". Press Simulate here to see its spawns."
+                  : "Using alternative #" + text2 + " in " + BiomeCatalog.friendlyName(value2);
                this.refreshButtonLabels();
                this.saveRememberedState();
             }
@@ -1997,7 +1986,7 @@ public final class SnackCalculatorScreen extends Screen {
    private Optional<BiomeMatcher> resolveBiome() {
       MinecraftClient instance = MinecraftClient.getInstance();
       if (instance.world == null) {
-         this.statusLine = "Join a world/server first.";
+         this.statusLine = "Join a world first.";
          return Optional.empty();
       }
 
@@ -2005,7 +1994,7 @@ public final class SnackCalculatorScreen extends Screen {
          BiomeLookup biomeLookup = BiomeLookup.of(instance.world.getRegistryManager().get(RegistryKeys.BIOME));
          Optional optional = BiomeMatcher.create(biomeLookup, this.selectedBiomeId);
          if (optional.isEmpty()) {
-            this.statusLine = "Biome is no longer present in the synced registry: " + this.selectedBiomeId;
+            this.statusLine = "Biome isn't in this world: " + this.selectedBiomeId;
          }
 
          return optional;
@@ -2033,8 +2022,8 @@ public final class SnackCalculatorScreen extends Screen {
          }
 
          if (simulation == null) {
-            this.outputLines = List.of("No viable Poké Snack spawn route was found for this Pokémon in the selected biome.");
-            this.statusLine = "No condition-compatible spawn route.";
+            this.outputLines = List.of("This Pokémon can't spawn from a snack in this biome.");
+            this.statusLine = "No spawn route";
          } else {
             List<String> arrayList = new ArrayList<>();
             arrayList.add("HEADER|Simulation");
@@ -2055,11 +2044,11 @@ public final class SnackCalculatorScreen extends Screen {
             }
 
             if (simulation.results().isEmpty()) {
-               arrayList.add("NOTE|No condition-compatible local spawn entries were found.");
+               arrayList.add("NOTE|Nothing can spawn here.");
             }
 
             if (simulation.emptyAttemptChance() > 0.0) {
-               arrayList.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing (rarity bucket with no spawn here)", simulation.emptyAttemptChance() * 100.0));
+               arrayList.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing", simulation.emptyAttemptChance() * 100.0));
             }
 
             arrayList.add("HEADER|This snack");
@@ -2072,9 +2061,7 @@ public final class SnackCalculatorScreen extends Screen {
             arrayList.add("ASSUME|" + BIOME_MODEL_ASSUMPTIONS);
 
             this.outputLines = List.copyOf(arrayList);
-            this.statusLine = profile == null
-               ? "Simulation ready"
-               : "Simulation ready • " + simulation.conditionFilteredSpawnEntries() + " incompatible entries filtered";
+            this.statusLine = "Simulated in " + BiomeCatalog.friendlyName(this.selectedBiomeId);
             this.rememberCurrentResultIngredients();
             this.resultsScrollOffset = 0;
          }
@@ -2093,7 +2080,7 @@ public final class SnackCalculatorScreen extends Screen {
 
       MinecraftClient client = MinecraftClient.getInstance();
       if (client.world == null) {
-         this.statusLine = "Join a world/server first so the synced biome registry is available.";
+         this.statusLine = "Join a world first.";
          return;
       }
 
@@ -2112,8 +2099,8 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       this.calculating = true;
-      this.statusLine = "Searching all viable biomes for the best " + (options.shinyMode() ? "shiny-boosting " : "") + "PokéSnack for " + targetName + "...";
-      this.outputLines = List.of("NOTE|Searching viable biomes and recipes...", "NOTE|The best seasonings and biome will be filled automatically.");
+      this.statusLine = "Finding the best " + (options.shinyMode() ? "shiny " : "") + "snack for " + targetName + "...";
+      this.outputLines = List.of("NOTE|Checking every biome and recipe.");
       this.resultsScrollOffset = 0;
       this.refreshButtonLabels();
       CompletableFuture.supplyAsync(() -> {
@@ -2142,7 +2129,7 @@ public final class SnackCalculatorScreen extends Screen {
          }
 
          if (options.onlyItems() != null && options.onlyItems().isEmpty()) {
-            lines.add("NOTE|\"Only ingredients I own\" is on, but none were found in your inventory or Tom's storage.");
+            lines.add("NOTE|\"Only ingredients I own\" is on, but you don't have any.");
          }
 
          this.outputLines = List.copyOf(lines);
@@ -2165,10 +2152,8 @@ public final class SnackCalculatorScreen extends Screen {
       lines.add("RECIPE|" + comboText(best.seasonings()));
       lines.addAll(snackOutcomeLines(best.seasonings(), best.chance(), options.shinyMode(), true));
       long ingredientCount = best.seasonings().stream().filter(seasoning -> seasoning != null && seasoning != Seasoning.NONE).count();
-      if (ingredientCount == 1L) {
-         lines.add("NOTE|One seasoning is best here. Adding more would not help.");
-      } else if (ingredientCount == 2L) {
-         lines.add("NOTE|Two seasonings are best here. A third would not help.");
+      if (ingredientCount == 1L || ingredientCount == 2L) {
+         lines.add("NOTE|More seasonings wouldn't help.");
       }
 
       for (int i = 0; i < result.combinations().size(); i++) {
@@ -2191,7 +2176,7 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       if (this.selectedSpawnForm != null && this.selectedSpawnFilter() == null) {
-         lines.add("FORMNOTE|Selected form uses the species' shared spawn pool in the installed data.");
+         lines.add("FORMNOTE|This form spawns like the base species.");
       }
 
       lines.add(this.routeOutputLineForSummary(best.routeSummary(), best.habitatRank()));
@@ -2213,8 +2198,7 @@ public final class SnackCalculatorScreen extends Screen {
          }
       }
 
-      this.statusLine = (options.shinyMode() ? "Best shiny-focused match found" : "Best match found")
-         + " • " + result.biomeCount() + " biome(s) / " + result.preparedRouteCount() + " route(s) checked";
+      this.statusLine = (options.shinyMode() ? "Best shiny snack" : "Best snack") + " • " + result.biomeCount() + " biomes checked";
    }
 
    private void showStructureResult(
@@ -2228,8 +2212,8 @@ public final class SnackCalculatorScreen extends Screen {
       boolean estimated = estimate != null && estimate.available();
       List<SpawnEntry> structureRoutes = this.selectedStructureFallbackRoutes(estimated);
       if (structureRoutes.isEmpty()) {
-         lines.add("NOTE|No condition-compatible PokéSnack route was found in the available biomes.");
-         this.statusLine = "No viable route found";
+         lines.add("NOTE|No snack can spawn this Pokémon in this world.");
+         this.statusLine = "No spawn route";
          SessionDiagnostics.event("optimizer-no-result", "pokemon=" + pokemonKey + " recipe=not-calculated clearedIngredients=" + replacedIngredients + " " + options.cacheKey());
          return;
       }
@@ -2244,9 +2228,7 @@ public final class SnackCalculatorScreen extends Screen {
       lines.addAll(snackOutcomeLines(recipe, estimated ? estimate.typicalChance() : 0.0, options.shinyMode(), false));
       lines.add("NOTE|Place this snack inside the required structure.");
       lines.add(this.routeOutputLine(route));
-      this.statusLine = estimated
-         ? "Structure estimate ready • " + estimate.biomeCount() + " biome(s) checked"
-         : "Structure recipe ready • exact odds vary by location";
+      this.statusLine = estimated ? "Best structure snack • " + estimate.biomeCount() + " biomes checked" : "Best structure snack";
       SessionDiagnostics.event(
          "structure-only-route",
          "pokemon=" + pokemonKey
@@ -2272,7 +2254,7 @@ public final class SnackCalculatorScreen extends Screen {
       MinecraftClient.getInstance().setScreen(new BiomeSelectionScreen(
          this, "structure", StructureChoices.from(DataIndex.get()), this.localStructure, StructureChoices::label, structure -> {
             this.localStructure = structure;
-            this.statusLine = "Inside: " + StructureChoices.label(structure) + " • used by Simulate here";
+            this.statusLine = "Inside: " + StructureChoices.label(structure);
             this.refreshButtonLabels();
          }
       ));
@@ -2289,7 +2271,7 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       if (client.world == null || client.player == null) {
-         this.statusLine = "Join a world/server first.";
+         this.statusLine = "Join a world first.";
          return;
       }
 
@@ -2320,7 +2302,7 @@ public final class SnackCalculatorScreen extends Screen {
       RecipeCandidates.Options options = this.currentOptions();
       boolean shinyMode = options.shinyMode();
       this.calculating = true;
-      this.statusLine = "Scanning the snack's surroundings...";
+      this.statusLine = "Scanning...";
       this.refreshButtonLabels();
       CompletableFuture.supplyAsync(() -> {
          LocalSnapshot snapshot = capture.capture().resolve();
@@ -2364,7 +2346,7 @@ public final class SnackCalculatorScreen extends Screen {
       LocalSpawnModel.Outcome current = calculation.current();
       List<String> lines = new ArrayList<>();
       lines.add("HEADER|Simulate here");
-      String where = !anchor.virtualSnack() ? "the snack you're looking at" : anchor.fromCrosshair() ? "where a snack would go on the block you're looking at" : "at your feet";
+      String where = !anchor.virtualSnack() ? "looked-at snack" : anchor.fromCrosshair() ? "looked-at block" : "your feet";
       lines.add(String.format(Locale.ROOT, "NOTE|Snack at %d, %d, %d (%s)", anchor.pos().getX(), anchor.pos().getY(), anchor.pos().getZ(), where));
       int total = modelled.positions().size();
       if (total > 0) {
@@ -2382,11 +2364,13 @@ public final class SnackCalculatorScreen extends Screen {
          lines.add("NOTE|" + blockerText(snapshot, config));
       }
 
-      lines.add("NOTE|Inside structure: " + StructureChoices.label(this.localStructure));
+      if (!StructureChoices.NONE.equals(this.localStructure)) {
+         lines.add("NOTE|Inside: " + StructureChoices.label(this.localStructure));
+      }
       int spawnCap = (int)Math.ceil(9 * Math.max(1.0, config.pokemonPerChunk()));
       if (nearbyPokemon >= spawnCap) {
-         lines.add("NOTE|" + nearbyPokemon + " Pokémon are nearby. Snacks stop spawning while " + spawnCap
-            + "+ Pokémon are within ~24 blocks, your own sent-out ones included." + SKY_PLATFORM_TIP);
+         lines.add("NOTE|" + nearbyPokemon + " Pokémon nearby. Snacks stop at " + spawnCap
+            + " within ~24 blocks, counting your sent-out ones." + SKY_PLATFORM_TIP);
       }
 
       if (targetName != null) {
@@ -2405,7 +2389,7 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       if (current.emptyChance() > 0.0) {
-         lines.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing (no spawn fits the rolled rarity here)", current.emptyChance() * 100.0));
+         lines.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing", current.emptyChance() * 100.0));
       }
 
       if (chances.isEmpty()) {
@@ -2417,8 +2401,7 @@ public final class SnackCalculatorScreen extends Screen {
 
       if (targetName != null) {
          if (calculation.best().isEmpty()) {
-            lines.add("NOTE|" + targetName + " can't spawn from a snack here" + (ifClear ? ", even with the mobs gone" : " right now")
-               + ": none of its spawn routes fit this spot's biome, blocks, light, time, weather or structure.");
+            lines.add("NOTE|" + targetName + " can't spawn from a snack here" + (ifClear ? ", even with the mobs gone." : " right now."));
          } else {
             lines.add(ifClear ? "HEADER|Best snacks here once the mobs are gone (click to use)" : "HEADER|Best snacks here (click to use)");
             for (int i = 0; i < calculation.best().size(); i++) {
@@ -2459,22 +2442,22 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    /** Spawn zones from the player's own spawner search only ±maxVerticalCorrectionBlocks (64) for ground. */
-   private static final String SKY_PLATFORM_TIP = " Tip: build a small dirt or grass platform (about 15×15) more than 64 blocks above all nearby ground and stand by the snack; wild Pokémon can't spawn around you there. Spawns that need caves or no sky won't work on it.";
+   private static final String SKY_PLATFORM_TIP = " Tip: stand on a ~15×15 grass platform over 64 blocks above the ground and wild Pokémon won't spawn nearby. Cave and no-sky routes won't work there.";
 
    /** Explains Cobblemon's entity gap and names the mobs to move, kill or recall. */
    private static String blockerText(LocalSnapshot snapshot, SnackConfig config) {
       List<LocalSnapshot.Blocker> blockers = snapshot.blockers();
       String names = blockers.stream()
          .limit(5)
-         .map(blocker -> String.format(Locale.ROOT, "%s %.0f m (%d)", blocker.name(), blocker.distance(), blocker.spots()))
+         .map(blocker -> String.format(Locale.ROOT, "%s %.0f m (%d spots)", blocker.name(), blocker.distance(), blocker.spots()))
          .collect(Collectors.joining(", "));
       String more = blockers.size() > 5 ? " +" + (blockers.size() - 5) + " more" : "";
       String lead = snapshot.fullyBlocked()
-         ? "Nothing can spawn until these mobs leave: "
-         : "Some spots are blocked: ";
+         ? "Nothing can spawn until these mobs leave. "
+         : "Some spots are blocked. ";
       return String.format(
          Locale.ROOT,
-         "%sCobblemon skips spawn spots within %.0f blocks of any mob (minimumDistanceBetweenEntities in Cobblemon's main.json). Blocking, by distance from the snack and spots blocked: %s%s. Your own sent-out Pokémon count too; other players count if you're the nearest player.%s",
+         "%sSpots within %.0f blocks of a mob can't spawn (your sent-out Pokémon count). Blocking: %s%s.%s",
          lead,
          config.minimumDistanceBetweenEntities(),
          names,
@@ -2485,11 +2468,11 @@ public final class SnackCalculatorScreen extends Screen {
 
    /** What Simulate here can't see; shown under every local result. */
    private static final String LOCAL_MODEL_NOTES =
-      "Uses what your client sees right now: blocks, light, time, weather, biomes and nearby mobs. It can't see structures (set Inside if the snack is in one) or slime chunks, and ignores Saccharine logs, incense and habitat blocks. A snack only spawns with a player within 64 blocks and its chunk loaded.";
+      "Can't see structures (set Inside) or slime chunks. Ignores Saccharine logs, incense and habitat blocks.";
 
    /** What the biome model assumes; shown under every biome result. */
    private static final String BIOME_MODEL_ASSUMPTIONS =
-      "Assumes the snack sits fully inside this biome, only this route's spawn spot type is nearby (e.g. no water for a land route), no special blocks are nearby (iron blocks, pyramid blocks), it is not in a structure, a player stays within 64 blocks, and randomTickSpeed is 3.";
+      "Assumes the snack is fully in this biome, outside structures, with no water nearby for land routes and no special blocks.";
 
    /**
     * Result lines for a snack: chance per attempt, expected rate, attempt interval and shiny odds.
@@ -2510,9 +2493,9 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       double speedup = Seasoning.biteSpeedup(seasonings);
-      lines.add("BITE|One attempt every " + durationText(seconds) + (speedup > 0.0 ? String.format(Locale.ROOT, " (%.0f%% faster)", speedup * 100.0) : ""));
+      lines.add("BITE|1 attempt every " + durationText(seconds) + (speedup > 0.0 ? String.format(Locale.ROOT, " (%.0f%% faster)", speedup * 100.0) : ""));
       if (Seasoning.hasIneffectiveBiteEffects(seasonings)) {
-        lines.add("NOTE|Bite-time effects under 50% (e.g. Oran Berry, Glow Berries) don't shorten the wait in Cobblemon, and they dilute stronger ones in the same snack.");
+        lines.add("NOTE|Bite effects under 50% (Oran Berry, Glow Berries) don't shorten the wait and weaken stronger ones in the same snack.");
       }
 
       double multiplier = Seasoning.shinyMultiplier(seasonings);
@@ -2623,11 +2606,11 @@ public final class SnackCalculatorScreen extends Screen {
             }
 
             if (list.size() > 4) {
-               arrayList.add("+ " + (list.size() - 4) + " more spawn route(s)");
+               arrayList.add("+" + (list.size() - 4) + " more routes");
             }
 
             if (list.isEmpty()) {
-               arrayList.add("No placed-snack route matches this biome.");
+               arrayList.add("No snack route in this biome.");
             }
 
             this.outputLines = arrayList;
@@ -2637,7 +2620,7 @@ public final class SnackCalculatorScreen extends Screen {
 
    private void reloadData() {
       if (this.calculating) {
-         this.statusLine = "Wait for the current calculation to finish before reloading data.";
+         this.statusLine = "Wait for the calculation to finish.";
       } else {
          DataIndex.reload();
          PerformanceWarmup.refreshDataSnapshot();
@@ -2814,9 +2797,9 @@ public final class SnackCalculatorScreen extends Screen {
       MenuStateStore.setRememberEnabled(flag);
       if (flag) {
          this.saveRememberedState();
-         this.statusLine = "Remember choices on - saving your Pokémon, seasonings, biome, and results";
+         this.statusLine = "Remember choices: on";
       } else {
-         this.statusLine = "Remember choices off - saved Pokémon, seasonings, biome, and results cleared";
+         this.statusLine = "Remember choices: off";
       }
 
       this.refreshButtonLabels();
@@ -2834,15 +2817,15 @@ public final class SnackCalculatorScreen extends Screen {
 
    private void toggleOnlyOwnedIngredients() {
       if (this.calculating) {
-         this.statusLine = "Wait for the current calculation to finish before changing optimizer options.";
+         this.statusLine = "Wait for the calculation to finish.";
       } else {
          boolean flag = !MenuStateStore.onlyOwnedIngredients();
          MenuStateStore.setOnlyOwnedIngredients(flag);
          BestPokeSnackOptimizer.clearCache();
-         this.markOptimizerResultsStale("Ingredient setting changed - calculate again to update these results.");
+         this.markOptimizerResultsStale("Settings changed. Calculate again.");
          this.statusLine = flag
-            ? "Only ingredients in your inventory or Tom's storage will be used"
-            : "Any ingredient may be used";
+            ? "Only ingredients I own: on"
+            : "Only ingredients I own: off";
          SessionDiagnostics.event("optimizer-option", "onlyOwned=" + flag);
          this.refreshButtonLabels();
          this.saveRememberedState();
@@ -2851,7 +2834,7 @@ public final class SnackCalculatorScreen extends Screen {
 
    private void togglePracticalHabitats() {
       if (this.calculating) {
-         this.statusLine = "Wait for the current calculation to finish before changing optimizer options.";
+         this.statusLine = "Wait for the calculation to finish.";
       } else {
          boolean flag = !MenuStateStore.practicalHabitats();
          MenuStateStore.setPracticalHabitats(flag);
@@ -2864,14 +2847,14 @@ public final class SnackCalculatorScreen extends Screen {
 
          if (this.hasComputedResults()) {
             ArrayList arrayList = new ArrayList();
-            arrayList.add("STALE|Habitat mode changed - simulate or calculate again to update these results.");
+            arrayList.add("STALE|Settings changed. Simulate or calculate again.");
             this.outputLines.stream().filter(item -> item == null || !item.startsWith("STALE|")).forEach(arrayList::add);
             this.outputLines = List.copyOf(arrayList);
          }
 
          this.statusLine = flag
-            ? "Realistic habitats on - skipping odd land, water, and open-sky cave matches"
-            : "Realistic habitats off - showing every location in the spawn files";
+            ? "Realistic habitats: on"
+            : "Realistic habitats: off";
          this.resultsScrollOffset = 0;
          SessionDiagnostics.event(
             "habitat-mode",
@@ -2889,28 +2872,28 @@ public final class SnackCalculatorScreen extends Screen {
 
    private void openIngredientExclusions() {
       if (this.calculating) {
-         this.statusLine = "Wait for the current calculation to finish before changing options.";
+         this.statusLine = "Wait for the calculation to finish.";
          return;
       }
 
       MinecraftClient.getInstance().setScreen(SeasoningSelectionScreen.forExclusions(this, MenuStateStore.excludedIngredients(), excluded -> {
          MenuStateStore.setExcludedIngredients(excluded);
          BestPokeSnackOptimizer.clearCache();
-         this.markOptimizerResultsStale("Excluded ingredients changed - calculate again to update these results.");
-         this.statusLine = excluded.isEmpty() ? "No ingredients excluded" : excluded.size() + " ingredient(s) excluded from best-snack recipes";
+         this.markOptimizerResultsStale("Settings changed. Calculate again.");
+         this.statusLine = excluded.isEmpty() ? "No ingredients excluded" : "Excluded ingredients: " + excluded.size();
          SessionDiagnostics.event("optimizer-option", "excluded=" + excluded.size());
       }));
    }
 
    private void toggleMaximizeShinyChance() {
       if (this.calculating) {
-         this.statusLine = "Wait for the current calculation to finish before changing options.";
+         this.statusLine = "Wait for the calculation to finish.";
       } else {
          boolean flag = !MenuStateStore.maximizeShinyChance();
          MenuStateStore.setMaximizeShinyChance(flag);
          BestPokeSnackOptimizer.clearCache();
-         this.markOptimizerResultsStale("Shiny setting changed - calculate again to update these results.");
-         this.statusLine = flag ? "Shiny boost on - keeping one matching spawn ingredient" : "Shiny boost off - focusing on the highest spawn odds";
+         this.markOptimizerResultsStale("Settings changed. Calculate again.");
+         this.statusLine = flag ? "Shiny boost: on" : "Shiny boost: off";
          SessionDiagnostics.event("optimizer-option", "maximizeShiny=" + flag);
          this.refreshButtonLabels();
          this.saveRememberedState();
@@ -2957,8 +2940,8 @@ public final class SnackCalculatorScreen extends Screen {
             }
 
             if (flag && !value) {
-               this.statusLine = "World/server changed. Recalculate for accurate locations.";
-               this.outputLines = List.of("Your Pokémon, seasonings, and valid biome selection were kept.");
+               this.statusLine = "World changed";
+               this.outputLines = List.of("Calculate again to find a location here.");
             } else {
                this.statusLine = snapshot.statusLine == null ? "" : snapshot.statusLine;
             }
@@ -3870,8 +3853,8 @@ public final class SnackCalculatorScreen extends Screen {
          boolean onlyOwned = MenuStateStore.onlyOwnedIngredients();
          text2 = "Only ingredients I own: " + (onlyOwned ? "on" : "off");
          value2 = onlyOwned
-            ? "Best-snack search only uses items in your inventory or the Tom's storage terminal you opened this from."
-            : "Best-snack search may use any ingredient.";
+            ? "Only use items in your inventory or the Tom's storage terminal you opened this from."
+            : "Use any ingredient.";
          text3 = onlyOwned ? "gold" : "gray";
       } else if (isInsideButton(this.habitatButton, number, value)) {
          boolean practicalHabitats = MenuStateStore.practicalHabitats();
@@ -3881,7 +3864,7 @@ public final class SnackCalculatorScreen extends Screen {
       } else if (isInsideButton(this.exclusionsButton, number, value)) {
          int excludedCount = MenuStateStore.excludedIngredients().size();
          text2 = "Excluded ingredients: " + excludedCount;
-         value2 = "Click to choose ingredients the best-snack search must never use.";
+         value2 = "Ingredients the search never uses.";
          text3 = excludedCount > 0 ? "dark_purple" : "gray";
       } else if (isInsideButton(this.shinyChanceButton, number, value)) {
          boolean maximizeShinyChance = MenuStateStore.maximizeShinyChance();
@@ -3903,7 +3886,7 @@ public final class SnackCalculatorScreen extends Screen {
          text3 = this.pokemonSpritesCycle ? "blue" : "gray";
       } else if (isInsideButton(this.reloadButton, number, value)) {
          text2 = "Reload Pokémon data";
-         value2 = "Check your installed mods again for Pokémon and spawn changes.";
+         value2 = "Re-read Pokémon and spawn data from installed mods.";
          text3 = "aqua";
       }
 
@@ -4268,11 +4251,11 @@ public final class SnackCalculatorScreen extends Screen {
       String selectedSpawnFilter = this.selectedSpawnFilter();
       this.outputLines = List.of(
          selectedSpawnFilter == null && this.selectedSpawnForm != null
-            ? "This is a cosmetic form and uses the species' shared spawn pool."
+            ? "This form spawns like the base species."
             : (
                selectedSpawnFilter != null && selectedSpawnFilter.startsWith("__missing_form_route__:")
-                  ? "No installed wild spawn route was found for this form. Reload Data after checking the installed datapacks."
-                  : "This form has a distinct installed spawn route and will be targeted separately."
+                  ? "No spawn route for this form. Check your datapacks, then reload data."
+                  : "This form has its own spawn routes."
             )
       );
       this.resultsScrollOffset = 0;

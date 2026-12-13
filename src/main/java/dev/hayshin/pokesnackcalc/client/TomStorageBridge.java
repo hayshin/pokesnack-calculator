@@ -128,7 +128,7 @@ public final class TomStorageBridge {
             int number5 = intFieldAny + 12 + value4 + 8;
             int max5 = Math.max(92, intFieldAny + number - 12 - number5);
             Object makeCheckbox = makeCheckbox(value, "Pull full recipe", number5, number4, max5, pullFullRecipeAmount, item2 -> pullFullRecipeAmount = item2);
-            setTooltip(makeCheckbox, "When checked, pull a complete additional recipe batch instead of only topping up what your inventory is missing");
+            setTooltip(makeCheckbox, "Pull a whole extra batch instead of only what your inventory is missing");
             addDrawableChild(value, makeCheckbox);
          } catch (Throwable error) {
             setStatus(value, "Could not initialize Tom's storage integration: " + shortError(error));
@@ -173,21 +173,21 @@ public final class TomStorageBridge {
             }
 
             if (transferOwner != null && transferPackets > 0 && !PENDING.isEmpty()) {
-               setStatus(transferOwner, "Pulling PokéSnack ingredients from Tom's storage… " + sentPackets + "/" + transferPackets + " transfer step(s)");
+               setStatus(transferOwner, "Pulling ingredients… " + sentPackets + "/" + transferPackets);
             }
 
             if (PENDING.isEmpty() && transferOwner != null) {
                if (!expectedDeliveriesArrived()) {
                   transferDeliveryWaitTicks++;
                   if (transferDeliveryWaitTicks % 20 == 0) {
-                     setStatus(transferOwner, "Waiting for Tom's storage to finish delivering ingredients…");
+                     setStatus(transferOwner, "Waiting for Tom's storage…");
                   }
 
                   return;
                }
 
                if (transferHadMissing) {
-                  setStatus(transferOwner, "Pulled everything available. Missing items are listed in chat.");
+                  setStatus(transferOwner, "Pulled what was available. Missing items are in chat.");
                   closeCalculatorToWorld();
                } else {
                   setStatus(
@@ -255,7 +255,7 @@ public final class TomStorageBridge {
                Object minecraftClient = minecraftClient();
                Object clientPlayer = clientPlayer(minecraftClient);
                if (minecraftClient == null || clientPlayer == null || clientInteractionManager(minecraftClient) == null) {
-                  setStatus(value, "Join a world/server first.");
+                  setStatus(value, "Join a world first.");
                   return;
                }
 
@@ -331,11 +331,11 @@ public final class TomStorageBridge {
                      setStatus(
                         value,
                         flag
-                           ? "No additional recipe ingredients were available to pull from Tom's storage."
+                           ? "Nothing to pull from Tom's storage."
                            : "You already have all ingredients for " + number + " PokéSnack" + (number == 1 ? "" : "s") + " in your inventory."
                      );
                   } else {
-                     setStatus(value, "Nothing available to pull. Missing items are listed in chat.");
+                     setStatus(value, "Nothing to pull. Missing items are in chat.");
                      closeCalculatorToWorld();
                   }
 
@@ -343,14 +343,14 @@ public final class TomStorageBridge {
                }
 
                if (!inventoryCanFit(playerMainInventory, allocations)) {
-                  setStatus(value, "Not enough main-inventory space for the available PokéSnack ingredients. Nothing was pulled.");
+                  setStatus(value, "Not enough inventory space. Nothing was pulled.");
                   sendInventoryFullChat();
                   return;
                }
 
                List<TomStorageBridge.TransferOp> packets = buildPackets(value2, terminalMenu, allocations);
                if (packets.isEmpty()) {
-                  setStatus(value, "No Tom's storage transfers were required.");
+                  setStatus(value, "Nothing to pull.");
                   return;
                }
 
@@ -380,13 +380,13 @@ public final class TomStorageBridge {
                   transferHadMissing
                      ? (
                         flag
-                           ? "Pulling the available part of a full additional recipe batch… Missing items are listed in chat."
-                           : "Pulling everything available from Tom's storage… Missing items are listed in chat."
+                           ? "Pulling what's available for an extra batch. Missing items are in chat."
+                           : "Pulling what's available. Missing items are in chat."
                      )
                      : (
                         flag
-                           ? "Pulling a full additional " + number + "-PokéSnack recipe batch: " + transferSummary
-                           : "Pulling " + total + " ingredient item" + (total == 1 ? "" : "s") + " from Tom's storage: " + transferSummary
+                           ? "Pulling an extra batch for " + number + " PokéSnack" + (number == 1 ? "" : "s") + ": " + transferSummary
+                           : "Pulling " + total + " item" + (total == 1 ? "" : "s") + ": " + transferSummary
                      )
                );
             } catch (Throwable error) {
@@ -395,7 +395,7 @@ public final class TomStorageBridge {
                setStatus(value, "Could not pull from Tom's storage: " + shortError(error));
             }
          } else {
-            setStatus(value, "A Tom's storage ingredient transfer is already in progress.");
+            setStatus(value, "Already pulling ingredients.");
          }
       }
    }
@@ -1014,7 +1014,7 @@ public final class TomStorageBridge {
          try {
             Object coloredText = coloredText("[PokeSnack Calculator] ", "AQUA");
             String text = flag
-               ? "Storage is missing for the extra " + number + " PokéSnack" + (number == 1 ? "" : "s") + " batch:"
+               ? "Storage is short for the extra batch of " + number + " PokéSnack" + (number == 1 ? "" : "s") + ":"
                : "Still needed for " + number + " PokéSnack" + (number == 1 ? "" : "s") + ":";
             appendText(coloredText, coloredText(text, "RED", "BOLD"));
             sendClientChat(coloredText);
@@ -1030,7 +1030,7 @@ public final class TomStorageBridge {
                sendClientChat(value);
             }
 
-            sendClientChat(coloredText("  Everything available will still be pulled from Tom's storage.", "GRAY"));
+            sendClientChat(coloredText("  The rest will still be pulled.", "GRAY"));
          } catch (Throwable error) {
          }
       }
@@ -1039,8 +1039,8 @@ public final class TomStorageBridge {
    private static void sendInventoryFullChat() {
       try {
          Object coloredText = coloredText("[PokeSnack Calculator] ", "AQUA");
-         appendText(coloredText, coloredText("Not enough main-inventory space. ", "RED", "BOLD"));
-         appendText(coloredText, coloredText("Nothing was pulled; the offhand is never used as storage space.", "GRAY"));
+         appendText(coloredText, coloredText("Not enough inventory space. ", "RED", "BOLD"));
+         appendText(coloredText, coloredText("Nothing was pulled (the offhand isn't used).", "GRAY"));
          sendClientChat(coloredText);
       } catch (Throwable error) {
       }

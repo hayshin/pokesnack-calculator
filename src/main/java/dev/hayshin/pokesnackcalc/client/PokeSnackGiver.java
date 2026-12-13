@@ -54,7 +54,7 @@ public final class PokeSnackGiver {
 
    public static PokeSnackGiver.GiveResult giveSelected(MinecraftClient client, Seasoning[] seasonings, int number) {
       if (client == null || client.player == null || client.world == null || client.interactionManager == null) {
-         return PokeSnackGiver.GiveResult.failure("Join a world/server before giving a PokéSnack.");
+         return PokeSnackGiver.GiveResult.failure("Join a world first.");
       }
 
       if (number >= 1 && number <= 64) {
@@ -65,7 +65,7 @@ public final class PokeSnackGiver {
             }
 
             if (!canUseGiveCommand(client)) {
-               return PokeSnackGiver.GiveResult.failure("Creative mode or access to /give is required to give a PokéSnack.");
+               return PokeSnackGiver.GiveResult.failure("Giving needs creative mode or /give access.");
             }
 
             int value = number;
@@ -106,7 +106,7 @@ public final class PokeSnackGiver {
          }
 
          GLFW.glfwSetClipboardString(client.getWindow().getHandle(), text);
-         return PokeSnackGiver.GiveResult.success("Copied a ready-to-paste /give command. Effects are preserved; colour and ingredient display are omitted.");
+         return PokeSnackGiver.GiveResult.success("Copied /give command (effects kept, colors dropped).");
       } catch (ClassNotFoundException error) {
          return PokeSnackGiver.GiveResult.failure("Cobblemon's PokéSnack component classes were not found. Is Cobblemon 1.7.x loaded?");
       } catch (Exception error) {

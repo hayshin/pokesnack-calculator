@@ -229,7 +229,7 @@ public final class InlineFormDropdown {
 
       Object value2;
       setField(value, "statusLine", (value2 = invoke(value, "selectedTargetDisplayName")) == null ? "" : String.valueOf(value2));
-      setField(value, "outputLines", List.of("This form has a distinct installed spawn route and will be targeted separately."));
+      setField(value, "outputLines", List.of("This form has its own spawn routes."));
       setField(value, "resultsScrollOffset", 0);
       invoke(value, "refreshButtonLabels");
       invoke(value, "saveRememberedState");
