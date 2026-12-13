@@ -98,12 +98,7 @@ public final class StructureEstimateOptimizer {
          best.low(),
          best.typical(),
          best.high(),
-         recipe.spawnsPerHour(best.typical(), options.shinyMode()),
-         recipe.secondsBetweenAttempts(),
-         recipe.shinyChance(),
-         best.biomeCount(),
-         structureRoutes.size(),
-         recipes.size()
+         best.biomeCount()
       );
    }
 
@@ -133,7 +128,7 @@ public final class StructureEstimateOptimizer {
             List<WeightedSpawn> spawns = new ArrayList<>();
             for (SpawnEntry entry : spawnsByContext.getOrDefault(route.context, List.of())) {
                int bucket = SnackBuckets.indexOf(entry.bucket);
-               SpeciesInfo species = bucket < 0 || !biome.satisfiesEntryBiome(entry) || !profile.isCompatible(entry) ? null : this.speciesOf(entry);
+               SpeciesInfo species = bucket < 0 || !biome.satisfiesEntryBiome(entry) || !profile.isCompatible(entry) ? null : this.data.speciesOf(entry);
                if (species == null) {
                   continue;
                }
@@ -151,11 +146,6 @@ public final class StructureEstimateOptimizer {
       }
 
       return scenarios;
-   }
-
-   private SpeciesInfo speciesOf(SpawnEntry entry) {
-      SpeciesInfo species = this.data.species().get(entry.speciesKey);
-      return species != null ? species : this.data.findSpecies(entry.speciesKey);
    }
 
    private static double median(List<Double> sorted) {
@@ -180,25 +170,9 @@ public final class StructureEstimateOptimizer {
       }
    }
 
-   private record WeightedSpawn(int bucket, double weight, boolean target, SpeciesInfo.ResolvedTraits traits) {
-   }
-
    private record Scenario(String biomeId, List<WeightedSpawn> spawns) {
       double chanceFor(SnackRecipe recipe) {
-         int bucketCount = SnackBuckets.count();
-         double[] totalWeights = new double[bucketCount];
-         double[] targetWeights = new double[bucketCount];
-         for (WeightedSpawn spawn : this.spawns) {
-            double weight = spawn.weight() * recipe.weightFactor(spawn.traits());
-            if (weight > 0.0) {
-               totalWeights[spawn.bucket()] += weight;
-               if (spawn.target()) {
-                  targetWeights[spawn.bucket()] += weight;
-               }
-            }
-         }
-
-         return recipe.chancePerAttempt(totalWeights, targetWeights);
+         return WeightedSpawn.chanceFor(recipe, this.spawns);
       }
    }
 
@@ -206,19 +180,14 @@ public final class StructureEstimateOptimizer {
     * @param lowChance target chance per attempt in the worst biome
     * @param typicalChance in the median biome
     * @param highChance in the best biome
-    * @param typicalSpawnsPerHour targets (or shiny targets in shiny mode) per hour in the median biome
+    * @param biomeCount biomes the structure routes were checked in
     */
    public record Result(
       List<Seasoning> recipe,
       double lowChance,
       double typicalChance,
       double highChance,
-      double typicalSpawnsPerHour,
-      double secondsBetweenAttempts,
-      double shinyChance,
-      int biomeCount,
-      int routeCount,
-      int recipeCount
+      int biomeCount
    ) {
       public Result {
          recipe = recipe == null ? List.of() : List.copyOf(recipe);
@@ -229,7 +198,7 @@ public final class StructureEstimateOptimizer {
       }
 
       private static Result empty() {
-         return new Result(List.of(), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0);
+         return new Result(List.of(), 0.0, 0.0, 0.0, 0);
       }
    }
 }

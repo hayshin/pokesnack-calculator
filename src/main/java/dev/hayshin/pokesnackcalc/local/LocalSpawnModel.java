@@ -10,6 +10,7 @@ import dev.hayshin.pokesnackcalc.data.SpawnEntry;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
@@ -30,10 +31,20 @@ import java.util.Set;
 public final class LocalSpawnModel {
    private final List<Candidate> candidates;
    private final SnackConfig config;
+   /** Candidates grouped by bucket, then position type. Recipes don't change the grouping, only the weights. */
+   private final List<Map<PositionType, List<Candidate>>> byBucketAndType;
 
    private LocalSpawnModel(List<Candidate> candidates, SnackConfig config) {
       this.candidates = List.copyOf(candidates);
       this.config = config;
+      this.byBucketAndType = new ArrayList<>();
+      for (int bucket = 0; bucket < config.pokeSnackBuckets().size(); bucket++) {
+         this.byBucketAndType.add(new EnumMap<>(PositionType.class));
+      }
+
+      for (Candidate candidate : this.candidates) {
+         this.byBucketAndType.get(candidate.bucket()).computeIfAbsent(candidate.type(), type -> new ArrayList<>()).add(candidate);
+      }
    }
 
    /**
@@ -60,11 +71,7 @@ public final class LocalSpawnModel {
             continue;
          }
 
-         SpeciesInfo species = data.species().get(entry.speciesKey);
-         if (species == null) {
-            species = data.findSpecies(entry.speciesKey);
-         }
-
+         SpeciesInfo species = data.speciesOf(entry);
          if (species == null) {
             continue;
          }
@@ -75,6 +82,10 @@ public final class LocalSpawnModel {
             if (ConditionMatcher.entryFits(entry, species.spawnWidth(), species.spawnHeight(), position, snapshot.world())) {
                possible = true;
                highest = Math.max(highest, ConditionMatcher.weightAt(entry, position, snapshot.world()));
+               if (entry.weightMultipliers.isEmpty()) {
+                  // Every fitting position weighs the same, so the first one settles it.
+                  break;
+               }
             }
          }
 
@@ -91,29 +102,23 @@ public final class LocalSpawnModel {
    }
 
    /** Traits of every possible spawn of the given entries, for picking candidate recipes. */
-   public List<SpeciesInfo.ResolvedTraits> traitsOf(Collection<SpawnEntry> entries) {
+   private List<SpeciesInfo.ResolvedTraits> traitsOf(Collection<SpawnEntry> entries) {
       Set<SpawnEntry> wanted = identitySet(entries);
       return this.candidates.stream().filter(candidate -> wanted.contains(candidate.entry())).map(Candidate::traits).distinct().toList();
    }
 
    /** Scores one recipe here. */
    public Outcome evaluate(SnackRecipe recipe) {
-      int bucketCount = this.config.pokeSnackBuckets().size();
       Map<Candidate, Double> chances = new IdentityHashMap<>();
       double empty = 0.0;
 
-      for (int bucket = 0; bucket < bucketCount; bucket++) {
+      for (int bucket = 0; bucket < this.byBucketAndType.size(); bucket++) {
          double bucketChance = recipe.bucketOdds(bucket);
          if (bucketChance <= 0.0) {
             continue;
          }
 
-         Map<PositionType, List<Candidate>> byType = new EnumMap<>(PositionType.class);
-         for (Candidate candidate : this.candidates) {
-            if (candidate.bucket() == bucket) {
-               byType.computeIfAbsent(candidate.type(), type -> new ArrayList<>()).add(candidate);
-            }
-         }
+         Map<PositionType, List<Candidate>> byType = this.byBucketAndType.get(bucket);
 
          double typeTotal = 0.0;
          for (Map.Entry<PositionType, List<Candidate>> group : byType.entrySet()) {
@@ -152,7 +157,7 @@ public final class LocalSpawnModel {
          }
       }
 
-      return new Outcome(recipe, chances, empty);
+      return new Outcome(chances, empty);
    }
 
    /**
@@ -165,11 +170,12 @@ public final class LocalSpawnModel {
          return List.of();
       }
 
+      Set<SpawnEntry> wanted = identitySet(targetEntries);
       List<RankedRecipe> ranked = new ArrayList<>();
       for (List<Seasoning> seasonings : RecipeCandidates.forTraits(traits, options)) {
          SnackRecipe recipe = SnackRecipe.of(seasonings, this.config);
          Outcome outcome = this.evaluate(recipe);
-         double chance = outcome.chanceOf(targetEntries);
+         double chance = outcome.chanceOf(wanted);
          ranked.add(new RankedRecipe(recipe.seasonings(), outcome, chance, recipe.spawnsPerHour(chance, options.shinyMode())));
       }
 
@@ -186,35 +192,24 @@ public final class LocalSpawnModel {
    }
 
    private static Set<SpawnEntry> identitySet(Collection<SpawnEntry> entries) {
-      Set<SpawnEntry> set = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+      Set<SpawnEntry> set = Collections.newSetFromMap(new IdentityHashMap<>());
       set.addAll(entries);
       return set;
    }
 
-   /** One recipe's result at this spot. */
-   public static final class Outcome {
-      private final SnackRecipe recipe;
-      private final Map<Candidate, Double> chances;
-      private final double emptyChance;
-
-      Outcome(SnackRecipe recipe, Map<Candidate, Double> chances, double emptyChance) {
-         this.recipe = recipe;
-         this.chances = chances;
-         this.emptyChance = emptyChance;
-      }
-
-      public SnackRecipe recipe() {
-         return this.recipe;
-      }
-
-      /** Chance an attempt spawns nothing. */
-      public double emptyChance() {
-         return this.emptyChance;
-      }
-
+   /**
+    * One recipe's result at this spot.
+    *
+    * @param chances chance per attempt of each candidate
+    * @param emptyChance chance an attempt spawns nothing
+    */
+   public record Outcome(Map<Candidate, Double> chances, double emptyChance) {
       /** Chance one attempt spawns any of these spawn entries. */
       public double chanceOf(Collection<SpawnEntry> entries) {
-         Set<SpawnEntry> wanted = identitySet(entries);
+         return this.chanceOf(identitySet(entries));
+      }
+
+      private double chanceOf(Set<SpawnEntry> wanted) {
          double chance = 0.0;
          for (Map.Entry<Candidate, Double> entry : this.chances.entrySet()) {
             if (wanted.contains(entry.getKey().entry())) {

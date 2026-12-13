@@ -1907,11 +1907,7 @@ public final class SnackCalculatorScreen extends Screen {
                String[] texts = parts[2].split(",", -1);
 
                for (int i = 0; i < Math.min(seasonings.length, texts.length); i++) {
-                  try {
-                     seasonings[i] = java.util.Objects.requireNonNullElse(Seasoning.find(texts[i]), Seasoning.NONE);
-                  } catch (IllegalArgumentException error) {
-                     seasonings[i] = Seasoning.NONE;
-                  }
+                  seasonings[i] = Seasoning.findOrNone(texts[i]);
                }
 
                if (!keepBiome) {
@@ -2068,9 +2064,9 @@ public final class SnackCalculatorScreen extends Screen {
 
             arrayList.add("HEADER|This snack");
             if (this.selectedPokemon != null) {
-               arrayList.addAll(snackOutcomeLines(list, simulation.chanceOf(this.selectedPokemon.key()), MenuStateStore.maximizeShinyChance()));
+               arrayList.addAll(snackOutcomeLines(list, simulation.chanceOf(this.selectedPokemon.key()), MenuStateStore.maximizeShinyChance(), true));
             } else {
-               snackOutcomeLines(list, 0.0, MenuStateStore.maximizeShinyChance()).stream().filter(line -> !line.startsWith("CHANCE|")).forEach(arrayList::add);
+               arrayList.addAll(snackOutcomeLines(list, 0.0, MenuStateStore.maximizeShinyChance(), false));
             }
 
             arrayList.add("ASSUME|" + BIOME_MODEL_ASSUMPTIONS);
@@ -2106,13 +2102,7 @@ public final class SnackCalculatorScreen extends Screen {
       DataIndex index = DataIndex.get();
       StructureSelectorPolicy.logAudit(index);
       BiomeLookup biomeLookup = BiomeLookup.of(client.world.getRegistryManager().get(RegistryKeys.BIOME));
-      boolean onlyOwned = MenuStateStore.onlyOwnedIngredients();
-      RecipeCandidates.Options options = new RecipeCandidates.Options(
-         MenuStateStore.practicalHabitats(),
-         MenuStateStore.maximizeShinyChance(),
-         MenuStateStore.excludedIngredients(),
-         onlyOwned ? this.ownedIngredientIds() : null
-      );
+      RecipeCandidates.Options options = this.currentOptions();
       String spawnFilter = this.selectedSpawnFilter();
       List<SpawnEntry> routes = index.spawnsForSpecies(pokemonKey, spawnFilter);
       List<SpawnEntry> fishingRoutes = routes.stream().filter(SpawnEntry::isFishingRoute).toList();
@@ -2151,7 +2141,7 @@ public final class SnackCalculatorScreen extends Screen {
             this.showStructureResult(lines, calculation.structureEstimate(), targetName, pokemonKey, options);
          }
 
-         if (onlyOwned && options.onlyItems().isEmpty()) {
+         if (options.onlyItems() != null && options.onlyItems().isEmpty()) {
             lines.add("NOTE|\"Only ingredients I own\" is on, but none were found in your inventory or Tom's storage.");
          }
 
@@ -2167,16 +2157,13 @@ public final class SnackCalculatorScreen extends Screen {
    ) {
       BestPokeSnackOptimizer.GlobalCombinationResult best = result.combinations().get(0);
       this.selectedBiomeId = best.biomeId();
-      Arrays.fill(this.selected, Seasoning.NONE);
-      for (int i = 0; i < Math.min(this.selected.length, best.seasonings().size()); i++) {
-         this.selected[i] = best.seasonings().get(i);
-      }
+      this.applyRecipe(best.seasonings());
 
       this.rememberCurrentResultIngredients();
       lines.add("TARGET|" + targetName);
       lines.add("BIOME|" + BiomeCatalog.friendlyName(best.biomeId()));
       lines.add("RECIPE|" + comboText(best.seasonings()));
-      lines.addAll(snackOutcomeLines(best.seasonings(), best.chance(), options.shinyMode()));
+      lines.addAll(snackOutcomeLines(best.seasonings(), best.chance(), options.shinyMode(), true));
       long ingredientCount = best.seasonings().stream().filter(seasoning -> seasoning != null && seasoning != Seasoning.NONE).count();
       if (ingredientCount == 1L) {
          lines.add("NOTE|One seasoning is best here. Adding more would not help.");
@@ -2217,7 +2204,7 @@ public final class SnackCalculatorScreen extends Screen {
                Locale.ROOT,
                "ALT|%d|%s|%s|%s|%s|%s",
                i + 1,
-               rateText(combination.spawnsPerHour(), options.shinyMode()),
+               rateText(combination.spawnsPerHour()),
                BiomeCatalog.friendlyName(combination.biomeId()),
                comboText(combination.seasonings()) + String.format(Locale.ROOT, " • %.2f%% per attempt", combination.chance() * 100.0),
                combination.biomeId(),
@@ -2249,16 +2236,12 @@ public final class SnackCalculatorScreen extends Screen {
 
       SpawnEntry route = structureRoutes.get(0);
       List<Seasoning> recipe = estimated ? estimate.recipe() : StructureSnackAdvisor.recommend(this.selectedPokemon, structureRoutes, options);
-      for (int i = 0; i < Math.min(this.selected.length, recipe.size()); i++) {
-         this.selected[i] = recipe.get(i);
-      }
-
+      this.applyRecipe(recipe);
       this.rememberCurrentResultIngredients();
       lines.add("BIOME|" + structureDestination(structureRoutes));
       lines.add("RECIPE|" + comboText(recipe));
       lines.add("STRUCTURECHANCE|" + (estimated ? structureEstimateText(estimate) : "Varies by location"));
-      List<String> outcome = snackOutcomeLines(recipe, estimated ? estimate.typicalChance() : 0.0, options.shinyMode());
-      outcome.stream().filter(line -> !line.startsWith("CHANCE|") && (estimated || !line.startsWith("RATE|"))).forEach(lines::add);
+      lines.addAll(snackOutcomeLines(recipe, estimated ? estimate.typicalChance() : 0.0, options.shinyMode(), false));
       lines.add("NOTE|Place this snack inside the required structure.");
       lines.add(this.routeOutputLine(route));
       this.statusLine = estimated
@@ -2334,20 +2317,15 @@ public final class SnackCalculatorScreen extends Screen {
       List<Seasoning> seasonings = List.copyOf(Arrays.asList(this.selected.clone()));
       String targetName = this.selectedPokemon == null ? null : this.selectedTargetDisplayName();
       List<SpawnEntry> targetEntries = this.selectedPokemon == null ? List.of() : index.spawnsForSpecies(this.selectedPokemon.key(), this.selectedSpawnFilter());
-      boolean shinyMode = MenuStateStore.maximizeShinyChance();
-      RecipeCandidates.Options options = new RecipeCandidates.Options(
-         MenuStateStore.practicalHabitats(),
-         shinyMode,
-         MenuStateStore.excludedIngredients(),
-         MenuStateStore.onlyOwnedIngredients() ? this.ownedIngredientIds() : null
-      );
+      RecipeCandidates.Options options = this.currentOptions();
+      boolean shinyMode = options.shinyMode();
       this.calculating = true;
       this.statusLine = "Scanning the snack's surroundings...";
       this.refreshButtonLabels();
       CompletableFuture.supplyAsync(() -> {
-         LocalSnapshot snapshot = capture.capture().resolve(false);
+         LocalSnapshot snapshot = capture.capture().resolve();
          // Every spot blocked by mobs: model the area as if they were gone, so the result still says what the snack does.
-         LocalSnapshot modelled = snapshot.fullyBlocked() ? capture.capture().resolve(true) : snapshot;
+         LocalSnapshot modelled = snapshot.fullyBlocked() ? snapshot.withoutEntityGap() : snapshot;
          LocalSpawnModel model = LocalSpawnModel.build(index, modelled, config);
          LocalSpawnModel.Outcome current = model.evaluate(SnackRecipe.of(seasonings, config));
          List<LocalSpawnModel.RankedRecipe> best = targetName == null ? List.of() : model.rank(targetEntries, options, 5);
@@ -2382,12 +2360,12 @@ public final class SnackCalculatorScreen extends Screen {
    ) {
       LocalSnapshot snapshot = calculation.snapshot();
       LocalSnapshot modelled = calculation.modelled();
-      boolean ifClear = modelled.ignoringEntities();
+      boolean ifClear = modelled != snapshot;
       LocalSpawnModel.Outcome current = calculation.current();
       List<String> lines = new ArrayList<>();
       lines.add("HEADER|Simulate here");
       String where = !anchor.virtualSnack() ? "the snack you're looking at" : anchor.fromCrosshair() ? "where a snack would go on the block you're looking at" : "at your feet";
-      lines.add(String.format(Locale.ROOT, "NOTE|Snack at %d, %d, %d (%s)", snapshot.anchorX(), snapshot.anchorY(), snapshot.anchorZ(), where));
+      lines.add(String.format(Locale.ROOT, "NOTE|Snack at %d, %d, %d (%s)", anchor.pos().getX(), anchor.pos().getY(), anchor.pos().getZ(), where));
       int total = modelled.positions().size();
       if (total > 0) {
          lines.add("NOTE|Biomes in range: " + modelled.biomeCounts()
@@ -2434,11 +2412,7 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       lines.add("HEADER|This snack");
-      if (targetName != null) {
-         lines.addAll(snackOutcomeLines(seasonings, current.chanceOf(targetEntries), shinyMode));
-      } else {
-         snackOutcomeLines(seasonings, 0.0, shinyMode).stream().filter(line -> !line.startsWith("CHANCE|")).forEach(lines::add);
-      }
+      lines.addAll(snackOutcomeLines(seasonings, targetName == null ? 0.0 : current.chanceOf(targetEntries), shinyMode, targetName != null));
 
       if (targetName != null) {
          if (calculation.best().isEmpty()) {
@@ -2452,7 +2426,7 @@ public final class SnackCalculatorScreen extends Screen {
                   Locale.ROOT,
                   "ALT|%d|%s|%s|%s||%s",
                   i + 1,
-                  rateText(ranked.perHour(), shinyMode),
+                  rateText(ranked.perHour()),
                   comboText(ranked.seasonings()),
                   String.format(Locale.ROOT, "%.2f%% per attempt • nothing %.0f%% of attempts", ranked.chance() * 100.0, ranked.outcome().emptyChance() * 100.0),
                   recipeIds(ranked.seasonings()).isEmpty() ? "none" : recipeIds(ranked.seasonings())
@@ -2463,6 +2437,24 @@ public final class SnackCalculatorScreen extends Screen {
 
       lines.add("ASSUME|" + LOCAL_MODEL_NOTES);
       return lines;
+   }
+
+   /** Puts a recipe into the three ingredient slots, clearing the rest. */
+   private void applyRecipe(List<Seasoning> recipe) {
+      Arrays.fill(this.selected, Seasoning.NONE);
+      for (int i = 0; i < Math.min(this.selected.length, recipe.size()); i++) {
+         this.selected[i] = recipe.get(i);
+      }
+   }
+
+   /** The calculation options the menu toggles currently select. */
+   private RecipeCandidates.Options currentOptions() {
+      return new RecipeCandidates.Options(
+         MenuStateStore.practicalHabitats(),
+         MenuStateStore.maximizeShinyChance(),
+         MenuStateStore.excludedIngredients(),
+         MenuStateStore.onlyOwnedIngredients() ? this.ownedIngredientIds() : null
+      );
    }
 
    /** Explains Cobblemon's entity gap and names the mobs to move, kill or recall. */
@@ -2494,15 +2486,22 @@ public final class SnackCalculatorScreen extends Screen {
    private static final String BIOME_MODEL_ASSUMPTIONS =
       "Assumes the snack sits fully inside this biome, only this route's spawn spot type is nearby (e.g. no water for a land route), no special blocks are nearby (iron blocks, pyramid blocks), it is not in a structure, a player stays within 64 blocks, and randomTickSpeed is 3.";
 
-   /** Result lines for a snack: chance per attempt, expected rate, attempt interval and shiny odds. */
-   private static List<String> snackOutcomeLines(List<Seasoning> seasonings, double chancePerAttempt, boolean shinyMode) {
+   /**
+    * Result lines for a snack: chance per attempt, expected rate, attempt interval and shiny odds.
+    *
+    * @param showChance false when there's no target, or the caller shows its own chance line
+    */
+   private static List<String> snackOutcomeLines(List<Seasoning> seasonings, double chancePerAttempt, boolean shinyMode, boolean showChance) {
       List<String> lines = new ArrayList<>();
       double seconds = Seasoning.secondsBetweenAttempts(seasonings);
       double shinyChance = Seasoning.shinyChance(seasonings);
-      lines.add(String.format(Locale.ROOT, "CHANCE|%.2f%% per spawn attempt", chancePerAttempt * 100.0));
+      if (showChance) {
+         lines.add(String.format(Locale.ROOT, "CHANCE|%.2f%% per spawn attempt", chancePerAttempt * 100.0));
+      }
+
       if (chancePerAttempt > 0.0 && seconds > 0.0) {
          double perHour = chancePerAttempt * 3600.0 / seconds;
-         lines.add("RATE|" + rateText(perHour, false) + (shinyMode ? " • shiny: " + rateText(perHour * shinyChance, true) : ""));
+         lines.add("RATE|" + rateText(perHour) + (shinyMode ? " • shiny: " + rateText(perHour * shinyChance) : ""));
       }
 
       double speedup = Seasoning.biteSpeedup(seasonings);
@@ -2520,7 +2519,7 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    /** "about 1 every 12 min (5.0 per hour)". */
-   private static String rateText(double perHour, boolean shiny) {
+   private static String rateText(double perHour) {
       if (perHour <= 0.0) {
          return "never";
       }
@@ -2936,7 +2935,7 @@ public final class SnackCalculatorScreen extends Screen {
             if (snapshot.seasonings != null) {
                for (int i = 0; i < Math.min(this.selected.length, snapshot.seasonings.size()); i++) {
                   try {
-                     this.selected[i] = java.util.Objects.requireNonNullElse(Seasoning.find(snapshot.seasonings.get(i)), Seasoning.NONE);
+                     this.selected[i] = Seasoning.findOrNone(snapshot.seasonings.get(i));
                   } catch (Exception error) {
                      this.selected[i] = Seasoning.NONE;
                   }

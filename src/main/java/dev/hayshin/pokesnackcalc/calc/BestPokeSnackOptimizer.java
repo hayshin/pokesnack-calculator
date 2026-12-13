@@ -146,8 +146,6 @@ public final class BestPokeSnackOptimizer {
          recipe.seasonings(),
          bestChance,
          recipe.spawnsPerHour(bestChance, options.shinyMode()),
-         recipe.shinyChance(),
-         recipe.secondsBetweenAttempts(),
          biomeId,
          bestRoute.profile.summary(),
          bestRoute.habitatRank
@@ -204,10 +202,7 @@ public final class BestPokeSnackOptimizer {
                continue;
             }
 
-            SpeciesInfo species = this.data.species().get(entry.speciesKey);
-            if (species == null) {
-               species = this.data.findSpecies(entry.speciesKey);
-            }
+            SpeciesInfo species = this.data.speciesOf(entry);
 
             if (species != null) {
                byContext.computeIfAbsent(contextKey(entry.context), key -> new ArrayList<>())
@@ -282,8 +277,6 @@ public final class BestPokeSnackOptimizer {
       List<Seasoning> seasonings,
       double chance,
       double spawnsPerHour,
-      double shinyChance,
-      double secondsBetweenAttempts,
       String biomeId,
       String routeSummary,
       int habitatRank
@@ -306,28 +299,11 @@ public final class BestPokeSnackOptimizer {
       }
 
       double chanceFor(SnackRecipe recipe) {
-         int bucketCount = SnackBuckets.count();
-         double[] totalWeights = new double[bucketCount];
-         double[] targetWeights = new double[bucketCount];
-         Map<SpeciesInfo.ResolvedTraits, Double> factors = new java.util.IdentityHashMap<>();
-         for (WeightedSpawn spawn : this.spawns) {
-            double weight = spawn.baseWeight * factors.computeIfAbsent(spawn.traits, recipe::weightFactor);
-            if (weight > 0.0) {
-               totalWeights[spawn.bucket] += weight;
-               if (spawn.target) {
-                  targetWeights[spawn.bucket] += weight;
-               }
-            }
-         }
-
-         return recipe.chancePerAttempt(totalWeights, targetWeights);
+         return WeightedSpawn.chanceFor(recipe, this.spawns);
       }
    }
 
    private record RouteCompetitors(SpawnEnvironmentProfile profile, List<IndexedSpawn> compatible) {
-   }
-
-   private record WeightedSpawn(int bucket, double baseWeight, boolean target, SpeciesInfo.ResolvedTraits traits) {
    }
 
    private record SpawnIndex(Map<String, List<IndexedSpawn>> byContext) {

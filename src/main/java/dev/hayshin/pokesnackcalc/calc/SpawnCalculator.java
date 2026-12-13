@@ -62,7 +62,7 @@ public final class SpawnCalculator {
             continue;
          }
 
-         SpeciesInfo species = this.speciesOf(entry);
+         SpeciesInfo species = this.data.speciesOf(entry);
          if (species == null) {
             unknownSpecies++;
             continue;
@@ -183,11 +183,6 @@ public final class SpawnCalculator {
 
    public double chanceForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String pokemonQuery) {
       return this.simulateForTarget(biome, seasonings, pokemonQuery, null, true).targetChance();
-   }
-
-   private SpeciesInfo speciesOf(SpawnEntry entry) {
-      SpeciesInfo species = this.data.species().get(entry.speciesKey);
-      return species != null ? species : this.data.findSpecies(entry.speciesKey);
    }
 
    private static final class SpeciesTally {

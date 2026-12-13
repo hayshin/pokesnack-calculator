@@ -2,6 +2,7 @@ package dev.hayshin.pokesnackcalc.local;
 
 import dev.hayshin.pokesnackcalc.calc.BiomeLookup;
 import dev.hayshin.pokesnackcalc.calc.BiomeMatcher;
+import dev.hayshin.pokesnackcalc.calc.SnackMechanics;
 import dev.hayshin.pokesnackcalc.data.SnackConfig;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -11,9 +12,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -44,8 +47,8 @@ import net.minecraft.world.biome.Biome;
  * {@code SpawningZone}'s space, light and nearby-block helpers.
  */
 public final class ClientWorldScanner {
-   static final int RADIUS = 8;
-   private static final Set<Identifier> SNACK_BLOCKS = Set.of(Identifier.of("cobblemon", "poke_snack"), Identifier.of("cobblemon", "poke_cake"));
+   private static final Identifier POKE_SNACK = Identifier.of("cobblemon", "poke_snack");
+   private static final Set<Identifier> SNACK_BLOCKS = Set.of(POKE_SNACK, Identifier.of("cobblemon", "poke_cake"));
    private static final TagKey<Block> SEES_SKY = TagKey.of(RegistryKeys.BLOCK, Identifier.of("cobblemon", "sees_sky"));
 
    private ClientWorldScanner() {
@@ -84,14 +87,14 @@ public final class ClientWorldScanner {
     */
    public static Result capture(MinecraftClient client, Anchor anchor, WorldState worldState, SnackConfig config) {
       ClientWorld world = client.world;
-      BlockState snack = anchor.virtualSnack() ? Registries.BLOCK.get(Identifier.of("cobblemon", "poke_snack")).getDefaultState() : null;
+      BlockState snack = anchor.virtualSnack() ? Registries.BLOCK.get(POKE_SNACK).getDefaultState() : null;
       if (snack != null && snack.isAir()) {
          snack = null;
       }
 
       BlockState virtualSnack = snack;
       BlockPos center = anchor.pos();
-      java.util.function.Function<BlockPos, BlockState> stateAt = pos -> virtualSnack != null && pos.equals(center) ? virtualSnack : world.getBlockState(pos);
+      Function<BlockPos, BlockState> stateAt = pos -> virtualSnack != null && pos.equals(center) ? virtualSnack : world.getBlockState(pos);
 
       // Spawner.constrainArea: find a start point near the centre, then centre the zone on it vertically.
       Integer validY = isValidStartPoint(stateAt, center) ? center.getY() : null;
@@ -107,9 +110,9 @@ public final class ClientWorldScanner {
          return Result.failure("No open spot near the snack: Cobblemon needs a block with open space above it.");
       }
 
-      int size = RADIUS * 2 + 1;
-      int baseX = center.getX() - RADIUS;
-      int baseZ = center.getZ() - RADIUS;
+      int size = SnackMechanics.SNACK_RADIUS * 2 + 1;
+      int baseX = center.getX() - SnackMechanics.SNACK_RADIUS;
+      int baseZ = center.getZ() - SnackMechanics.SNACK_RADIUS;
       int baseY = Math.clamp(validY - size / 2, world.getBottomY(), world.getTopY());
       int height = Math.clamp(baseY + size, world.getBottomY(), world.getTopY()) - baseY;
       if (height < 1) {
@@ -175,7 +178,7 @@ public final class ClientWorldScanner {
       return client.world.getOtherEntities(null, box, entity -> pokemon.equals(Registries.ENTITY_TYPE.getId(entity.getType()))).size();
    }
 
-   private static boolean isValidStartPoint(java.util.function.Function<BlockPos, BlockState> stateAt, BlockPos pos) {
+   private static boolean isValidStartPoint(Function<BlockPos, BlockState> stateAt, BlockPos pos) {
       return stateAt.apply(pos.up()).canPathfindThrough(NavigationType.AIR) && !stateAt.apply(pos).isAir();
    }
 
@@ -192,7 +195,7 @@ public final class ClientWorldScanner {
 
    /** The copied zone. Arrays are indexed {@code [x - baseX][y - baseY][z - baseZ]}. */
    public static final class Capture {
-      private static final BlockState STONE = net.minecraft.block.Blocks.STONE.getDefaultState();
+      private static final BlockState STONE = Blocks.STONE.getDefaultState();
       private final Anchor anchor;
       private final WorldState world;
       private final SnackConfig config;
@@ -245,14 +248,10 @@ public final class ClientWorldScanner {
          this.biomeLookup = biomeLookup;
       }
 
-      /**
-       * Builds the snapshot: AreaSpawnablePositionResolver over the zone with Cobblemon's calculators in order.
-       *
-       * @param ignoreEntities skip the entity gap, to show what would spawn once nearby mobs are gone
-       */
-      public LocalSnapshot resolve(boolean ignoreEntities) {
+      /** Builds the snapshot: AreaSpawnablePositionResolver over the zone with Cobblemon's calculators in order. */
+      public LocalSnapshot resolve() {
          List<SpawnPosition> positions = new ArrayList<>();
-         int blocked = 0;
+         List<SpawnPosition> blocked = new ArrayList<>();
          int[] blockedBy = new int[this.entities.size()];
          double minDistance = this.config.minimumDistanceBetweenEntities();
          for (int x = this.baseX; x < this.baseX + this.size; x++) {
@@ -264,26 +263,19 @@ public final class ClientWorldScanner {
                   }
 
                   boolean skipped = false;
-                  if (!ignoreEntities) {
-                     for (int i = 0; i < this.entities.size(); i++) {
-                        if (this.entities.get(i).blocks(x, y, z, minDistance)) {
-                           blockedBy[i]++;
-                           skipped = true;
-                        }
+                  for (int i = 0; i < this.entities.size(); i++) {
+                     if (this.entities.get(i).blocks(x, y, z, minDistance)) {
+                        blockedBy[i]++;
+                        skipped = true;
                      }
                   }
 
-                  if (skipped) {
-                     blocked++;
-                  } else {
-                     positions.add(this.position(type, x, y, z));
-                  }
+                  (skipped ? blocked : positions).add(this.position(type, x, y, z));
                }
             }
          }
 
-         BlockPos anchorPos = this.anchor.pos();
-         Vec3d snack = Vec3d.ofCenter(anchorPos);
+         Vec3d snack = Vec3d.ofCenter(this.anchor.pos());
          List<LocalSnapshot.Blocker> blockers = new ArrayList<>();
          for (int i = 0; i < this.entities.size(); i++) {
             if (blockedBy[i] > 0) {
@@ -293,19 +285,17 @@ public final class ClientWorldScanner {
          }
 
          blockers.sort(Comparator.comparingInt(LocalSnapshot.Blocker::spots).reversed().thenComparingDouble(LocalSnapshot.Blocker::distance));
-         return new LocalSnapshot(
-            anchorPos.getX(), anchorPos.getY(), anchorPos.getZ(), positions, this.world, blocked, blockers, this.anchor.virtualSnack(), ignoreEntities
-         );
+         return new LocalSnapshot(positions, blocked, this.world, blockers);
       }
 
       private PositionType calculatorFor(int x, int y, int z) {
          BlockState base = this.state(x, y, z);
          BlockState above = this.state(x, y + 1, z);
-         if (isSolid(base) && isAir(above)) {
+         if (base.isSolid() && isAir(above)) {
             return PositionType.GROUNDED;
-         } else if (isSolid(base) && isWaterSource(above)) {
+         } else if (base.isSolid() && isWaterSource(above)) {
             return PositionType.SEAFLOOR;
-         } else if (isSolid(base) && isLavaSource(above)) {
+         } else if (base.isSolid() && isLavaSource(above)) {
             return PositionType.LAVAFLOOR;
          }
 
@@ -325,18 +315,18 @@ public final class ClientWorldScanner {
          int height;
          int depth = 0;
          switch (type) {
-            case GROUNDED -> height = this.heightSpace(x, y + 1, z, ClientWorldScanner::isAir, maxSpace);
-            case SEAFLOOR -> height = this.heightSpace(x, y + 1, z, ClientWorldScanner::isWaterSource, maxSpace);
-            case LAVAFLOOR -> height = this.heightSpace(x, y + 1, z, ClientWorldScanner::isLavaSource, maxSpace);
+            case GROUNDED -> height = this.space(x, y + 1, z, 1, ClientWorldScanner::isAir, maxSpace);
+            case SEAFLOOR -> height = this.space(x, y + 1, z, 1, ClientWorldScanner::isWaterSource, maxSpace);
+            case LAVAFLOOR -> height = this.space(x, y + 1, z, 1, ClientWorldScanner::isLavaSource, maxSpace);
             case SURFACE -> {
-               height = this.heightSpace(x, y + 1, z, ClientWorldScanner::isAir, maxSpace / 2);
-               depth = this.depthSpace(x, y, z, state -> !state.getFluidState().isEmpty(), maxSpace / 2);
+               height = this.space(x, y + 1, z, 1, ClientWorldScanner::isAir, maxSpace / 2);
+               depth = this.space(x, y, z, -1, state -> !state.getFluidState().isEmpty(), maxSpace / 2);
             }
             default -> {
                Predicate<BlockState> fluid = submergedFluid(base);
                int limit = (int)Math.ceil(maxSpace / 2.0F);
-               height = this.heightSpace(x, y, z, fluid, limit);
-               depth = this.depthSpace(x, y, z, fluid, limit);
+               height = this.space(x, y, z, 1, fluid, limit);
+               depth = this.space(x, y, z, -1, fluid, limit);
             }
          }
 
@@ -385,41 +375,25 @@ public final class ClientWorldScanner {
          int maxX = Math.min(centerX + horizontal, this.baseX + this.size);
          int maxY = Math.min(centerY + vertical, this.baseY + this.height);
          int maxZ = Math.min(centerZ + horizontal, this.baseZ + this.size);
-         Set<Block> blocks = new LinkedHashSet<>();
-         Map<Block, BlockState> firstState = new IdentityHashMap<>();
+         // blockRef keeps one ref per block, so the set dedupes by block in first-seen order.
+         Set<RegistryRef> blocks = new LinkedHashSet<>();
          for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
                for (int z = minZ; z <= maxZ; z++) {
-                  BlockState state = this.state(x, y, z);
-                  if (blocks.add(state.getBlock())) {
-                     firstState.put(state.getBlock(), state);
-                  }
+                  blocks.add(this.blockRef(this.state(x, y, z)));
                }
             }
          }
 
-         return blocks.stream().map(block -> this.blockRef(firstState.get(block))).toList();
+         return List.copyOf(blocks);
       }
 
-      private int heightSpace(int centerX, int centerY, int centerZ, Predicate<BlockState> condition, int maximum) {
+      /** Counts matching blocks from {@code centerY} stepping by {@code step} (1 up, -1 down), as SpawningZone's helpers do. */
+      private int space(int centerX, int centerY, int centerZ, int step, Predicate<BlockState> condition, int maximum) {
          int space = 1;
          while (space <= maximum) {
-            int y = centerY + space;
-            if (y >= this.baseY + this.height || !condition.test(this.state(centerX, y, centerZ))) {
-               return space;
-            }
-
-            space++;
-         }
-
-         return space;
-      }
-
-      private int depthSpace(int centerX, int centerY, int centerZ, Predicate<BlockState> condition, int maximum) {
-         int space = 1;
-         while (space <= maximum) {
-            int y = centerY - space;
-            if (y < this.baseY || !condition.test(this.state(centerX, y, centerZ))) {
+            int y = centerY + step * space;
+            if (y < this.baseY || y >= this.baseY + this.height || !condition.test(this.state(centerX, y, centerZ))) {
                return space;
             }
 
@@ -473,10 +447,6 @@ public final class ClientWorldScanner {
 
    private static boolean isAir(BlockState state) {
       return state.isAir() || !state.isSolid() && !state.getFluidState().isIn(FluidTags.WATER) && !state.isIn(BlockTags.RAILS);
-   }
-
-   private static boolean isSolid(BlockState state) {
-      return state.isSolid();
    }
 
    private static boolean isWaterSource(BlockState state) {

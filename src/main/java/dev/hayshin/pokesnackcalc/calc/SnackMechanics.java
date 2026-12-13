@@ -86,33 +86,58 @@ public final class SnackMechanics {
     * Typing and egg group only apply while the weight is still above zero.
     */
    public static double weightFactor(List<BaitEffect> effects, SpeciesInfo.ResolvedTraits traits) {
-      double factor = 1.0;
-      BaitEffect evEffect = first(effects, EV);
-      if (evEffect != null) {
-         String stat = statFromBaitKey(evEffect.subcategoryPath());
-         int yield = stat == null || traits == null ? 0 : traits.evYieldFor(stat);
-         if (yield <= 0) {
-            factor = 0.0;
-         }
-      }
+      return WeightBias.of(effects).factor(traits);
+   }
 
-      BaitEffect typingEffect = first(effects, TYPING);
-      if (factor > 0.0 && typingEffect != null && typingEffect.subcategoryPath() != null) {
-         if (traits != null && traits.hasType(typingEffect.subcategoryPath().toLowerCase(Locale.ROOT))) {
-            factor *= typingEffect.value();
-         }
-      }
-
-      if (factor > 0.0 && traits != null) {
+   /**
+    * {@link #weightFactor}'s inputs, read from a snack's effects once so the per-spawn check only compares strings.
+    *
+    * @param evStat the first EV effect's stat; null with {@code evRequired} means the stat is unknown and every spawn gets 0
+    * @param type the first typing effect's type, lowercased, or null
+    * @param eggGroups egg-group keys in effect order, each with its multiplier
+    */
+   public record WeightBias(boolean evRequired, String evStat, String type, double typeMultiplier, List<Map.Entry<String, Double>> eggGroups) {
+      public static WeightBias of(List<BaitEffect> effects) {
+         BaitEffect ev = first(effects, EV);
+         BaitEffect typing = first(effects, TYPING);
+         boolean hasType = typing != null && typing.subcategoryPath() != null;
+         List<Map.Entry<String, Double>> eggGroups = new ArrayList<>();
          for (BaitEffect effect : effects) {
-            if (EGG_GROUP.equals(effect.type()) && effect.subcategoryPath() != null && traits.hasEggGroup(eggGroupKey(effect.subcategoryPath()))) {
-               factor *= effect.value();
-               break;
+            if (EGG_GROUP.equals(effect.type()) && effect.subcategoryPath() != null) {
+               eggGroups.add(Map.entry(eggGroupKey(effect.subcategoryPath()), effect.value()));
             }
          }
+
+         return new WeightBias(
+            ev != null,
+            ev == null ? null : statFromBaitKey(ev.subcategoryPath()),
+            hasType ? typing.subcategoryPath().toLowerCase(Locale.ROOT) : null,
+            hasType ? typing.value() : 1.0,
+            List.copyOf(eggGroups)
+         );
       }
 
-      return factor;
+      public double factor(SpeciesInfo.ResolvedTraits traits) {
+         if (traits == null) {
+            return this.evRequired ? 0.0 : 1.0;
+         }
+
+         if (this.evRequired && (this.evStat == null || traits.evYieldFor(this.evStat) <= 0)) {
+            return 0.0;
+         }
+
+         double factor = this.type != null && traits.hasType(this.type) ? this.typeMultiplier : 1.0;
+         if (factor > 0.0) {
+            for (Map.Entry<String, Double> eggGroup : this.eggGroups) {
+               if (traits.hasEggGroup(eggGroup.getKey())) {
+                  factor *= eggGroup.getValue();
+                  break;
+               }
+            }
+         }
+
+         return factor;
+      }
    }
 
    /**

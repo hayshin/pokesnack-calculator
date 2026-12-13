@@ -16,20 +16,21 @@ import java.util.stream.Collectors;
  */
 public final class SnackRecipe {
    private final List<Seasoning> seasonings;
-   private final List<BaitEffect> effects;
    private final int rarityTier;
    private final double[] bucketOdds;
    private final double shinyChance;
    private final double secondsBetweenAttempts;
+   private final SnackMechanics.WeightBias weightBias;
 
    private SnackRecipe(List<Seasoning> seasonings, SnackConfig config) {
       this.seasonings = List.copyOf(seasonings);
-      this.effects = Seasoning.effectsOf(this.seasonings);
-      this.rarityTier = SnackMechanics.rarityTier(this.effects);
+      List<BaitEffect> effects = Seasoning.effectsOf(this.seasonings);
+      this.rarityTier = SnackMechanics.rarityTier(effects);
       Map<String, Double> odds = SnackMechanics.bucketOdds(config.pokeSnackBuckets(), this.rarityTier);
       this.bucketOdds = odds.values().stream().mapToDouble(Double::doubleValue).toArray();
-      this.shinyChance = SnackMechanics.shinyChance(this.effects, config.shinyRate());
-      this.secondsBetweenAttempts = SnackMechanics.secondsBetweenAttempts(this.effects);
+      this.shinyChance = SnackMechanics.shinyChance(effects, config.shinyRate());
+      this.secondsBetweenAttempts = SnackMechanics.secondsBetweenAttempts(effects);
+      this.weightBias = SnackMechanics.WeightBias.of(effects);
    }
 
    public static SnackRecipe of(List<Seasoning> seasonings) {
@@ -42,10 +43,6 @@ public final class SnackRecipe {
 
    public List<Seasoning> seasonings() {
       return this.seasonings;
-   }
-
-   public List<BaitEffect> effects() {
-      return this.effects;
    }
 
    public int rarityTier() {
@@ -67,7 +64,7 @@ public final class SnackRecipe {
 
    /** SpawnBaitInfluence's factor on a spawn's weight for a Pokémon with these traits. */
    public double weightFactor(SpeciesInfo.ResolvedTraits traits) {
-      return SnackMechanics.weightFactor(this.effects, traits);
+      return this.weightBias.factor(traits);
    }
 
    /**

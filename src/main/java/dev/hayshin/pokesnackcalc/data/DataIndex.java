@@ -185,6 +185,12 @@ public final class DataIndex {
       }
    }
 
+   /** The species a spawn names: its exact key, or a looser {@link #findSpecies} match; null when unknown. */
+   public SpeciesInfo speciesOf(SpawnEntry entry) {
+      SpeciesInfo species = this.species().get(entry.speciesKey);
+      return species != null ? species : this.findSpecies(entry.speciesKey);
+   }
+
    public SpeciesInfo findSpecies(String name) {
       String key = SpeciesInfo.normalize(name);
       SpeciesInfo direct = this.species.get(key);
@@ -1307,34 +1313,7 @@ public final class DataIndex {
    }
 
    private static List<SpawnCondition> conditionList(JsonObject json, String singularKey, String pluralKey) {
-      if (json == null) {
-         return List.of();
-      }
-
-      ArrayList<SpawnCondition> conditions = new ArrayList<>();
-      conditions.addAll(conditionList(json.get(singularKey)));
-      conditions.addAll(conditionList(json.get(pluralKey)));
-      return List.copyOf(conditions);
-   }
-
-   private static List<SpawnCondition> conditionList(JsonElement conditionsJson) {
-      if (conditionsJson != null && !conditionsJson.isJsonNull()) {
-         List<SpawnCondition> conditions = new ArrayList<>();
-         if (conditionsJson.isJsonArray()) {
-            for (JsonElement json : conditionsJson.getAsJsonArray()) {
-               if (json.isJsonObject()) {
-                  conditions.add(SpawnCondition.from(json.getAsJsonObject()));
-               }
-            }
-         } else if (conditionsJson.isJsonObject()) {
-            conditions.add(SpawnCondition.from(conditionsJson.getAsJsonObject()));
-         }
-
-         conditions.removeIf(Objects::isNull);
-         return List.copyOf(conditions);
-      } else {
-         return List.of();
-      }
+      return conditionObjects(json, singularKey, pluralKey).stream().map(SpawnCondition::from).filter(Objects::nonNull).toList();
    }
 
    private static List<String> stringList(JsonElement element) {

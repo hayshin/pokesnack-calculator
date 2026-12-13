@@ -89,7 +89,7 @@ class LocalSpawnModelTest {
    }
 
    private static LocalSnapshot snapshot(List<SpawnPosition> positions, WorldState world) {
-      return new LocalSnapshot(0, 64, 0, positions, world, 0, List.of(), true, false);
+      return new LocalSnapshot(positions, List.of(), world, List.of());
    }
 
    private static double chance(LocalSpawnModel.Outcome outcome, String speciesKey) {

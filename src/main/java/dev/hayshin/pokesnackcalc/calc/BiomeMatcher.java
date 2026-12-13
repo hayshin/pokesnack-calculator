@@ -4,7 +4,9 @@ import dev.hayshin.pokesnackcalc.data.SpawnCondition;
 import dev.hayshin.pokesnackcalc.data.SpawnEntry;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import net.minecraft.util.Identifier;
 
@@ -12,6 +14,8 @@ import net.minecraft.util.Identifier;
 public final class BiomeMatcher {
    private final Identifier biomeId;
    private final Predicate<Identifier> tagMembership;
+   /** A biome's answer to a selector never changes, and spawn scans ask the same few selectors many times. */
+   private final Map<String, Boolean> selectorMatches = new ConcurrentHashMap<>();
 
    private BiomeMatcher(Identifier biomeId, Predicate<Identifier> tagMembership) {
       this.biomeId = biomeId;
@@ -49,7 +53,11 @@ public final class BiomeMatcher {
     * namespace; plain ids default to {@code minecraft}.
     */
    public boolean matchesSelector(String selector) {
-      if (selector == null || selector.isBlank()) {
+      return selector != null && this.selectorMatches.computeIfAbsent(selector, this::parseAndMatch);
+   }
+
+   private boolean parseAndMatch(String selector) {
+      if (selector.isBlank()) {
          return false;
       }
 

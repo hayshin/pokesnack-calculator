@@ -18,19 +18,9 @@ public final class ConditionMatcher {
     * and a spawn bigger than one block needs room ({@code AreaSpawnablePosition.postFilter}).
     */
    public static boolean entryFits(SpawnEntry entry, int spawnWidth, int spawnHeight, SpawnPosition position, WorldState world) {
-      if (PositionType.fromId(entry.context) != position.type()) {
-         return false;
-      }
-
-      if (!entry.conditions.isEmpty() && entry.conditions.stream().noneMatch(condition -> fits(condition, position, world))) {
-         return false;
-      }
-
-      if (entry.antiConditions.stream().anyMatch(condition -> fits(condition, position, world))) {
-         return false;
-      }
-
-      return spawnWidth <= 1 && spawnHeight <= 1 || position.space().hasSpace(spawnWidth, spawnHeight);
+      return PositionType.fromId(entry.context) == position.type()
+         && appliesAt(entry.conditions, entry.antiConditions, position, world)
+         && (spawnWidth <= 1 && spawnHeight <= 1 || position.space().hasSpace(spawnWidth, spawnHeight));
    }
 
    /** A spawn's weight at a position: its base weight times every weight multiplier that applies there. */
@@ -47,7 +37,7 @@ public final class ConditionMatcher {
 
    private static boolean appliesAt(List<SpawnCondition> conditions, List<SpawnCondition> antiConditions, SpawnPosition position, WorldState world) {
       return (conditions.isEmpty() || conditions.stream().anyMatch(condition -> fits(condition, position, world)))
-         && (antiConditions.isEmpty() || antiConditions.stream().noneMatch(condition -> fits(condition, position, world)));
+         && antiConditions.stream().noneMatch(condition -> fits(condition, position, world));
    }
 
    /** One condition at one position, for a snack spawner. */

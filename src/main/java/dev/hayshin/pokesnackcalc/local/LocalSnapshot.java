@@ -1,5 +1,7 @@
 package dev.hayshin.pokesnackcalc.local;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,26 +10,19 @@ import java.util.Map;
 /**
  * Everything a snack at one spot would see: its spawn positions and the world state.
  *
- * @param anchorX the snack's block position
  * @param positions spawn positions in the snack's zone
- * @param blockedByEntities positions skipped because a living entity is within Cobblemon's minimum distance
+ * @param blockedPositions positions Cobblemon skips because a living entity is within its minimum distance
  * @param blockers the entities that blocked at least one position, most positions first
- * @param virtualSnack true when no snack is placed yet and one was assumed at the anchor
- * @param ignoringEntities true when the entity gap was switched off to show what spawns once the area is clear
  */
-public record LocalSnapshot(
-   int anchorX,
-   int anchorY,
-   int anchorZ,
-   List<SpawnPosition> positions,
-   WorldState world,
-   int blockedByEntities,
-   List<Blocker> blockers,
-   boolean virtualSnack,
-   boolean ignoringEntities
-) {
+public record LocalSnapshot(List<SpawnPosition> positions, List<SpawnPosition> blockedPositions, WorldState world, List<Blocker> blockers) {
+   /** The zone scan order (x, then y, then z), which Cobblemon's resolver also uses. */
+   private static final Comparator<SpawnPosition> SCAN_ORDER = Comparator.comparingInt(SpawnPosition::x)
+      .thenComparingInt(SpawnPosition::y)
+      .thenComparingInt(SpawnPosition::z);
+
    public LocalSnapshot {
       positions = List.copyOf(positions);
+      blockedPositions = List.copyOf(blockedPositions);
       blockers = List.copyOf(blockers);
    }
 
@@ -35,9 +30,21 @@ public record LocalSnapshot(
    public record Blocker(String name, double distance, int spots) {
    }
 
+   public int blockedByEntities() {
+      return this.blockedPositions.size();
+   }
+
    /** True when there were spawn spots but nearby entities blocked every one. */
    public boolean fullyBlocked() {
-      return this.positions.isEmpty() && this.blockedByEntities > 0;
+      return this.positions.isEmpty() && !this.blockedPositions.isEmpty();
+   }
+
+   /** The same zone once the blocking entities are gone. */
+   public LocalSnapshot withoutEntityGap() {
+      List<SpawnPosition> all = new ArrayList<>(this.positions);
+      all.addAll(this.blockedPositions);
+      all.sort(SCAN_ORDER);
+      return new LocalSnapshot(all, List.of(), this.world, List.of());
    }
 
    public Map<PositionType, Integer> positionCounts() {

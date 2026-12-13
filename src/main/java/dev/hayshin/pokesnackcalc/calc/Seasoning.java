@@ -163,6 +163,12 @@ public final class Seasoning {
    }
 
    /** Like {@link #valueOf(String)} but returns null for an unknown name. */
+   /** {@link #find}, with {@link #NONE} for unknown names. */
+   public static Seasoning findOrNone(String name) {
+      Seasoning seasoning = find(name);
+      return seasoning == null ? NONE : seasoning;
+   }
+
    public static Seasoning find(String name) {
       if (name == null || name.isBlank()) {
          return null;

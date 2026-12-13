@@ -1,21 +1,11 @@
 package dev.hayshin.pokesnackcalc.calc;
 
 import dev.hayshin.pokesnackcalc.data.SnackConfig;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 /** The snack's rarity buckets, in the order of {@code pokeSnackBuckets} in Cobblemon's best-spawner config. */
 public final class SnackBuckets {
    private SnackBuckets() {
-   }
-
-   public static List<String> names() {
-      return names(SnackConfig.current());
-   }
-
-   public static List<String> names(SnackConfig config) {
-      return new ArrayList<>(config.pokeSnackBuckets().keySet());
    }
 
    public static int count() {
@@ -41,7 +31,7 @@ public final class SnackBuckets {
       return -1;
    }
 
-   public static String normalize(String bucket) {
+   private static String normalize(String bucket) {
       return bucket.toLowerCase(Locale.ROOT).replace("-", "").replace("_", "").replace(" ", "");
    }
 }
