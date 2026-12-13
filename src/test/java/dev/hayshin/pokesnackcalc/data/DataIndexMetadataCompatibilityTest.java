@@ -11,12 +11,12 @@ import org.junit.jupiter.api.Test;
 
 class DataIndexMetadataCompatibilityTest {
    @Test
-   void acceptsBothWeightMultiplierSpellingsAndDirectSelectors() {
+   void acceptsBothWeightMultiplierSpellings() {
       JsonObject route = object(
          """
          {
            "weightMultiplier": {"multiplier": 2, "condition": {"biomes": ["minecraft:plains"]}},
-           "weightMultipliers": [{"multiplier": 5, "biomes": ["minecraft:ocean"]}]
+           "weightMultipliers": [{"multiplier": 5, "condition": {"biomes": ["minecraft:ocean"]}}]
          }
          """
       );
@@ -31,15 +31,12 @@ class DataIndexMetadataCompatibilityTest {
    }
 
    @Test
-   void convertsDirectRouteRequirementsIntoACondition() {
-      SpawnCondition condition = DataIndex.directConditions(
-            object("{\"canSeeSky\": false, \"timeRange\": \"night\", \"neededNearbyBlocks\": [\"minecraft:water\"]}")
-         )
-         .getFirst();
+   void ignoresConditionKeysOutsideACondition() {
+      // Cobblemon's WeightMultiplier has no biomes field, so this multiplier has no condition and applies everywhere.
+      List<SpawnEntry.WeightMultiplier> multipliers = DataIndex.parseWeightMultipliers(object("{\"weightMultiplier\": {\"multiplier\": 5, \"biomes\": [\"minecraft:ocean\"]}}"));
 
-      assertEquals(Boolean.FALSE, condition.canSeeSky);
-      assertEquals("night", condition.timeRange);
-      assertEquals(List.of("minecraft:water"), condition.neededNearbyBlocks);
+      assertEquals(1, multipliers.size());
+      assertTrue(multipliers.getFirst().conditions().isEmpty());
    }
 
    @Test

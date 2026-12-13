@@ -20,6 +20,9 @@ public final class SpeciesInfo {
    private final List<SpeciesInfo.FormInfo> forms = new ArrayList<>();
    private final List<String> baseAspects = new ArrayList<>();
    private final List<String> sources = new ArrayList<>();
+   private double hitboxWidth = 1.0;
+   private double hitboxHeight = 1.0;
+   private double baseScale = 1.0;
 
    public SpeciesInfo(String rawKey, String displayName) {
       this.key = normalize(rawKey);
@@ -106,6 +109,37 @@ public final class SpeciesInfo {
             }
          }
       }
+   }
+
+   public double hitboxWidth() {
+      return this.hitboxWidth;
+   }
+
+   public double hitboxHeight() {
+      return this.hitboxHeight;
+   }
+
+   public double baseScale() {
+      return this.baseScale;
+   }
+
+   public void setHitbox(double width, double height) {
+      this.hitboxWidth = width;
+      this.hitboxHeight = height;
+   }
+
+   public void setBaseScale(double baseScale) {
+      this.baseScale = baseScale;
+   }
+
+   /** Blocks of free space a spawn needs across, as {@code PokemonSpawnDetail.autoLabel} derives it. */
+   public int spawnWidth() {
+      return (int)Math.ceil((float)this.hitboxWidth * (float)this.baseScale);
+   }
+
+   /** Blocks of free space a spawn needs upward. */
+   public int spawnHeight() {
+      return (int)Math.ceil((float)this.hitboxHeight * (float)this.baseScale);
    }
 
    public void setEvYield(Map<String, Integer> evYield) {

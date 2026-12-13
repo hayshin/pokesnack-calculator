@@ -30,7 +30,7 @@ import java.util.Map.Entry;
 import java.util.stream.Stream;
 
 public final class DiskCacheStore {
-   private static final int SCHEMA = 4;
+   private static final int SCHEMA = 5;
    private static final String CACHE_VERSION = "1.0.4";
    private static final Object IO_LOCK = new Object();
    private static final String METADATA = "metadata.json";
@@ -260,6 +260,8 @@ public final class DiskCacheStore {
                      species.setEggGroups(stringList(map4.get("eggGroups")));
                      species.setEvYield(intMap(map4.get("evYield")));
                      species.setBaseAspects(stringList(map4.get("baseAspects")));
+                     species.setHitbox(doubleValue(map4.get("hitboxWidth"), 1.0), doubleValue(map4.get("hitboxHeight"), 1.0));
+                     species.setBaseScale(doubleValue(map4.get("baseScale"), 1.0));
                      Object value5 = map4.get("forms");
                      if (value5 instanceof List) {
                         for (Object value6 : (List)value5) {
@@ -367,6 +369,9 @@ public final class DiskCacheStore {
          value.put("eggGroups", species.eggGroups());
          value.put("evYield", species.evYield());
          value.put("baseAspects", species.baseAspects());
+         value.put("hitboxWidth", species.hitboxWidth());
+         value.put("hitboxHeight", species.hitboxHeight());
+         value.put("baseScale", species.baseScale());
          ArrayList<String> texts = new ArrayList<>(identityHashMap.getOrDefault(species, List.of()));
          texts.remove(species.key());
          texts.sort(String.CASE_INSENSITIVE_ORDER);
@@ -437,49 +442,14 @@ public final class DiskCacheStore {
       return arrayList;
    }
 
+   /** The condition's source JSON, so every field it was read with survives the cache. */
+   @SuppressWarnings("unchecked")
    private static Map<String, Object> conditionDocument(SpawnCondition condition) {
-      LinkedHashMap map = new LinkedHashMap();
-      putIfNotEmpty(map, "dimensions", condition.dimensions);
-      putIfNotEmpty(map, "biomes", condition.biomes);
-      putIfNotEmpty(map, "structures", condition.structures);
-      putIfNotNull(map, "moonPhase", condition.moonPhase);
-      putIfNotNull(map, "canSeeSky", condition.canSeeSky);
-      putIfNotNull(map, "minX", condition.minX);
-      putIfNotNull(map, "minY", condition.minY);
-      putIfNotNull(map, "minZ", condition.minZ);
-      putIfNotNull(map, "maxX", condition.maxX);
-      putIfNotNull(map, "maxY", condition.maxY);
-      putIfNotNull(map, "maxZ", condition.maxZ);
-      putIfNotNull(map, "minLight", condition.minLight);
-      putIfNotNull(map, "maxLight", condition.maxLight);
-      putIfNotNull(map, "minSkyLight", condition.minSkyLight);
-      putIfNotNull(map, "maxSkyLight", condition.maxSkyLight);
-      putIfNotNull(map, "timeRange", condition.timeRange);
-      putIfNotNull(map, "isRaining", condition.isRaining);
-      putIfNotNull(map, "isThundering", condition.isThundering);
-      putIfNotNull(map, "isSlimeChunk", condition.isSlimeChunk);
-      putIfNotEmpty(map, "labels", condition.labels);
-      putIfNotNull(map, "labelMode", condition.labelMode);
-      putIfNotNull(map, "minWidth", condition.minWidth);
-      putIfNotNull(map, "maxWidth", condition.maxWidth);
-      putIfNotNull(map, "minHeight", condition.minHeight);
-      putIfNotNull(map, "maxHeight", condition.maxHeight);
-      putIfNotEmpty(map, "neededNearbyBlocks", condition.neededNearbyBlocks);
-      putIfNotEmpty(map, "neededBaseBlocks", condition.neededBaseBlocks);
-      putIfNotNull(map, "minDepth", condition.minDepth);
-      putIfNotNull(map, "maxDepth", condition.maxDepth);
-      putIfNotNull(map, "fluidIsSource", condition.fluidIsSource);
-      putIfNotEmpty(map, "fluid", condition.fluid);
-      putIfNotNull(map, "minLureLevel", condition.minLureLevel);
-      putIfNotNull(map, "maxLureLevel", condition.maxLureLevel);
-      putIfNotEmpty(map, "bobber", condition.bobbers);
-      putIfNotEmpty(map, "bait", condition.bait);
-      putIfNotEmpty(map, "rodType", condition.rodTypes);
-      if (!condition.unknownKeys.isEmpty()) {
-         map.put("_unknownKeys", condition.unknownKeys);
+      try {
+         return (Map<String, Object>)parseJson(condition.json().toString(), Map.class);
+      } catch (Exception error) {
+         throw new IllegalStateException("Could not copy a spawn condition into the cache", error);
       }
-
-      return map;
    }
 
    private static List<SpawnCondition> conditionsFrom(Object value) throws Exception {
@@ -706,18 +676,6 @@ public final class DiskCacheStore {
             map.clear();
          }
       } catch (Throwable error) {
-      }
-   }
-
-   private static void putIfNotNull(Map<String, Object> valueByKey, String text, Object value) {
-      if (value != null) {
-         valueByKey.put(text, value);
-      }
-   }
-
-   private static void putIfNotEmpty(Map<String, Object> valueByKey, String text, Collection<?> values) {
-      if (values != null && !values.isEmpty()) {
-         valueByKey.put(text, values);
       }
    }
 

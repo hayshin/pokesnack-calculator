@@ -54,7 +54,8 @@ public final class SpawnCalculator {
          }
 
          boolean compatible = profile == null
-            ? !entry.hasStructureConstraint() && entry.conditions.stream().allMatch(condition -> condition.neededNearbyBlocks.isEmpty())
+            ? !entry.hasStructureConstraint()
+               && entry.conditions.stream().allMatch(condition -> condition.neededNearbyBlocks.isEmpty() && condition.allowsPokeSnack())
             : profile.isCompatible(entry) && StructureSelectorPolicy.routeIsAvailable(entry);
          if (!compatible) {
             filteredByConditions++;

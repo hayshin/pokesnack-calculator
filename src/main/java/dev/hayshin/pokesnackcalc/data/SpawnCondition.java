@@ -47,12 +47,16 @@ public final class SpawnCondition {
       "maxLureLevel",
       "bobber",
       "bait",
-      "rodType"
+      "rodType",
+      "isPokeSnack",
+      "markers"
    );
    public final List<String> dimensions;
    public final List<String> biomes;
    public final List<String> structures;
    public final Integer moonPhase;
+   /** The raw moon phase selector, such as {@code 0,4}, {@code 1-3} or {@code full}. */
+   public final String moonPhaseRange;
    public final Boolean canSeeSky;
    public final Integer minX;
    public final Integer minY;
@@ -85,13 +89,17 @@ public final class SpawnCondition {
    public final List<String> bobbers;
    public final List<String> bait;
    public final List<String> rodTypes;
+   public final Boolean isPokeSnack;
+   public final List<String> markers;
    public final Set<String> unknownKeys;
+   private final JsonObject json;
 
    private SpawnCondition(JsonObject json) {
       this.dimensions = stringList(json.get("dimensions"));
       this.biomes = stringList(json.get("biomes"));
       this.structures = stringList(json.get("structures"));
       this.moonPhase = integer(json, "moonPhase");
+      this.moonPhaseRange = string(json, "moonPhase");
       this.canSeeSky = bool(json, "canSeeSky");
       this.minX = integer(json, "minX");
       this.minY = integer(json, "minY");
@@ -124,6 +132,9 @@ public final class SpawnCondition {
       this.bobbers = stringList(json.get("bobber"));
       this.bait = stringList(json.get("bait"));
       this.rodTypes = stringList(json.get("rodType"));
+      this.isPokeSnack = bool(json, "isPokeSnack");
+      this.markers = stringList(json.get("markers"));
+      this.json = json.deepCopy();
       Set<String> unknown = new LinkedHashSet<>();
 
       for (String key : json.keySet()) {
@@ -139,6 +150,16 @@ public final class SpawnCondition {
       return json == null ? null : new SpawnCondition(json);
    }
 
+   /** A copy of the JSON this condition was read from. */
+   public JsonObject json() {
+      return this.json.deepCopy();
+   }
+
+   /** Whether a Poké Snack spawn can meet this condition's {@code isPokeSnack} requirement. */
+   public boolean allowsPokeSnack() {
+      return !Boolean.FALSE.equals(this.isPokeSnack);
+   }
+
    public static boolean isKnownKey(String key) {
       return key != null && KNOWN_KEYS.contains(key);
    }
@@ -150,7 +171,7 @@ public final class SpawnCondition {
    public boolean hasNonBiomeConstraint() {
       return !this.dimensions.isEmpty()
          || !this.structures.isEmpty()
-         || this.moonPhase != null
+         || this.moonPhaseRange != null
          || this.canSeeSky != null
          || this.minX != null
          || this.minY != null
@@ -183,6 +204,8 @@ public final class SpawnCondition {
          || !this.bobbers.isEmpty()
          || !this.bait.isEmpty()
          || !this.rodTypes.isEmpty()
+         || !this.allowsPokeSnack()
+         || !this.markers.isEmpty()
          || !this.unknownKeys.isEmpty();
    }
 
@@ -221,8 +244,9 @@ public final class SpawnCondition {
     * They are retained and shown, but calculations should not assume they are automatically true.
     */
    public boolean hasSpecialWorldRequirement() {
-      return this.moonPhase != null
+      return this.moonPhaseRange != null
          || this.isSlimeChunk != null
+         || !this.markers.isEmpty()
          || this.minX != null
          || this.maxX != null
          || this.minZ != null
@@ -241,8 +265,8 @@ public final class SpawnCondition {
          parts.add(this.canSeeSky ? "Sky visible" : "No sky visibility");
       }
 
-      if (this.moonPhase != null) {
-         parts.add("Moon: " + friendlyMoonPhase(this.moonPhase));
+      if (this.moonPhaseRange != null) {
+         parts.add("Moon: " + this.moonPhaseText());
       }
 
       addRange(parts, "Sky light", this.minSkyLight, this.maxSkyLight);
@@ -328,8 +352,8 @@ public final class SpawnCondition {
          parts.add("Slime chunk only");
       }
 
-      if (this.moonPhase != null) {
-         parts.add("Avoid moon: " + friendlyMoonPhase(this.moonPhase));
+      if (this.moonPhaseRange != null) {
+         parts.add("Avoid moon: " + this.moonPhaseText());
       }
 
       if (this.minX != null || this.maxX != null) {
@@ -399,6 +423,10 @@ public final class SpawnCondition {
       } else {
          return "special rod";
       }
+   }
+
+   private String moonPhaseText() {
+      return this.moonPhase != null ? friendlyMoonPhase(this.moonPhase) : this.moonPhaseRange;
    }
 
    private static String friendlyMoonPhase(int moonPhase) {

@@ -1051,6 +1051,7 @@ public final class DataIndex {
             info.setBaseAspects(stringList(json.get("aspects")));
          }
 
+         parseSizeInto(info, json);
          parseFormsInto(info, json.get("forms"));
          String fileKey = SpeciesInfo.normalize(fileSpeciesName);
          if (!fileKey.isBlank() && !fileKey.equals(key)) {
@@ -1093,8 +1094,21 @@ public final class DataIndex {
                info.setBaseAspects(stringList(json.get("aspects")));
             }
 
+            parseSizeInto(info, json);
             parseFormsInto(info, json.get("forms"));
          }
+      }
+   }
+
+   private static void parseSizeInto(SpeciesInfo species, JsonObject json) {
+      JsonElement hitbox = json.get("hitbox");
+      if (hitbox != null && hitbox.isJsonObject()) {
+         JsonObject box = hitbox.getAsJsonObject();
+         species.setHitbox(getDouble(box, "width", species.hitboxWidth()), getDouble(box, "height", species.hitboxHeight()));
+      }
+
+      if (json.has("baseScale")) {
+         species.setBaseScale(getDouble(json, "baseScale", species.baseScale()));
       }
    }
 
@@ -1124,7 +1138,9 @@ public final class DataIndex {
       presetName = presetName.substring("spawn_detail_presets/".length()).replaceFirst("\\.json$", "");
       String namespacedName = resource.namespace + ":" + presetName;
       DataIndex.SpawnPreset preset = new DataIndex.SpawnPreset(
-         getString(json, "context", null), conditionList(json, "condition", "conditions"), conditionList(json, "anticondition", "antiConditions")
+         getString(json, "spawnablePositionType", getString(json, "context", null)),
+         conditionObjects(json, "condition", "conditions"),
+         conditionObjects(json, "anticondition", "antiConditions")
       );
       presets.put(namespacedName, preset);
       if (resource.namespace.equals("cobblemon")) {
@@ -1151,25 +1167,37 @@ public final class DataIndex {
                   String spawnId = getString(spawn, "id", resource.path.getFileName().toString());
                   if (Double.isFinite(weight) && !(weight <= 0.0)) {
                      String positionType = getString(spawn, "spawnablePositionType", getString(spawn, "context", null));
-                     List<SpawnCondition> conditions = new ArrayList<>();
-                     List<SpawnCondition> antiConditions = new ArrayList<>();
-
+                     List<DataIndex.SpawnPreset> spawnPresets = new ArrayList<>();
                      for (String presetName : stringList(spawn.get("presets"))) {
                         String namespacedPreset = presetName.contains(":") ? presetName : "cobblemon:" + presetName;
                         DataIndex.SpawnPreset preset = presets.getOrDefault(namespacedPreset, presets.get(presetName));
                         if (preset != null) {
-                           if ((positionType == null || positionType.isBlank()) && preset.context != null) {
-                              positionType = preset.context;
-                           }
-
-                           conditions.addAll(preset.conditions);
-                           antiConditions.addAll(preset.antiConditions);
+                           spawnPresets.add(preset);
                         }
                      }
 
-                     conditions.addAll(conditionList(spawn, "condition", "conditions"));
-                     antiConditions.addAll(conditionList(spawn, "anticondition", "antiConditions"));
-                     conditions.addAll(directConditions(spawn));
+                     // Like Cobblemon, the first preset that names a position type wins over the spawn's own.
+                     for (DataIndex.SpawnPreset preset : spawnPresets) {
+                        if (preset.positionType != null && !preset.positionType.isBlank()) {
+                           positionType = preset.positionType;
+                           break;
+                        }
+                     }
+
+                     List<JsonObject> conditionJson = new ArrayList<>(conditionObjects(spawn, "condition", "conditions"));
+                     List<JsonObject> antiConditionJson = new ArrayList<>(conditionObjects(spawn, "anticondition", "antiConditions"));
+                     String mergeType = positionType == null ? null : positionType.toLowerCase(Locale.ROOT);
+                     for (DataIndex.SpawnPreset preset : spawnPresets) {
+                        for (JsonObject presetCondition : preset.conditions) {
+                           PresetMerge.applyCondition(conditionJson, presetCondition, mergeType);
+                        }
+
+                        preset.antiConditions.forEach(anticondition -> antiConditionJson.add(anticondition.deepCopy()));
+                     }
+
+                     // Condition keys written directly on the spawn (a stray "canSeeSky") are ignored, as in Cobblemon.
+                     List<SpawnCondition> conditions = conditionJson.stream().map(SpawnCondition::from).toList();
+                     List<SpawnCondition> antiConditions = antiConditionJson.stream().map(SpawnCondition::from).toList();
                      List<SpawnEntry.WeightMultiplier> weightMultipliers = parseWeightMultipliers(spawn);
                      this.spawns.add(new SpawnEntry(spawnId, pokemonExpression, speciesKey, positionType, bucket, weight, conditions, antiConditions, weightMultipliers, resource.resourceName()));
                   } else {
@@ -1246,27 +1274,36 @@ public final class DataIndex {
    private static void parseOneMultiplier(JsonElement element, List<SpawnEntry.WeightMultiplier> multipliers) {
       if (element.isJsonObject()) {
          JsonObject json = element.getAsJsonObject();
-         ArrayList<SpawnCondition> conditions = new ArrayList<>(conditionList(json, "condition", "conditions"));
-         conditions.addAll(directConditions(json));
+         // Like Cobblemon's WeightMultiplier, only condition, anticondition and multiplier are read.
          multipliers.add(
-            new SpawnEntry.WeightMultiplier(getDouble(json, "multiplier", 1.0), conditions, conditionList(json, "anticondition", "antiConditions"))
+            new SpawnEntry.WeightMultiplier(
+               getDouble(json, "multiplier", 1.0), conditionList(json, "condition", "conditions"), conditionList(json, "anticondition", "antiConditions")
+            )
          );
       }
    }
 
-   static List<SpawnCondition> directConditions(JsonObject json) {
-      if (json == null) {
-         return List.of();
-      }
+   /** Copies of the condition objects under the singular and plural keys. */
+   private static List<JsonObject> conditionObjects(JsonObject json, String singularKey, String pluralKey) {
+      List<JsonObject> objects = new ArrayList<>();
+      for (String key : List.of(singularKey, pluralKey)) {
+         JsonElement element = json.get(key);
+         if (element == null || element.isJsonNull()) {
+            continue;
+         }
 
-      JsonObject known = new JsonObject();
-      for (String key : json.keySet()) {
-         if (SpawnCondition.isKnownKey(key)) {
-            known.add(key, json.get(key));
+         if (element.isJsonObject()) {
+            objects.add(element.getAsJsonObject().deepCopy());
+         } else if (element.isJsonArray()) {
+            for (JsonElement item : element.getAsJsonArray()) {
+               if (item.isJsonObject()) {
+                  objects.add(item.getAsJsonObject().deepCopy());
+               }
+            }
          }
       }
 
-      return known.isEmpty() ? List.of() : conditionList(known);
+      return objects;
    }
 
    private static List<SpawnCondition> conditionList(JsonObject json, String singularKey, String pluralKey) {
@@ -1407,7 +1444,7 @@ public final class DataIndex {
       }
    }
 
-   private record SpawnPreset(String context, List<SpawnCondition> conditions, List<SpawnCondition> antiConditions) {
+   private record SpawnPreset(String positionType, List<JsonObject> conditions, List<JsonObject> antiConditions) {
    }
 
    private record SpawnVariant(String key, String label) {

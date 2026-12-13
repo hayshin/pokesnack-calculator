@@ -157,6 +157,8 @@ public final class SpawnEnvironmentProfile {
    public boolean compatible(SpawnCondition condition) {
       if (condition == null) {
          return true;
+      } else if (!condition.allowsPokeSnack()) {
+         return false;
       } else if (this.canSeeSky != null && condition.canSeeSky != null && !this.canSeeSky.equals(condition.canSeeSky)) {
          return false;
       } else if (this.isRaining != null && condition.isRaining != null && !this.isRaining.equals(condition.isRaining)) {
@@ -203,6 +205,9 @@ public final class SpawnEnvironmentProfile {
          || !condition.labels.isEmpty()
          || condition.labelMode != null
          || condition.hasFishingRequirement()
+         || !condition.allowsPokeSnack()
+         || !condition.markers.isEmpty()
+         || condition.moonPhase == null && condition.moonPhaseRange != null
          || !condition.unknownKeys.isEmpty()) {
          return false;
       } else if (condition.canSeeSky != null && !Objects.equals(this.canSeeSky, condition.canSeeSky)) {
