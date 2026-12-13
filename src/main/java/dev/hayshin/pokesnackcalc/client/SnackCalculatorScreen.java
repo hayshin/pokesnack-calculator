@@ -10,6 +10,7 @@ import dev.hayshin.pokesnackcalc.calc.BiomeReplacementPolicy;
 import dev.hayshin.pokesnackcalc.calc.HabitatPolicy;
 import dev.hayshin.pokesnackcalc.calc.RecipeCandidates;
 import dev.hayshin.pokesnackcalc.calc.Seasoning;
+import dev.hayshin.pokesnackcalc.calc.SnackRecipe;
 import dev.hayshin.pokesnackcalc.calc.SpawnCalculator;
 import dev.hayshin.pokesnackcalc.calc.SpawnEnvironmentProfile;
 import dev.hayshin.pokesnackcalc.calc.StructureEstimateOptimizer;
@@ -19,7 +20,13 @@ import dev.hayshin.pokesnackcalc.calc.StructureSnackAdvisor;
 import dev.hayshin.pokesnackcalc.data.DataIndex;
 import dev.hayshin.pokesnackcalc.data.SpawnCondition;
 import dev.hayshin.pokesnackcalc.data.SpawnEntry;
+import dev.hayshin.pokesnackcalc.data.SnackConfig;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
+import dev.hayshin.pokesnackcalc.local.ClientWorldScanner;
+import dev.hayshin.pokesnackcalc.local.LocalSnapshot;
+import dev.hayshin.pokesnackcalc.local.LocalSpawnModel;
+import dev.hayshin.pokesnackcalc.local.StructureChoices;
+import dev.hayshin.pokesnackcalc.local.WorldState;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -96,6 +103,9 @@ public final class SnackCalculatorScreen extends Screen {
    private ButtonWidget givePlusButton;
    private final List<ButtonWidget> givePresetButtons = new ArrayList<>();
    private ButtonWidget simulateButton;
+   private ButtonWidget simulateHereButton;
+   private ButtonWidget structureButton;
+   private String localStructure = StructureChoices.NONE;
    private ButtonWidget clearInputsButton;
    private ButtonWidget pullIngredientsButton;
    private ButtonWidget pullFullRecipeButton;
@@ -411,8 +421,17 @@ public final class SnackCalculatorScreen extends Screen {
          );
       }
 
+      int simulateHereY = value20 + 24;
+      this.simulateHereButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("Simulate here"), item -> this.simulateHere()).dimensions(this.rightPanelX + 2, simulateHereY, 112, 20).build()
+      );
+      this.structureButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.openStructurePicker())
+            .dimensions(this.rightPanelX + 120, simulateHereY, Math.max(60, this.rightPanelWidth - 122), 20)
+            .build()
+      );
       this.resultsX = this.rightPanelX;
-      this.resultsY = value20 + 32;
+      this.resultsY = simulateHereY + 32;
       this.resultsWidth = this.rightPanelWidth;
       this.resultsHeight = Math.max(100, this.height - this.resultsY - 38);
       this.rememberButton = this.addDrawableChild(
@@ -1615,7 +1634,7 @@ public final class SnackCalculatorScreen extends Screen {
                   break;
                case "ALT":
                   String text3 = "#" + part(parts, 1) + "  " + part(parts, 2) + "  •  " + part(parts, 3);
-                  String value3 = !part(parts, 5).isBlank() && !part(parts, 6).isBlank()
+                  String value3 = !part(parts, 6).isBlank()
                      ? String.join("\u001f", part(parts, 1), part(parts, 5), part(parts, 6))
                      : null;
                   this.addResultWrappedAction(arrayList, text3, 16777130, number, value3);
@@ -1876,11 +1895,12 @@ public final class SnackCalculatorScreen extends Screen {
          if (parts.length >= 3) {
             String text2 = parts[0];
             String value2 = parts[1];
-            if (!this.availableBiomes.contains(value2)) {
+            boolean keepBiome = value2.isBlank();
+            if (!keepBiome && !this.availableBiomes.contains(value2)) {
                this.refreshAvailableBiomes();
             }
 
-            if (!this.availableBiomes.contains(value2)) {
+            if (!keepBiome && !this.availableBiomes.contains(value2)) {
                this.statusLine = "That alternative's biome is no longer available. Recalculate to refresh the results.";
             } else {
                Seasoning[] seasonings = new Seasoning[]{Seasoning.NONE, Seasoning.NONE, Seasoning.NONE};
@@ -1894,11 +1914,16 @@ public final class SnackCalculatorScreen extends Screen {
                   }
                }
 
-               this.selectedBiomeId = value2;
+               if (!keepBiome) {
+                  this.selectedBiomeId = value2;
+               }
+
                System.arraycopy(seasonings, 0, this.selected, 0, this.selected.length);
                this.rememberCurrentResultIngredients();
                this.outputLines = this.outputLines.stream().filter(item -> item == null || !item.startsWith("STALE|")).toList();
-               this.statusLine = "Applied alternative #" + text2 + " • " + BiomeCatalog.friendlyName(value2);
+               this.statusLine = keepBiome
+                  ? "Applied snack #" + text2 + " • Simulate here again to see its spawns"
+                  : "Applied alternative #" + text2 + " • " + BiomeCatalog.friendlyName(value2);
                this.refreshButtonLabels();
                this.saveRememberedState();
             }
@@ -2260,6 +2285,179 @@ public final class SnackCalculatorScreen extends Screen {
       );
    }
 
+   private void openStructurePicker() {
+      MinecraftClient.getInstance().setScreen(new BiomeSelectionScreen(
+         this, "structure", StructureChoices.from(DataIndex.get()), this.localStructure, StructureChoices::label, structure -> {
+            this.localStructure = structure;
+            this.statusLine = "Inside: " + StructureChoices.label(structure) + " • used by Simulate here";
+            this.refreshButtonLabels();
+         }
+      ));
+   }
+
+   /**
+    * Scans the 8-block zone around the looked-at spot (or the player's feet) and scores the selected snack there with
+    * Cobblemon's own selection rules. With a Pokémon selected it also ranks the best snacks for that spot.
+    */
+   private void simulateHere() {
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (this.calculating) {
+         return;
+      }
+
+      if (client.world == null || client.player == null) {
+         this.statusLine = "Join a world/server first.";
+         return;
+      }
+
+      SnackConfig config = SnackConfig.current();
+      ClientWorldScanner.Anchor anchor = ClientWorldScanner.anchor(client);
+      WorldState world = new WorldState(
+         client.world.getTimeOfDay(),
+         client.world.getMoonPhase(),
+         client.world.isRaining(),
+         client.world.isThundering(),
+         client.world.getRegistryKey().getValue().toString(),
+         StructureChoices.NONE.equals(this.localStructure) ? Set.of() : Set.of(this.localStructure),
+         false
+      );
+      ClientWorldScanner.Result capture = ClientWorldScanner.capture(client, anchor, world, config);
+      if (capture.failure() != null) {
+         this.statusLine = "Can't simulate here";
+         this.outputLines = List.of("NOTE|" + capture.failure());
+         this.resultsScrollOffset = 0;
+         return;
+      }
+
+      int nearbyPokemon = ClientWorldScanner.nearbyPokemon(client, anchor.pos());
+      DataIndex index = DataIndex.get();
+      List<Seasoning> seasonings = List.copyOf(Arrays.asList(this.selected.clone()));
+      String targetName = this.selectedPokemon == null ? null : this.selectedTargetDisplayName();
+      List<SpawnEntry> targetEntries = this.selectedPokemon == null ? List.of() : index.spawnsForSpecies(this.selectedPokemon.key(), this.selectedSpawnFilter());
+      boolean shinyMode = MenuStateStore.maximizeShinyChance();
+      RecipeCandidates.Options options = new RecipeCandidates.Options(
+         MenuStateStore.practicalHabitats(),
+         shinyMode,
+         MenuStateStore.excludedIngredients(),
+         MenuStateStore.onlyOwnedIngredients() ? this.ownedIngredientIds() : null
+      );
+      this.calculating = true;
+      this.statusLine = "Scanning the snack's surroundings...";
+      this.refreshButtonLabels();
+      CompletableFuture.supplyAsync(() -> {
+         LocalSnapshot snapshot = capture.capture().resolve();
+         LocalSpawnModel model = LocalSpawnModel.build(index, snapshot, config);
+         LocalSpawnModel.Outcome current = model.evaluate(SnackRecipe.of(seasonings, config));
+         List<LocalSpawnModel.RankedRecipe> best = targetName == null ? List.of() : model.rank(targetEntries, options, 5);
+         return new SnackCalculatorScreen.LocalCalculation(snapshot, current, best);
+      }, OPTIMIZER_EXECUTOR).whenComplete((calculation, error) -> client.execute(() -> {
+         this.calculating = false;
+         if (error != null) {
+            this.statusLine = "Simulation failed: " + error.getClass().getSimpleName();
+            this.outputLines = List.of(error.getMessage() == null ? "Unknown simulation error." : error.getMessage());
+         } else {
+            this.outputLines = List.copyOf(localResultLines(calculation, anchor, targetName, targetEntries, seasonings, shinyMode, nearbyPokemon, config));
+            this.statusLine = "Simulated here • " + calculation.snapshot().positions().size() + " spawn spots, " + calculation.current().bySpecies().size() + " species";
+            this.rememberCurrentResultIngredients();
+         }
+
+         this.resultsScrollOffset = 0;
+         this.refreshButtonLabels();
+      }));
+   }
+
+   private List<String> localResultLines(
+      SnackCalculatorScreen.LocalCalculation calculation,
+      ClientWorldScanner.Anchor anchor,
+      String targetName,
+      List<SpawnEntry> targetEntries,
+      List<Seasoning> seasonings,
+      boolean shinyMode,
+      int nearbyPokemon,
+      SnackConfig config
+   ) {
+      LocalSnapshot snapshot = calculation.snapshot();
+      LocalSpawnModel.Outcome current = calculation.current();
+      List<String> lines = new ArrayList<>();
+      lines.add("HEADER|Simulate here");
+      String where = !anchor.virtualSnack() ? "the snack you're looking at" : anchor.fromCrosshair() ? "where a snack would go on the block you're looking at" : "at your feet";
+      lines.add(String.format(Locale.ROOT, "NOTE|Snack at %d, %d, %d (%s)", snapshot.anchorX(), snapshot.anchorY(), snapshot.anchorZ(), where));
+      int total = snapshot.positions().size();
+      if (total > 0) {
+         lines.add("NOTE|Biomes in range: " + snapshot.biomeCounts()
+            .entrySet()
+            .stream()
+            .map(entry -> String.format(Locale.ROOT, "%s %.0f%%", BiomeCatalog.friendlyName(entry.getKey()), 100.0 * entry.getValue() / total))
+            .collect(Collectors.joining(", ")));
+      }
+
+      String spots = snapshot.positionCounts().entrySet().stream().map(entry -> entry.getValue() + " " + entry.getKey().id()).collect(Collectors.joining(", "));
+      lines.add("NOTE|Spawn spots: " + (spots.isEmpty() ? "none" : spots)
+         + (snapshot.blockedByEntities() > 0 ? " • " + snapshot.blockedByEntities() + " blocked by nearby mobs" : ""));
+      lines.add("NOTE|Inside structure: " + StructureChoices.label(this.localStructure));
+      int spawnCap = (int)Math.round(9 * Math.max(1.0, config.pokemonPerChunk()));
+      if (nearbyPokemon >= spawnCap) {
+         lines.add("STALE|" + nearbyPokemon + " Pokémon are nearby. Snacks stop spawning while " + spawnCap + "+ wild Pokémon are within ~24 blocks (your own don't count).");
+      }
+
+      if (targetName != null) {
+         lines.add("TARGET|" + targetName);
+      }
+
+      lines.add("HEADER|Likely spawns with this snack");
+      List<LocalSpawnModel.SpeciesChance> chances = current.bySpecies();
+      for (int i = 0; i < Math.min(20, chances.size()); i++) {
+         LocalSpawnModel.SpeciesChance chance = chances.get(i);
+         lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s", i + 1, chance.chance() * 100.0, chance.displayName()));
+      }
+
+      if (chances.size() > 20) {
+         lines.add("NOTE|+" + (chances.size() - 20) + " less likely species");
+      }
+
+      if (current.emptyChance() > 0.0) {
+         lines.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing (no spawn fits the rolled rarity here)", current.emptyChance() * 100.0));
+      }
+
+      if (chances.isEmpty()) {
+         lines.add("NOTE|Nothing can spawn from a snack here right now.");
+      }
+
+      lines.add("HEADER|This snack");
+      if (targetName != null) {
+         lines.addAll(snackOutcomeLines(seasonings, current.chanceOf(targetEntries), shinyMode));
+      } else {
+         snackOutcomeLines(seasonings, 0.0, shinyMode).stream().filter(line -> !line.startsWith("CHANCE|")).forEach(lines::add);
+      }
+
+      if (targetName != null) {
+         if (calculation.best().isEmpty()) {
+            lines.add("NOTE|" + targetName + " can't spawn from a snack here right now: none of its spawn routes fit this spot's biome, blocks, light, time, weather or structure.");
+         } else {
+            lines.add("HEADER|Best snacks here (click to use)");
+            for (int i = 0; i < calculation.best().size(); i++) {
+               LocalSpawnModel.RankedRecipe ranked = calculation.best().get(i);
+               lines.add(String.format(
+                  Locale.ROOT,
+                  "ALT|%d|%s|%s|%s||%s",
+                  i + 1,
+                  rateText(ranked.perHour(), shinyMode),
+                  comboText(ranked.seasonings()),
+                  String.format(Locale.ROOT, "%.2f%% per attempt • nothing %.0f%% of attempts", ranked.chance() * 100.0, ranked.outcome().emptyChance() * 100.0),
+                  recipeIds(ranked.seasonings()).isEmpty() ? "none" : recipeIds(ranked.seasonings())
+               ));
+            }
+         }
+      }
+
+      lines.add("ASSUME|" + LOCAL_MODEL_NOTES);
+      return lines;
+   }
+
+   /** What Simulate here can't see; shown under every local result. */
+   private static final String LOCAL_MODEL_NOTES =
+      "Uses what your client sees right now: blocks, light, time, weather, biomes and nearby mobs. It can't see structures (set Inside if the snack is in one) or slime chunks, and ignores Saccharine logs, incense and habitat blocks. A snack only spawns with a player within 64 blocks and its chunk loaded.";
+
    /** What the biome model assumes; shown under every biome result. */
    private static final String BIOME_MODEL_ASSUMPTIONS =
       "Assumes the snack sits fully inside this biome, only this route's spawn spot type is nearby (e.g. no water for a land route), no special blocks are nearby (iron blocks, pyramid blocks), it is not in a structure, a player stays within 64 blocks, and randomTickSpeed is 3.";
@@ -2450,6 +2648,14 @@ public final class SnackCalculatorScreen extends Screen {
       if (this.calculateButton != null) {
          this.calculateButton.setMessage(Text.literal(this.calculating ? "Calculating..." : "Calculate best PokéSnack"));
          this.calculateButton.active = !this.calculating;
+      }
+
+      if (this.simulateHereButton != null) {
+         this.simulateHereButton.active = !this.calculating;
+      }
+
+      if (this.structureButton != null) {
+         this.structureButton.setMessage(Text.literal(this.trimToPixelWidth("Inside: " + StructureChoices.label(this.localStructure), this.structureButton.getWidth() - 8)));
       }
 
       for (int i = 0; i < this.seasoningButtons.size(); i++) {
@@ -4036,6 +4242,9 @@ public final class SnackCalculatorScreen extends Screen {
       this.resultsScrollOffset = 0;
       this.refreshButtonLabels();
       this.saveRememberedState();
+   }
+
+   private record LocalCalculation(LocalSnapshot snapshot, LocalSpawnModel.Outcome current, List<LocalSpawnModel.RankedRecipe> best) {
    }
 
    private record BestCalculation(BestPokeSnackOptimizer.OptimizationResult biomeResult, StructureEstimateOptimizer.Result structureEstimate) {

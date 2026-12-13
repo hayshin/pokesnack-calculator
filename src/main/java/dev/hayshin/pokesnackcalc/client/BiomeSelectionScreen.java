@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -19,6 +20,8 @@ public final class BiomeSelectionScreen extends Screen {
    private final List<String> sourceBiomes;
    private final String selectedBiome;
    private final Consumer<String> onSelected;
+   private final String noun;
+   private final Function<String, String> labeler;
    private TextFieldWidget searchField;
    private final List<ButtonWidget> rowButtons = new ArrayList<>();
    private List<String> filtered = List.of();
@@ -34,23 +37,35 @@ public final class BiomeSelectionScreen extends Screen {
    private boolean draggingScrollbar;
 
    public BiomeSelectionScreen(Screen parent, List<String> texts, String selectedBiome, Consumer<String> onSelected) {
-      super(Text.literal("Select biome"));
+      this(parent, "biome", texts, selectedBiome, BiomeCatalog::friendlyName, onSelected);
+   }
+
+   /**
+    * A searchable picker over ids.
+    *
+    * @param noun what an item is, for the title and counts ("biome", "structure")
+    * @param labeler the display name of an id
+    */
+   public BiomeSelectionScreen(Screen parent, String noun, List<String> ids, String selected, Function<String, String> labeler, Consumer<String> onSelected) {
+      super(Text.literal("Select " + noun));
       this.parent = parent;
-      this.sourceBiomes = texts == null ? List.of() : List.copyOf(texts);
-      this.selectedBiome = selectedBiome;
+      this.sourceBiomes = ids == null ? List.of() : List.copyOf(ids);
+      this.selectedBiome = selected;
       this.onSelected = onSelected;
+      this.noun = noun;
+      this.labeler = labeler;
    }
 
    @Override
    protected void init() {
-      int number = this.sourceBiomes.stream().map(BiomeCatalog::friendlyName).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(120);
+      int number = this.sourceBiomes.stream().map(this.labeler).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(120);
       int min = Math.min(this.width - 24, Math.max(180, number + 22));
       int value = (this.width - min) / 2;
       this.boxWidth = min;
       this.left = value;
-      this.searchField = new TextFieldWidget(this.textRenderer, value, 34, min, 18, Text.literal("Search biomes"));
+      this.searchField = new TextFieldWidget(this.textRenderer, value, 34, min, 18, Text.literal("Search " + this.noun + "s"));
       this.searchField.setMaxLength(100);
-      this.searchField.setPlaceholder(Text.literal("Search biome names..."));
+      this.searchField.setPlaceholder(Text.literal("Search " + this.noun + " names..."));
       this.searchField.setChangedListener(item -> {
          this.scrollOffset = 0;
          this.rebuildFilter();
@@ -86,7 +101,7 @@ public final class BiomeSelectionScreen extends Screen {
          .filter(
             item -> text.isBlank()
                || item.toLowerCase(Locale.ROOT).contains(text)
-               || BiomeCatalog.friendlyName(item).toLowerCase(Locale.ROOT).contains(text)
+               || this.labeler.apply(item).toLowerCase(Locale.ROOT).contains(text)
          )
          .toList();
       this.scrollOffset = Math.min(this.scrollOffset, Math.max(0, this.filtered.size() - this.visibleRows));
@@ -101,7 +116,7 @@ public final class BiomeSelectionScreen extends Screen {
             if (number < this.filtered.size()) {
                String text = this.filtered.get(number);
                String value = text.equals(this.selectedBiome) ? "✓ " : "";
-               button.setMessage(Text.literal(value + BiomeCatalog.friendlyName(text)));
+               button.setMessage(Text.literal(value + this.labeler.apply(text)));
                button.visible = true;
                button.active = true;
             } else {
@@ -179,7 +194,7 @@ public final class BiomeSelectionScreen extends Screen {
       if (this.filtered.isEmpty()) {
          context.drawCenteredTextWithShadow(
             this.textRenderer,
-            Text.literal("No matching biomes"),
+            Text.literal("No matching " + this.noun + "s"),
             this.width / 2,
             this.listTop + Math.max(8, (this.listBottom - this.listTop) / 2 - 4),
             10526880
@@ -188,7 +203,7 @@ public final class BiomeSelectionScreen extends Screen {
 
       context.drawCenteredTextWithShadow(
          this.textRenderer,
-         Text.literal(this.filtered.size() + " biome" + (this.filtered.size() == 1 ? "" : "s") + " available"),
+         Text.literal(this.filtered.size() + " " + this.noun + (this.filtered.size() == 1 ? "" : "s") + " available"),
          this.width / 2,
          this.height - 42,
          10526880

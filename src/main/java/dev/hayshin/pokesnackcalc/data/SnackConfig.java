@@ -23,6 +23,9 @@ import net.fabricmc.loader.api.FabricLoader;
  * @param nearbyBlocksHorizontal radius for neededNearbyBlocks (main.json {@code maxNearbyBlocksHorizontalRange})
  * @param nearbyBlocksVertical radius for neededNearbyBlocks (main.json {@code maxNearbyBlocksVerticalRange})
  * @param positionTypeWeights spawnable-position-type weights (best-spawner-config.json)
+ * @param minimumDistanceBetweenEntities no spawn spot closer than this to a living entity (main.json)
+ * @param maxVerticalSpace cap on a spawn spot's measured free height (main.json {@code maxVerticalSpace})
+ * @param maxVerticalCorrectionBlocks how far the spawn zone may shift up or down to find its centre (main.json)
  */
 public record SnackConfig(
    Map<String, Double> pokeSnackBuckets,
@@ -30,7 +33,10 @@ public record SnackConfig(
    double pokemonPerChunk,
    int nearbyBlocksHorizontal,
    int nearbyBlocksVertical,
-   Map<String, Double> positionTypeWeights
+   Map<String, Double> positionTypeWeights,
+   double minimumDistanceBetweenEntities,
+   int maxVerticalSpace,
+   int maxVerticalCorrectionBlocks
 ) {
    private static volatile SnackConfig current;
 
@@ -51,7 +57,7 @@ public record SnackConfig(
       positionTypeWeights.put("submerged", 0.99);
       positionTypeWeights.put("surface", 0.01);
       positionTypeWeights.put("seafloor", 1.0);
-      return new SnackConfig(buckets, 8192.0, 2.0, 4, 2, positionTypeWeights);
+      return new SnackConfig(buckets, 8192.0, 2.0, 4, 2, positionTypeWeights, 8.0, 8, 64);
    }
 
    public static SnackConfig current() {
@@ -101,7 +107,10 @@ public record SnackConfig(
          number(main, "pokeSnackPokemonPerChunk", defaults.pokemonPerChunk()),
          (int)number(main, "maxNearbyBlocksHorizontalRange", defaults.nearbyBlocksHorizontal()),
          (int)number(main, "maxNearbyBlocksVerticalRange", defaults.nearbyBlocksVertical()),
-         positionWeights.isEmpty() ? defaults.positionTypeWeights() : positionWeights
+         positionWeights.isEmpty() ? defaults.positionTypeWeights() : positionWeights,
+         number(main, "minimumDistanceBetweenEntities", defaults.minimumDistanceBetweenEntities()),
+         (int)number(main, "maxVerticalSpace", defaults.maxVerticalSpace()),
+         (int)number(main, "maxVerticalCorrectionBlocks", defaults.maxVerticalCorrectionBlocks())
       );
    }
 
