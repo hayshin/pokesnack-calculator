@@ -4,225 +4,233 @@ import dev.hayshin.pokesnackcalc.data.DataIndex;
 import dev.hayshin.pokesnackcalc.data.SpawnCondition;
 import dev.hayshin.pokesnackcalc.data.SpawnEntry;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Per-attempt spawn odds of a snack placed in one biome.
+ *
+ * <p>Model: the snack sits fully inside the biome, every nearby spawn position is of the target route's position
+ * type, and it is not inside a structure (unless the target route itself is a structure route).
+ */
 public final class SpawnCalculator {
-   private static final List<String> BUCKETS = List.of("common", "uncommon", "rare", "ultrarare");
    private final DataIndex data;
 
    public SpawnCalculator(DataIndex data) {
       this.data = data;
    }
 
-   public SpawnCalculator.SimulationResult simulate(BiomeMatcher biome, List<Seasoning> seasonings) {
+   public SimulationResult simulate(BiomeMatcher biome, List<Seasoning> seasonings) {
       return this.simulate(biome, seasonings, null);
    }
 
-   public SpawnCalculator.SimulationResult simulate(BiomeMatcher biome, List<Seasoning> seasonings, SpawnEnvironmentProfile value) {
-      int total = seasonings.stream().mapToInt(item -> item.rarityTierBoost).sum();
-      Map<String, List<SpawnCalculator.WeightedSpawn>> weightedSpawnsByKey = new LinkedHashMap<>();
+   /**
+    * Odds of every species for one snack.
+    *
+    * @param profile the target route's conditions; competitors that can't share its spot are left out. Without a
+    *     profile, structure-only spawns are left out and conditional weight multipliers are ignored.
+    */
+   public SimulationResult simulate(BiomeMatcher biome, List<Seasoning> seasonings, SpawnEnvironmentProfile profile) {
+      SnackRecipe recipe = SnackRecipe.of(seasonings);
+      int bucketCount = SnackBuckets.count();
+      double[] bucketWeights = new double[bucketCount];
+      Map<String, SpeciesTally> tallies = new LinkedHashMap<>();
+      int biomeEligible = 0;
+      int filteredByConditions = 0;
+      int withExtraConditions = 0;
+      int unknownSpecies = 0;
 
-      for (String text : BUCKETS) {
-         weightedSpawnsByKey.put(text, new ArrayList<>());
-      }
-
-      int number = 0;
-      int number2 = 0;
-      int value2 = 0;
-      int number3 = 0;
-      Seasoning seasoning = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.EV_FILTER).findFirst().orElse(null);
-      Seasoning seasoning2 = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.TYPE).findFirst().orElse(null);
-      List<Seasoning> seasonings2 = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.EGG_GROUP).toList();
-
-      for (SpawnEntry entry2 : this.data.spawns()) {
-         if (!"fishing".equals(entry2.context) && StructureSelectorPolicy.routeIsAvailable(entry2) && biome.satisfiesEntryBiome(entry2)) {
-            number++;
-            if (entry2.hasNonBiomeConditions()) {
-               value2++;
-            }
-
-            if (value != null && !value.isCompatible(entry2)) {
-               number2++;
-            } else {
-               SpeciesInfo species = this.data.species().get(entry2.speciesKey);
-               if (species == null) {
-                  species = this.data.findSpecies(entry2.speciesKey);
-               }
-
-               if (species == null) {
-                  number3++;
-               } else {
-                  double weight2 = entry2.weight;
-
-                  for (SpawnEntry.WeightMultiplier multiplier : entry2.weightMultipliers) {
-                     if (biome.satisfiesConditionsBiomeOnly(multiplier.conditions(), multiplier.antiConditions())) {
-                        if (value == null) {
-                           boolean flag = multiplier.conditions().stream().anyMatch(SpawnCondition::hasNonBiomeConstraint)
-                              || multiplier.antiConditions().stream().anyMatch(SpawnCondition::hasNonBiomeConstraint);
-                           if (!flag) {
-                              weight2 *= multiplier.multiplier();
-                           }
-                        } else {
-                           boolean flag = multiplier.conditions().stream().allMatch(value::definitelySatisfies);
-                           boolean flag2 = multiplier.antiConditions().stream().anyMatch(value::definitelySatisfies);
-                           if (flag && !flag2) {
-                              weight2 *= multiplier.multiplier();
-                           }
-                        }
-                     }
-                  }
-
-                  SpeciesInfo.ResolvedTraits forSpawnString = species.resolveForSpawnString(entry2.pokemonExpression);
-                  if (seasoning != null && !seasoning.matches(forSpawnString)) {
-                     weight2 = 0.0;
-                  }
-
-                  if (weight2 > 0.0 && seasoning2 != null && seasoning2.matches(forSpawnString)) {
-                     weight2 *= 10.0;
-                  }
-
-                  if (weight2 > 0.0) {
-                     for (Seasoning seasoning3 : seasonings2) {
-                        if (seasoning3.matches(forSpawnString)) {
-                           weight2 *= 10.0;
-                           break;
-                        }
-                     }
-                  }
-
-                  weight2 = Math.max(0.0, weight2);
-                  String normalizeBucket = BucketOdds.normalizeBucket(entry2.bucket);
-                  if (weightedSpawnsByKey.containsKey(normalizeBucket)) {
-                     weightedSpawnsByKey.get(normalizeBucket).add(new SpawnCalculator.WeightedSpawn(entry2, species, weight2));
-                  }
-               }
-            }
+      for (SpawnEntry entry : this.data.spawns()) {
+         if (entry.isFishingRoute() || !biome.satisfiesEntryBiome(entry)) {
+            continue;
          }
-      }
 
-      double amount = 0.0;
-
-      for (String text : BUCKETS) {
-         if (weightedSpawnsByKey.get(text).stream().anyMatch(weightedSpawn -> weightedSpawn.weight > 0.0)) {
-            amount += BucketOdds.oddsFor(text, total);
+         biomeEligible++;
+         if (entry.hasNonBiomeConditions()) {
+            withExtraConditions++;
          }
-      }
 
-      Map<String, SpawnCalculator.MutableSpeciesChance> mutableSpeciesChanceByKey = new HashMap<>();
-      if (amount > 0.0) {
-         for (String text : BUCKETS) {
-            List<SpawnCalculator.WeightedSpawn> weightedSpawns = weightedSpawnsByKey.get(text);
-            double total2 = weightedSpawns.stream().mapToDouble(SpawnCalculator.WeightedSpawn::weight).sum();
-            if (!(total2 <= 0.0)) {
-               double amount2 = BucketOdds.oddsFor(text, total) / amount;
-
-               for (SpawnCalculator.WeightedSpawn weightedSpawn : weightedSpawns) {
-                  if (!(weightedSpawn.weight <= 0.0)) {
-                     double amount3 = amount2 * weightedSpawn.weight / total2;
-                     SpawnCalculator.MutableSpeciesChance mutableSpeciesChance = mutableSpeciesChanceByKey.computeIfAbsent(
-                        weightedSpawn.info.key(), item -> new SpawnCalculator.MutableSpeciesChance(weightedSpawn.info.displayName(), weightedSpawn.info.key())
-                     );
-                     mutableSpeciesChance.chance += amount3;
-                     mutableSpeciesChance.hasExtraConditions = mutableSpeciesChance.hasExtraConditions | weightedSpawn.entry.hasNonBiomeConditions();
-                     mutableSpeciesChance.spawnEntryCount++;
-                  }
-               }
-            }
+         boolean compatible = profile == null
+            ? !entry.hasStructureConstraint()
+            : profile.isCompatible(entry) && StructureSelectorPolicy.routeIsAvailable(entry);
+         if (!compatible) {
+            filteredByConditions++;
+            continue;
          }
+
+         SpeciesInfo species = this.speciesOf(entry);
+         if (species == null) {
+            unknownSpecies++;
+            continue;
+         }
+
+         int bucket = SnackBuckets.indexOf(entry.bucket);
+         if (bucket < 0) {
+            continue;
+         }
+
+         double weight = baseWeight(biome, entry, profile) * recipe.weightFactor(species.resolveForSpawnString(entry.pokemonExpression));
+         if (weight <= 0.0) {
+            continue;
+         }
+
+         bucketWeights[bucket] += weight;
+         SpeciesTally tally = tallies.computeIfAbsent(species.key(), key -> new SpeciesTally(species, bucketCount));
+         tally.bucketWeights[bucket] += weight;
+         tally.hasExtraConditions |= entry.hasNonBiomeConditions();
+         tally.spawnEntryCount++;
       }
 
-      List<SpawnCalculator.SpeciesChance> speciesChances = mutableSpeciesChanceByKey.values()
+      List<SpeciesChance> chances = tallies.values()
          .stream()
-         .map(mutableSpeciesChance -> new SpawnCalculator.SpeciesChance(mutableSpeciesChance.displayName, mutableSpeciesChance.speciesKey, mutableSpeciesChance.chance, mutableSpeciesChance.hasExtraConditions, mutableSpeciesChance.spawnEntryCount))
-         .sorted(Comparator.comparingDouble(SpawnCalculator.SpeciesChance::chance).reversed().thenComparing(SpawnCalculator.SpeciesChance::displayName))
+         .map(tally -> new SpeciesChance(
+            tally.species.displayName(),
+            tally.species.key(),
+            recipe.chancePerAttempt(bucketWeights, tally.bucketWeights),
+            tally.hasExtraConditions,
+            tally.spawnEntryCount
+         ))
+         .sorted(Comparator.comparingDouble(SpeciesChance::chance).reversed().thenComparing(SpeciesChance::displayName))
          .toList();
-      return new SpawnCalculator.SimulationResult(speciesChances, total, number, number2, value2, number3);
+      return new SimulationResult(
+         chances,
+         recipe.rarityTier(),
+         biomeEligible,
+         filteredByConditions,
+         withExtraConditions,
+         unknownSpecies,
+         recipe.emptyAttemptChance(bucketWeights),
+         recipe.secondsBetweenAttempts(),
+         recipe.shinyChance()
+      );
    }
 
-   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String text) {
-      return this.simulateForTarget(biome, seasonings, text, null, true);
-   }
+   /**
+    * A spawn's weight before the snack's effects: its base weight times every weight multiplier whose conditions
+    * the biome and the target route are sure to meet.
+    */
+   static double baseWeight(BiomeMatcher biome, SpawnEntry entry, SpawnEnvironmentProfile profile) {
+      double weight = entry.weight;
+      for (SpawnEntry.WeightMultiplier multiplier : entry.weightMultipliers) {
+         if (!biome.satisfiesConditionsBiomeOnly(multiplier.conditions(), multiplier.antiConditions())) {
+            continue;
+         }
 
-   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String text, String value) {
-      return this.simulateForTarget(biome, seasonings, text, value, true);
-   }
+         boolean applies;
+         if (profile == null) {
+            applies = multiplier.conditions().stream().noneMatch(SpawnCondition::hasNonBiomeConstraint)
+               && multiplier.antiConditions().stream().noneMatch(SpawnCondition::hasNonBiomeConstraint);
+         } else {
+            applies = multiplier.conditions().stream().allMatch(profile::definitelySatisfies)
+               && multiplier.antiConditions().stream().noneMatch(profile::definitelySatisfies);
+         }
 
-   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String text, String value, boolean flag) {
-      SpeciesInfo species = this.data.findSpecies(text);
-      if (species == null) {
-         return new SpawnCalculator.TargetedSimulationResult(null, null, null, 0.0);
-      }
-
-      SpawnCalculator.TargetedSimulationResult targetResult = null;
-      int number = Integer.MAX_VALUE;
-
-      for (SpawnEntry entry2 : this.data.spawnsForSpecies(species.key(), value)) {
-         if (!"fishing".equals(entry2.context)
-            && StructureSelectorPolicy.routeIsAvailable(entry2)
-            && biome.satisfiesEntryBiome(entry2)
-            && HabitatPolicy.allows(biome, entry2, flag)) {
-            SpawnEnvironmentProfile fromTarget = SpawnEnvironmentProfile.fromTarget(entry2);
-            SpawnCalculator.SimulationResult simulate = this.simulate(biome, seasonings, fromTarget);
-            double chanceFrom = chanceFrom(simulate, species.key());
-            int rank = HabitatPolicy.rank(biome, entry2);
-            if (targetResult == null || (flag && rank != number ? rank <= number : chanceFrom > targetResult.targetChance())) {
-               targetResult = new SpawnCalculator.TargetedSimulationResult(species, simulate, fromTarget, chanceFrom);
-               number = rank;
-            }
+         if (applies) {
+            weight *= multiplier.multiplier();
          }
       }
 
-      return targetResult == null ? new SpawnCalculator.TargetedSimulationResult(species, null, null, 0.0) : targetResult;
+      return Math.max(0.0, weight);
    }
 
-   public double chanceForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String text) {
-      return this.simulateForTarget(biome, seasonings, text, null, true).targetChance();
+   public TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String pokemonQuery) {
+      return this.simulateForTarget(biome, seasonings, pokemonQuery, null, true);
    }
 
-   private static double chanceFrom(SpawnCalculator.SimulationResult value, String text) {
-      for (SpawnCalculator.SpeciesChance speciesChance : value.results()) {
-         if (speciesChance.speciesKey.equals(text)) {
-            return speciesChance.chance;
+   public TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String pokemonQuery, String spawnFilter) {
+      return this.simulateForTarget(biome, seasonings, pokemonQuery, spawnFilter, true);
+   }
+
+   /**
+    * Odds for the target's best route in this biome. With practical habitats, routes whose habitat fits the biome
+    * best win first; ties go to the higher chance.
+    */
+   public TargetedSimulationResult simulateForTarget(
+      BiomeMatcher biome, List<Seasoning> seasonings, String pokemonQuery, String spawnFilter, boolean practicalHabitats
+   ) {
+      SpeciesInfo target = this.data.findSpecies(pokemonQuery);
+      if (target == null) {
+         return new TargetedSimulationResult(null, null, null, 0.0);
+      }
+
+      TargetedSimulationResult best = null;
+      int bestRank = Integer.MAX_VALUE;
+      for (SpawnEntry route : this.data.spawnsForSpecies(target.key(), spawnFilter)) {
+         if (route.isFishingRoute()
+            || !StructureSelectorPolicy.routeIsAvailable(route)
+            || !biome.satisfiesEntryBiome(route)
+            || !HabitatPolicy.allows(biome, route, practicalHabitats)) {
+            continue;
+         }
+
+         SpawnEnvironmentProfile profile = SpawnEnvironmentProfile.fromTarget(route);
+         SimulationResult simulation = this.simulate(biome, seasonings, profile);
+         double chance = simulation.chanceOf(target.key());
+         int rank = HabitatPolicy.rank(biome, route);
+         boolean better = best == null || (practicalHabitats && rank != bestRank ? rank < bestRank : chance > best.targetChance());
+         if (better) {
+            best = new TargetedSimulationResult(target, simulation, profile, chance);
+            bestRank = rank;
          }
       }
 
-      return 0.0;
+      return best == null ? new TargetedSimulationResult(target, null, null, 0.0) : best;
    }
 
-   private static final class MutableSpeciesChance {
-      final String displayName;
-      final String speciesKey;
-      double chance;
+   public double chanceForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String pokemonQuery) {
+      return this.simulateForTarget(biome, seasonings, pokemonQuery, null, true).targetChance();
+   }
+
+   private SpeciesInfo speciesOf(SpawnEntry entry) {
+      SpeciesInfo species = this.data.species().get(entry.speciesKey);
+      return species != null ? species : this.data.findSpecies(entry.speciesKey);
+   }
+
+   private static final class SpeciesTally {
+      final SpeciesInfo species;
+      final double[] bucketWeights;
       boolean hasExtraConditions;
       int spawnEntryCount;
 
-      MutableSpeciesChance(String displayName, String speciesKey) {
-         this.displayName = displayName;
-         this.speciesKey = speciesKey;
+      SpeciesTally(SpeciesInfo species, int bucketCount) {
+         this.species = species;
+         this.bucketWeights = new double[bucketCount];
       }
    }
 
+   /**
+    * @param results per-species chance per spawn attempt, highest first
+    * @param emptyAttemptChance chance an attempt spawns nothing because its rarity bucket has no eligible spawn
+    * @param secondsBetweenAttempts average real seconds between attempts
+    * @param shinyChance chance a spawn is shiny
+    */
    public record SimulationResult(
-      List<SpawnCalculator.SpeciesChance> results,
+      List<SpeciesChance> results,
       int rarityTier,
       int biomeEligibleSpawnEntries,
       int conditionFilteredSpawnEntries,
       int extraConditionSpawnEntries,
-      int unknownSpeciesSpawnEntries
+      int unknownSpeciesSpawnEntries,
+      double emptyAttemptChance,
+      double secondsBetweenAttempts,
+      double shinyChance
    ) {
+      public double chanceOf(String speciesKey) {
+         for (SpeciesChance chance : this.results) {
+            if (chance.speciesKey().equals(speciesKey)) {
+               return chance.chance();
+            }
+         }
+
+         return 0.0;
+      }
    }
 
    public record SpeciesChance(String displayName, String speciesKey, double chance, boolean hasExtraConditions, int spawnEntryCount) {
    }
 
-   public record TargetedSimulationResult(SpeciesInfo target, SpawnCalculator.SimulationResult simulation, SpawnEnvironmentProfile profile, double targetChance) {
-   }
-
-   private record WeightedSpawn(SpawnEntry entry, SpeciesInfo info, double weight) {
+   public record TargetedSimulationResult(SpeciesInfo target, SimulationResult simulation, SpawnEnvironmentProfile profile, double targetChance) {
    }
 }

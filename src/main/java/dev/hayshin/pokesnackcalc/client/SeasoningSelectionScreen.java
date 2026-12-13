@@ -3,8 +3,10 @@ package dev.hayshin.pokesnackcalc.client;
 import dev.hayshin.pokesnackcalc.calc.Seasoning;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -25,6 +27,9 @@ public final class SeasoningSelectionScreen extends Screen {
    private final Screen parent;
    private final Seasoning selected;
    private final Consumer<Seasoning> onSelected;
+   /** Non-null in exclusion mode: the item ids the optimizer must not use, toggled by clicking rows. */
+   private final Set<String> excluded;
+   private final Consumer<Set<String>> onExclusionsChanged;
    private TextFieldWidget searchField;
    private final List<ButtonWidget> rowButtons = new ArrayList<>();
    private final List<ButtonWidget> tabButtons = new ArrayList<>();
@@ -46,6 +51,26 @@ public final class SeasoningSelectionScreen extends Screen {
       this.parent = parent;
       this.selected = seasoning == null ? Seasoning.NONE : seasoning;
       this.onSelected = onSelected;
+      this.excluded = null;
+      this.onExclusionsChanged = null;
+   }
+
+   private SeasoningSelectionScreen(Screen parent, Set<String> excluded, Consumer<Set<String>> onExclusionsChanged) {
+      super(Text.literal("Exclude ingredients from best-snack search (click to toggle)"));
+      this.parent = parent;
+      this.selected = Seasoning.NONE;
+      this.onSelected = null;
+      this.excluded = new LinkedHashSet<>(excluded);
+      this.onExclusionsChanged = onExclusionsChanged;
+   }
+
+   /** A picker where clicking an ingredient toggles whether the optimizer may use it; each toggle is saved. */
+   public static SeasoningSelectionScreen forExclusions(Screen parent, Set<String> excluded, Consumer<Set<String>> onExclusionsChanged) {
+      return new SeasoningSelectionScreen(parent, excluded, onExclusionsChanged);
+   }
+
+   private boolean exclusionMode() {
+      return this.excluded != null;
    }
 
    @Override
@@ -114,6 +139,7 @@ public final class SeasoningSelectionScreen extends Screen {
    private void rebuildFilter() {
       String text = this.searchField == null ? "" : this.searchField.getText().trim().toLowerCase(Locale.ROOT).replace('_', ' ');
       this.filtered = Arrays.stream(Seasoning.values())
+         .filter(item -> item != Seasoning.NONE || !this.exclusionMode())
          .filter(item -> item == Seasoning.NONE || lastGroup == Seasoning.PickerGroup.ALL || item.pickerGroup() == lastGroup)
          .filter(item -> text.isBlank() || item.searchText().contains(text))
          .toList();
@@ -138,7 +164,13 @@ public final class SeasoningSelectionScreen extends Screen {
          int number = this.scrollOffset + i;
          if (number < this.filtered.size()) {
             Seasoning seasoning = this.filtered.get(number);
-            String text = seasoning == this.selected ? "✓ " : "";
+            String text;
+            if (this.exclusionMode()) {
+               text = this.excluded.contains(seasoning.itemId()) ? "✗ " : "✓ ";
+            } else {
+               text = seasoning == this.selected ? "✓ " : "";
+            }
+
             button.setMessage(Text.literal(text + seasoning.displayName));
             button.visible = true;
             button.active = true;
@@ -155,7 +187,18 @@ public final class SeasoningSelectionScreen extends Screen {
 
    private void selectRow(int number) {
       int value = this.scrollOffset + number;
-      if (value >= 0 && value < this.filtered.size()) {
+      if (value >= 0 && value < this.filtered.size() && this.exclusionMode()) {
+         String itemId = this.filtered.get(value).itemId();
+         if (!this.excluded.remove(itemId)) {
+            this.excluded.add(itemId);
+         }
+
+         if (this.onExclusionsChanged != null) {
+            this.onExclusionsChanged.accept(Set.copyOf(this.excluded));
+         }
+
+         this.updateRows();
+      } else if (value >= 0 && value < this.filtered.size()) {
          if (this.onSelected != null) {
             this.onSelected.accept(this.filtered.get(value));
          }
@@ -248,7 +291,8 @@ public final class SeasoningSelectionScreen extends Screen {
          );
       }
 
-      String text = this.filtered.size() + " seasoning" + (this.filtered.size() == 1 ? "" : "s") + " • " + tabLabel(lastGroup);
+      String text = this.filtered.size() + " seasoning" + (this.filtered.size() == 1 ? "" : "s") + " • " + tabLabel(lastGroup)
+         + (this.exclusionMode() ? " • " + this.excluded.size() + " excluded" : "");
       context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(text), this.width / 2, this.height - 42, 10526880);
       SeasoningUiHelper.afterPickerRender(this, context, mouseX, mouseY);
    }

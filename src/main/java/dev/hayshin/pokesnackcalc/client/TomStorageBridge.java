@@ -418,6 +418,40 @@ public final class TomStorageBridge {
       }
    }
 
+   /**
+    * Item ids stored in the Tom's Storage network behind the terminal this calculator was opened from. Empty when
+    * the calculator wasn't opened from a terminal, the terminal is still syncing, or Tom's Storage isn't installed.
+    */
+   public static Set<String> storedItemIds(Object calculatorScreen) {
+      try {
+         Object terminalScreen = objectFieldAny(calculatorScreen, "parent");
+         if (!isTomTerminalScreen(terminalScreen)) {
+            return Set.of();
+         }
+
+         Object terminalMenu = terminalMenu(terminalScreen);
+         if (terminalMenu == null || Boolean.FALSE.equals(booleanFieldAny(terminalMenu, "itemsLoaded"))) {
+            return Set.of();
+         }
+
+         Object sync = publicOrDeclaredField(terminalMenu, "sync").get(terminalMenu);
+         if (sync == null) {
+            return Set.of();
+         }
+
+         Set<String> itemIds = new LinkedHashSet<>();
+         for (TomStorageBridge.StorageSource source : readStorageSources((List<?>)sync.getClass().getMethod("getAsList").invoke(sync))) {
+            if (source.itemId != null) {
+               itemIds.add(source.itemId);
+            }
+         }
+
+         return itemIds;
+      } catch (Throwable error) {
+         return Set.of();
+      }
+   }
+
    private static List<TomStorageBridge.StorageSource> readStorageSources(List<?> values) throws Exception {
       ArrayList arrayList = new ArrayList();
       if (values == null) {

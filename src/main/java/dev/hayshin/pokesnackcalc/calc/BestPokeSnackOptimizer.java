@@ -10,15 +10,17 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Finds, for each biome the target can spawn in, the snack with the most target spawns per hour, and ranks the
+ * biomes by it. Uses the same model as {@link SpawnCalculator}.
+ */
 public final class BestPokeSnackOptimizer {
-   private static final List<String> BUCKETS = List.of("common", "uncommon", "rare", "ultrarare");
-   private static final Map<String, BestPokeSnackOptimizer.OptimizationResult> CACHE = new ConcurrentHashMap<>();
+   private static final Map<String, OptimizationResult> CACHE = new ConcurrentHashMap<>();
    private static volatile DataIndex preparedData;
-   private static volatile BestPokeSnackOptimizer.PreparedSpawnIndex preparedIndex;
+   private static volatile SpawnIndex preparedIndex;
    private final DataIndex data;
 
    public BestPokeSnackOptimizer(DataIndex data) {
@@ -34,477 +36,303 @@ public final class BestPokeSnackOptimizer {
       preparedIndex = null;
    }
 
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(BiomeLookup biomeLookup, String text, int number) {
-      return this.optimizeAllBiomes(biomeLookup, text, null, number, false, true);
+   public OptimizationResult optimizeAllBiomes(BiomeLookup biomeLookup, String pokemonQuery, int limit) {
+      return this.optimizeAllBiomes(biomeLookup, pokemonQuery, null, limit, RecipeCandidates.Options.defaults());
    }
 
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(BiomeLookup biomeLookup, String text, int number, boolean flag) {
-      return this.optimizeAllBiomes(biomeLookup, text, null, number, flag, true);
-   }
-
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(BiomeLookup biomeLookup, String text, String value, int number, boolean flag) {
-      return this.optimizeAllBiomes(biomeLookup, text, value, number, flag, true);
-   }
-
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(BiomeLookup biomeLookup, String text, String value, int number, boolean flag, boolean flag2) {
-      return this.optimizeAllBiomes(biomeLookup, text, value, number, flag, flag2, false, false);
-   }
-
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(
-      BiomeLookup biomeLookup, String text, String value, int number, boolean flag, boolean flag2, boolean value2, boolean flag3
-   ) {
+   public OptimizationResult optimizeAllBiomes(BiomeLookup biomeLookup, String pokemonQuery, String spawnFilter, int limit, RecipeCandidates.Options options) {
       long startNanos = System.nanoTime();
-      SpeciesInfo species = this.data.findSpecies(text);
-      if (species == null) {
-         return new BestPokeSnackOptimizer.OptimizationResult(null, List.of(), 0, 0);
+      SpeciesInfo target = this.data.findSpecies(pokemonQuery);
+      if (target == null) {
+         return new OptimizationResult(null, List.of(), 0, 0);
       }
 
-      List<String> possibleBiomesForSpecies = BiomeCatalog.possibleBiomesForSpecies(biomeLookup, this.data, species, value, flag2);
-      if (possibleBiomesForSpecies.isEmpty()) {
-         return new BestPokeSnackOptimizer.OptimizationResult(species, List.of(), 0, 0);
+      List<String> biomeIds = BiomeCatalog.possibleBiomesForSpecies(biomeLookup, this.data, target, spawnFilter, options.practicalHabitats());
+      if (biomeIds.isEmpty()) {
+         return new OptimizationResult(target, List.of(), 0, 0);
       }
 
-      String text2 = value == null ? "" : SpeciesInfo.normalize(value);
-      String text3 = System.identityHashCode(this.data)
-         + ":"
-         + BiomeReplacementPolicy.cacheIdentity()
-         + ":"
-         + species.key()
-         + ":form="
-         + text2
-         + ":"
-         + possibleBiomesForSpecies.hashCode()
-         + ":"
-         + number
-         + ":bite="
-         + flag
-         + ":habitat="
-         + flag2
-         + ":noEnchantedApple="
-         + value2
-         + ":shiny="
-         + flag3;
-      BestPokeSnackOptimizer.OptimizationResult optimization = CACHE.get(text3);
-      if (optimization != null) {
-         SessionDiagnostics.event("optimizer-cache-hit", "pokemon=" + species.key() + " biomes=" + possibleBiomesForSpecies.size());
-         return optimization;
+      String cacheKey = System.identityHashCode(this.data)
+         + ":" + BiomeReplacementPolicy.cacheIdentity()
+         + ":" + System.identityHashCode(Seasoning.values()[0])
+         + ":" + target.key()
+         + ":form=" + (spawnFilter == null ? "" : SpeciesInfo.normalize(spawnFilter))
+         + ":" + biomeIds.hashCode()
+         + ":" + limit
+         + ":" + options.cacheKey();
+      OptimizationResult cached = CACHE.get(cacheKey);
+      if (cached != null) {
+         SessionDiagnostics.event("optimizer-cache-hit", "pokemon=" + target.key() + " biomes=" + biomeIds.size());
+         return cached;
       }
 
-      List<List<Seasoning>> candidateRecipes = this.candidateRecipes(species, value, flag, value2, flag3);
-      Map<String, BestPokeSnackOptimizer.GlobalCombinationResult> combinationByKey = new LinkedHashMap<>();
-      int number2 = 0;
-      Set<SpawnEntry> entries = new HashSet<>(this.data.spawnsForSpecies(species.key(), value).stream().filter(SpawnEntry::isBiomeRankable).toList());
-      List<BestPokeSnackOptimizer.PreparedRouteBase> prepareRouteBases = this.prepareRouteBases(entries);
+      Set<SpawnEntry> targetRoutes = new HashSet<>(this.data.spawnsForSpecies(target.key(), spawnFilter).stream().filter(SpawnEntry::isBiomeRankable).toList());
+      List<SnackRecipe> recipes = this.candidateRecipes(target, spawnFilter, options).stream().map(SnackRecipe::of).toList();
+      List<RouteCompetitors> routeCompetitors = this.routeCompetitors(targetRoutes);
+      Map<String, GlobalCombinationResult> bestByBiome = new LinkedHashMap<>();
+      int preparedRouteCount = 0;
 
-      for (String value3 : possibleBiomesForSpecies) {
-         Optional<BiomeMatcher> optionalBiome = BiomeMatcher.create(biomeLookup, value3);
-         if (!optionalBiome.isEmpty()) {
-            BiomeMatcher biome = (BiomeMatcher)optionalBiome.get();
-            List<BestPokeSnackOptimizer.PreparedRoute> routes = new ArrayList<>(prepareRouteBases.size());
+      for (String biomeId : biomeIds) {
+         BiomeMatcher biome = BiomeMatcher.create(biomeLookup, biomeId).orElse(null);
+         if (biome == null) {
+            continue;
+         }
 
-            for (BestPokeSnackOptimizer.PreparedRouteBase routeBase : prepareRouteBases) {
-               BestPokeSnackOptimizer.PreparedRoute prepareRouteForBiome = this.prepareRouteForBiome(biome, routeBase, species, entries, flag2);
-               if (prepareRouteForBiome != null) {
-                  routes.add(prepareRouteForBiome);
-               }
+         List<BiomeRoute> routes = new ArrayList<>(routeCompetitors.size());
+         for (RouteCompetitors competitors : routeCompetitors) {
+            BiomeRoute route = prepareRoute(biome, competitors, target, targetRoutes, options.practicalHabitats());
+            if (route != null) {
+               routes.add(route);
             }
+         }
 
-            number2 += routes.size();
-            if (!routes.isEmpty()) {
-               BestPokeSnackOptimizer.GlobalCombinationResult combination = null;
-
-               for (List<Seasoning> seasonings2 : candidateRecipes) {
-                  double amount = 0.0;
-                  BestPokeSnackOptimizer.PreparedRoute route = null;
-
-                  for (BestPokeSnackOptimizer.PreparedRoute route2 : routes) {
-                     double chanceFor = route2.chanceFor(seasonings2);
-                     if (!(chanceFor <= 0.0)
-                        && (route == null || (flag2 && route2.habitatRank != route.habitatRank ? route2.habitatRank <= route.habitatRank : chanceFor > amount))) {
-                        amount = chanceFor;
-                        route = route2;
-                     }
-                  }
-
-                  if (route != null && !(amount <= 0.0)) {
-                     BestPokeSnackOptimizer.GlobalCombinationResult combination2 = new BestPokeSnackOptimizer.GlobalCombinationResult(
-                        seasonings2, amount, value3, route.profile.summary(), route.habitatRank
-                     );
-                     if (combination == null || betterRecipeInSameBiome(combination2, combination, flag, flag2, flag3)) {
-                        combination = combination2;
-                     }
-                  }
-               }
-
-               if (combination != null) {
-                  combinationByKey.put(value3, combination);
-               }
+         preparedRouteCount += routes.size();
+         GlobalCombinationResult best = null;
+         for (SnackRecipe recipe : recipes) {
+            GlobalCombinationResult candidate = bestRouteFor(recipe, routes, biomeId, options);
+            if (candidate != null && (best == null || compareInBiome(candidate, best, options) < 0)) {
+               best = candidate;
             }
+         }
+
+         if (best != null) {
+            bestByBiome.put(biomeId, best);
          }
       }
 
-      Comparator<BestPokeSnackOptimizer.GlobalCombinationResult> comparator = flag2
-         ? Comparator.comparingInt(BestPokeSnackOptimizer.GlobalCombinationResult::habitatRank)
-         : (item, item2) -> 0;
-      if (flag3) {
-         comparator = comparator.thenComparing(
-            Comparator.<BestPokeSnackOptimizer.GlobalCombinationResult>comparingInt(item -> Seasoning.totalShinyMultiplier(item.seasonings())).reversed()
-         );
-      }
-
-      comparator = comparator.thenComparing(Comparator.comparingDouble(BestPokeSnackOptimizer.GlobalCombinationResult::chance).reversed());
-      if (flag) {
-         comparator = comparator.thenComparing(
-            Comparator.<BestPokeSnackOptimizer.GlobalCombinationResult>comparingDouble(item -> Seasoning.expectedBiteTimeReduction(item.seasonings()))
-               .reversed()
-         );
-      }
-
-      comparator = comparator.thenComparing(BestPokeSnackOptimizer.GlobalCombinationResult::biomeId).thenComparing(item -> recipeKey(item.seasonings()));
-      List<BestPokeSnackOptimizer.GlobalCombinationResult> combinations2 = combinationByKey.values().stream().sorted(comparator).limit(number).toList();
-      BestPokeSnackOptimizer.OptimizationResult optimization2 = new BestPokeSnackOptimizer.OptimizationResult(species, combinations2, possibleBiomesForSpecies.size(), number2);
-      CACHE.put(text3, optimization2);
-      long number3 = (System.nanoTime() - startNanos) / 1000000L;
+      Comparator<GlobalCombinationResult> ranking = Comparator.comparingInt((GlobalCombinationResult result) -> options.practicalHabitats() ? result.habitatRank() : 0)
+         .thenComparing(Comparator.comparingDouble(GlobalCombinationResult::spawnsPerHour).reversed())
+         .thenComparing(GlobalCombinationResult::biomeId)
+         .thenComparing(result -> SnackRecipe.key(result.seasonings()));
+      List<GlobalCombinationResult> ranked = bestByBiome.values().stream().sorted(ranking).limit(limit).toList();
+      OptimizationResult result = new OptimizationResult(target, ranked, biomeIds.size(), preparedRouteCount);
+      CACHE.put(cacheKey, result);
       SessionDiagnostics.event(
          "optimizer-run",
-         "pokemon="
-            + species.key()
-            + " biomes="
-            + possibleBiomesForSpecies.size()
-            + " targetRoutes="
-            + prepareRouteBases.size()
-            + " preparedRoutes="
-            + number2
-            + " recipes="
-            + candidateRecipes.size()
-            + " habitat="
-            + (flag2 ? "practical" : "raw")
-            + " noEnchantedApple="
-            + value2
-            + " shiny="
-            + flag3
-            + " elapsedMs="
-            + number3
+         "pokemon=" + target.key()
+            + " biomes=" + biomeIds.size()
+            + " targetRoutes=" + routeCompetitors.size()
+            + " preparedRoutes=" + preparedRouteCount
+            + " recipes=" + recipes.size()
+            + " " + options.cacheKey()
+            + " elapsedMs=" + (System.nanoTime() - startNanos) / 1000000L
       );
-      return optimization2;
+      return result;
    }
 
-   private static boolean betterRecipeInSameBiome(
-      BestPokeSnackOptimizer.GlobalCombinationResult combination, BestPokeSnackOptimizer.GlobalCombinationResult value, boolean flag, boolean flag2, boolean value2
-   ) {
-      if (flag2 && combination.habitatRank() != value.habitatRank()) {
-         return combination.habitatRank() < value.habitatRank();
-      }
+   /** The recipe's best route in one biome: best habitat first (in practical mode), then most spawns per hour. */
+   private static GlobalCombinationResult bestRouteFor(SnackRecipe recipe, List<BiomeRoute> routes, String biomeId, RecipeCandidates.Options options) {
+      BiomeRoute bestRoute = null;
+      double bestChance = 0.0;
+      for (BiomeRoute route : routes) {
+         double chance = route.chanceFor(recipe);
+         if (chance <= 0.0) {
+            continue;
+         }
 
-      if (value2) {
-         int comparison2 = Integer.compare(Seasoning.totalShinyMultiplier(combination.seasonings()), Seasoning.totalShinyMultiplier(value.seasonings()));
-         if (comparison2 != 0) {
-            return comparison2 > 0;
+         boolean better = bestRoute == null
+            || (options.practicalHabitats() && route.habitatRank != bestRoute.habitatRank ? route.habitatRank < bestRoute.habitatRank : chance > bestChance);
+         if (better) {
+            bestRoute = route;
+            bestChance = chance;
          }
       }
 
-      int comparison = Double.compare(combination.chance(), value.chance());
-      if (comparison != 0) {
-         return comparison > 0;
+      if (bestRoute == null) {
+         return null;
       }
 
-      int number;
-      return flag
-            && (number = Double.compare(Seasoning.expectedBiteTimeReduction(combination.seasonings()), Seasoning.expectedBiteTimeReduction(value.seasonings()))) != 0
-         ? number > 0
-         : recipeKey(combination.seasonings()).compareTo(recipeKey(value.seasonings())) < 0;
+      return new GlobalCombinationResult(
+         recipe.seasonings(),
+         bestChance,
+         recipe.spawnsPerHour(bestChance, options.shinyMode()),
+         recipe.shinyChance(),
+         recipe.secondsBetweenAttempts(),
+         biomeId,
+         bestRoute.profile.summary(),
+         bestRoute.habitatRank
+      );
    }
 
-   private List<List<Seasoning>> candidateRecipes(SpeciesInfo species, String text, boolean flag, boolean value, boolean flag2) {
-      String text2 = this.data.spawnsForSpecies(species.key(), text).stream().map(item -> item.pokemonExpression).findFirst().orElse(species.key());
-      SpeciesInfo.ResolvedTraits forSpawnString = species.resolveForSpawnString(text2);
-      List<Seasoning> seasonings2 = new ArrayList<>();
-      seasonings2.add(Seasoning.NONE);
-
-      for (Seasoning seasoning : Seasoning.values()) {
-         if (seasoning != Seasoning.NONE && (!value || seasoning != Seasoning.ENCHANTED_GOLDEN_APPLE)) {
-            boolean matched = seasoning.matches(forSpawnString);
-            boolean value2 = seasoning.kind == Seasoning.Kind.RARITY || matched || flag && seasoning.kind == Seasoning.Kind.BITE_TIME || flag2 && seasoning.shinyBoost() > 0;
-            if (value2) {
-               seasonings2.add(seasoning);
-            }
-         }
+   /** Negative when {@code first} is the better snack for the same biome. */
+   private static int compareInBiome(GlobalCombinationResult first, GlobalCombinationResult second, RecipeCandidates.Options options) {
+      if (options.practicalHabitats() && first.habitatRank() != second.habitatRank()) {
+         return Integer.compare(first.habitatRank(), second.habitatRank());
       }
 
-      Map<String, List<Seasoning>> seasoningsByKey = new LinkedHashMap<>();
-
-      for (int i = 0; i < seasonings2.size(); i++) {
-         for (int j = i; j < seasonings2.size(); j++) {
-            for (int k = j; k < seasonings2.size(); k++) {
-               List<Seasoning> value2 = List.of(seasonings2.get(i), seasonings2.get(j), seasonings2.get(k));
-               if (usefulCategoryCounts(value2)
-                  && (!flag || !value2.stream().noneMatch(Seasoning::reducesBiteTime))
-                  && (!flag2 || !value2.stream().noneMatch(seasoning -> seasoning.matches(forSpawnString)))) {
-                  seasoningsByKey.putIfAbsent(recipeKey(value2), normalizeRecipe(value2));
-               }
-            }
-         }
+      int byRate = Double.compare(second.spawnsPerHour(), first.spawnsPerHour());
+      if (byRate != 0) {
+         return byRate;
       }
 
-      return List.copyOf(seasoningsByKey.values());
+      int byChance = Double.compare(second.chance(), first.chance());
+      return byChance != 0 ? byChance : SnackRecipe.key(first.seasonings()).compareTo(SnackRecipe.key(second.seasonings()));
    }
 
-   private static boolean usefulCategoryCounts(List<Seasoning> value) {
-      int number = 0;
-      int number2 = 0;
-      int value2 = 0;
-      int number3 = 0;
-
-      for (Seasoning seasoning : value) {
-         if (seasoning.kind == Seasoning.Kind.TYPE) {
-            number++;
-         } else if (seasoning.kind == Seasoning.Kind.EGG_GROUP) {
-            number2++;
-         } else if (seasoning.kind == Seasoning.Kind.EV_FILTER) {
-            value2++;
-         } else if (seasoning.kind == Seasoning.Kind.BITE_TIME) {
-            number3++;
-         }
+   private List<List<Seasoning>> candidateRecipes(SpeciesInfo target, String spawnFilter, RecipeCandidates.Options options) {
+      Set<SpeciesInfo.ResolvedTraits> traits = new java.util.LinkedHashSet<>();
+      for (SpawnEntry route : this.data.spawnsForSpecies(target.key(), spawnFilter)) {
+         traits.add(target.resolveForSpawnString(route.pokemonExpression));
       }
 
-      return number <= 1 && number2 <= 1 && value2 <= 1 && number3 <= 1;
-   }
-
-   private static List<Seasoning> normalizeRecipe(List<Seasoning> value) {
-      List<Seasoning> seasonings2 = new ArrayList<>(value);
-      seasonings2.sort(Comparator.comparingInt(BestPokeSnackOptimizer::sortRank).thenComparing(Enum::name));
-      return List.copyOf(seasonings2);
-   }
-
-   private static int sortRank(Seasoning seasoning) {
-      return switch (seasoning.kind) {
-         case EV_FILTER -> 0;
-         case TYPE -> 1;
-         case EGG_GROUP -> 2;
-         case RARITY -> 3;
-         case BITE_TIME -> 4;
-         case NONE -> 6;
-         default -> 5;
-      };
-   }
-
-   private BestPokeSnackOptimizer.PreparedSpawnIndex preparedSpawnIndex() {
-      BestPokeSnackOptimizer.PreparedSpawnIndex preparedSpawnIndex = preparedIndex;
-      if (preparedSpawnIndex != null && preparedData == this.data) {
-         return preparedSpawnIndex;
+      if (traits.isEmpty()) {
+         traits.add(target.resolveForSpawnString(target.key()));
       }
 
-      Class<BestPokeSnackOptimizer> type = BestPokeSnackOptimizer.class;
+      return RecipeCandidates.forTraits(traits, options);
+   }
+
+   /** Every non-fishing, non-structure spawn with a known species and snack bucket, grouped by position type. */
+   private SpawnIndex spawnIndex() {
+      SpawnIndex index = preparedIndex;
+      if (index != null && preparedData == this.data) {
+         return index;
+      }
+
       synchronized (BestPokeSnackOptimizer.class) {
-         preparedSpawnIndex = preparedIndex;
-         if (preparedSpawnIndex != null && preparedData == this.data) {
-            return preparedSpawnIndex;
+         index = preparedIndex;
+         if (index != null && preparedData == this.data) {
+            return index;
          }
 
          long startNanos = System.nanoTime();
-         Map<String, List<BestPokeSnackOptimizer.PreparedStaticSpawn>> preparedStaticSpawnsByKey = new LinkedHashMap<>();
-         int number = 0;
+         Map<String, List<IndexedSpawn>> byContext = new LinkedHashMap<>();
+         int rows = 0;
+         for (SpawnEntry entry : this.data.spawns()) {
+            int bucket = SnackBuckets.indexOf(entry.bucket);
+            if (entry.isFishingRoute() || entry.hasStructureConstraint() || bucket < 0) {
+               continue;
+            }
 
-         for (SpawnEntry entry2 : this.data.spawns()) {
-            int value2;
-            if (!"fishing".equals(entry2.context) && !entry2.hasStructureConstraint() && (value2 = BUCKETS.indexOf(BucketOdds.normalizeBucket(entry2.bucket))) >= 0) {
-               SpeciesInfo species = this.data.species().get(entry2.speciesKey);
-               if (species == null) {
-                  species = this.data.findSpecies(entry2.speciesKey);
-               }
+            SpeciesInfo species = this.data.species().get(entry.speciesKey);
+            if (species == null) {
+               species = this.data.findSpecies(entry.speciesKey);
+            }
 
-               if (species != null) {
-                  BestPokeSnackOptimizer.PreparedStaticSpawn preparedStaticSpawn = new BestPokeSnackOptimizer.PreparedStaticSpawn(
-                     entry2, value2, species.key(), species.resolveForSpawnString(entry2.pokemonExpression)
-                  );
-                  preparedStaticSpawnsByKey.computeIfAbsent(contextKey(entry2.context), item -> new ArrayList<>()).add(preparedStaticSpawn);
-                  number++;
-               }
+            if (species != null) {
+               byContext.computeIfAbsent(contextKey(entry.context), key -> new ArrayList<>())
+                  .add(new IndexedSpawn(entry, bucket, species.key(), species.resolveForSpawnString(entry.pokemonExpression)));
+               rows++;
             }
          }
 
-         Map<String, List<BestPokeSnackOptimizer.PreparedStaticSpawn>> value = new LinkedHashMap<>();
-         preparedStaticSpawnsByKey.forEach((item, item2) -> value.put(item, List.copyOf(item2)));
-         preparedSpawnIndex = new BestPokeSnackOptimizer.PreparedSpawnIndex(Map.copyOf(value), number);
+         Map<String, List<IndexedSpawn>> frozen = new LinkedHashMap<>();
+         byContext.forEach((context, spawns) -> frozen.put(context, List.copyOf(spawns)));
+         index = new SpawnIndex(Map.copyOf(frozen));
          preparedData = this.data;
-         preparedIndex = preparedSpawnIndex;
-         long number2 = (System.nanoTime() - startNanos) / 1000000L;
-         SessionDiagnostics.event("optimizer-spawn-index", "rows=" + number + " contexts=" + value.size() + " elapsedMs=" + number2);
-         return preparedSpawnIndex;
+         preparedIndex = index;
+         SessionDiagnostics.event("optimizer-spawn-index", "rows=" + rows + " contexts=" + frozen.size() + " elapsedMs=" + (System.nanoTime() - startNanos) / 1000000L);
+         return index;
       }
    }
 
-   private List<BestPokeSnackOptimizer.PreparedRouteBase> prepareRouteBases(Set<SpawnEntry> entries) {
-      if (entries.isEmpty()) {
+   /** For each target route, the spawns that could share its spot (biome not yet applied). */
+   private List<RouteCompetitors> routeCompetitors(Set<SpawnEntry> targetRoutes) {
+      if (targetRoutes.isEmpty()) {
          return List.of();
       }
 
-      BestPokeSnackOptimizer.PreparedSpawnIndex preparedSpawnIndex = this.preparedSpawnIndex();
-      List<BestPokeSnackOptimizer.PreparedRouteBase> routeBases = new ArrayList<>();
-
-      for (SpawnEntry value : entries) {
-         if (!"fishing".equals(value.context)) {
-            SpawnEnvironmentProfile fromTarget = SpawnEnvironmentProfile.fromTarget(value);
-         List<BestPokeSnackOptimizer.PreparedStaticSpawn> preparedStaticSpawns = preparedSpawnIndex.byContext.getOrDefault(contextKey(fromTarget.context), List.of());
-         List<BestPokeSnackOptimizer.PreparedStaticSpawn> preparedStaticSpawns2 = new ArrayList<>();
-
-            for (BestPokeSnackOptimizer.PreparedStaticSpawn preparedStaticSpawn : preparedStaticSpawns) {
-               if (fromTarget.isCompatible(preparedStaticSpawn.entry)) {
-                  preparedStaticSpawns2.add(preparedStaticSpawn);
-               }
-            }
-
-            if (!preparedStaticSpawns2.isEmpty()) {
-               routeBases.add(new BestPokeSnackOptimizer.PreparedRouteBase(fromTarget, List.copyOf(preparedStaticSpawns2)));
-            }
+      SpawnIndex index = this.spawnIndex();
+      List<RouteCompetitors> result = new ArrayList<>();
+      for (SpawnEntry route : targetRoutes) {
+         SpawnEnvironmentProfile profile = SpawnEnvironmentProfile.fromTarget(route);
+         List<IndexedSpawn> compatible = index.byContext.getOrDefault(contextKey(profile.context), List.of())
+            .stream()
+            .filter(spawn -> profile.isCompatible(spawn.entry))
+            .toList();
+         if (!compatible.isEmpty()) {
+            result.add(new RouteCompetitors(profile, compatible));
          }
       }
 
-      return routeBases;
+      return result;
    }
 
-   private BestPokeSnackOptimizer.PreparedRoute prepareRouteForBiome(
-      BiomeMatcher biome, BestPokeSnackOptimizer.PreparedRouteBase routeBase, SpeciesInfo species, Set<SpawnEntry> entries, boolean flag
-   ) {
-      if (biome.satisfiesEntryBiome(routeBase.profile.targetEntry) && HabitatPolicy.allows(biome, routeBase.profile.targetEntry, flag)) {
-         List<BestPokeSnackOptimizer.PreparedSpawn> preparedSpawns = new ArrayList<>();
-
-         for (BestPokeSnackOptimizer.PreparedStaticSpawn preparedStaticSpawn : routeBase.compatible) {
-            SpawnEntry value = preparedStaticSpawn.entry;
-            if (biome.satisfiesEntryBiome(value)) {
-               double weight = value.weight;
-
-               for (SpawnEntry.WeightMultiplier multiplier : value.weightMultipliers) {
-                  if (biome.satisfiesConditionsBiomeOnly(multiplier.conditions(), multiplier.antiConditions())) {
-                     boolean flag2 = multiplier.conditions().stream().allMatch(routeBase.profile::definitelySatisfies);
-                     boolean value2 = multiplier.antiConditions().stream().anyMatch(routeBase.profile::definitelySatisfies);
-                     if (flag2 && !value2) {
-                        weight *= multiplier.multiplier();
-                     }
-                  }
-               }
-
-               if (!(weight <= 0.0)) {
-                  preparedSpawns.add(
-                     new BestPokeSnackOptimizer.PreparedSpawn(preparedStaticSpawn.bucketIndex, weight, preparedStaticSpawn.speciesKey.equals(species.key()) && entries.contains(value), preparedStaticSpawn.traits)
-                  );
-               }
-            }
-         }
-
-         return preparedSpawns.isEmpty() ? null : new BestPokeSnackOptimizer.PreparedRoute(routeBase.profile, preparedSpawns, HabitatPolicy.rank(biome, routeBase.profile.targetEntry));
-      } else {
+   private static BiomeRoute prepareRoute(BiomeMatcher biome, RouteCompetitors competitors, SpeciesInfo target, Set<SpawnEntry> targetRoutes, boolean practicalHabitats) {
+      SpawnEntry route = competitors.profile.targetEntry;
+      if (!biome.satisfiesEntryBiome(route) || !HabitatPolicy.allows(biome, route, practicalHabitats)) {
          return null;
       }
+
+      List<WeightedSpawn> spawns = new ArrayList<>();
+      for (IndexedSpawn spawn : competitors.compatible) {
+         if (!biome.satisfiesEntryBiome(spawn.entry)) {
+            continue;
+         }
+
+         double weight = SpawnCalculator.baseWeight(biome, spawn.entry, competitors.profile);
+         if (weight > 0.0) {
+            boolean isTarget = spawn.speciesKey.equals(target.key()) && targetRoutes.contains(spawn.entry);
+            spawns.add(new WeightedSpawn(spawn.bucket, weight, isTarget, spawn.traits));
+         }
+      }
+
+      return spawns.isEmpty() ? null : new BiomeRoute(competitors.profile, spawns, HabitatPolicy.rank(biome, route));
    }
 
-   private static String contextKey(String text) {
-      return text == null ? "<null>" : text;
+   private static String contextKey(String context) {
+      return context == null ? "<null>" : context;
    }
 
-   private static String recipeKey(List<Seasoning> value) {
-      return value.stream().map(Enum::name).sorted().reduce((item, item2) -> item + "+" + item2).orElse("");
-   }
-
-   public record GlobalCombinationResult(List<Seasoning> seasonings, double chance, String biomeId, String routeSummary, int habitatRank) {
-   }
-
-   public record OptimizationResult(
-      SpeciesInfo target, List<BestPokeSnackOptimizer.GlobalCombinationResult> combinations, int biomeCount, int preparedRouteCount
+   /**
+    * @param chance target chance per spawn attempt
+    * @param spawnsPerHour the ranking objective: targets (or shiny targets in shiny mode) per hour
+    */
+   public record GlobalCombinationResult(
+      List<Seasoning> seasonings,
+      double chance,
+      double spawnsPerHour,
+      double shinyChance,
+      double secondsBetweenAttempts,
+      String biomeId,
+      String routeSummary,
+      int habitatRank
    ) {
    }
 
-   private static final class PreparedRoute {
+   public record OptimizationResult(SpeciesInfo target, List<GlobalCombinationResult> combinations, int biomeCount, int preparedRouteCount) {
+   }
+
+   /** A target route in one biome with its competitors' base weights. */
+   private static final class BiomeRoute {
       final SpawnEnvironmentProfile profile;
-      final List<BestPokeSnackOptimizer.PreparedSpawn> spawns;
+      final List<WeightedSpawn> spawns;
       final int habitatRank;
 
-      PreparedRoute(SpawnEnvironmentProfile profile, List<BestPokeSnackOptimizer.PreparedSpawn> preparedSpawns, int habitatRank) {
+      BiomeRoute(SpawnEnvironmentProfile profile, List<WeightedSpawn> spawns, int habitatRank) {
          this.profile = profile;
-         this.spawns = List.copyOf(preparedSpawns);
+         this.spawns = List.copyOf(spawns);
          this.habitatRank = habitatRank;
       }
 
-      double chanceFor(List<Seasoning> value) {
-         int number = 0;
-         Seasoning seasoning = null;
-         Seasoning seasoning2 = null;
-         Seasoning value2 = null;
-
-         for (Seasoning seasoning3 : value) {
-            number += seasoning3.rarityTierBoost;
-            if (seasoning == null && seasoning3.kind == Seasoning.Kind.EV_FILTER) {
-               seasoning = seasoning3;
-            }
-
-            if (seasoning2 == null && seasoning3.kind == Seasoning.Kind.TYPE) {
-               seasoning2 = seasoning3;
-            }
-
-            if (value2 == null && seasoning3.kind == Seasoning.Kind.EGG_GROUP) {
-               value2 = seasoning3;
-            }
-         }
-
-         double[] amounts = new double[BestPokeSnackOptimizer.BUCKETS.size()];
-         double[] amounts2 = new double[BestPokeSnackOptimizer.BUCKETS.size()];
-
-         for (BestPokeSnackOptimizer.PreparedSpawn preparedSpawn : this.spawns) {
-            double baseWeight2 = preparedSpawn.baseWeight;
-            if (seasoning == null || seasoning.matches(preparedSpawn.traits)) {
-               if (seasoning2 != null && seasoning2.matches(preparedSpawn.traits)) {
-                  baseWeight2 *= 10.0;
-               }
-
-               if (value2 != null && value2.matches(preparedSpawn.traits)) {
-                  baseWeight2 *= 10.0;
-               }
-
-               if (!(baseWeight2 <= 0.0)) {
-                  int bucketIndex2 = preparedSpawn.bucketIndex;
-                  amounts[bucketIndex2] += baseWeight2;
-                  if (preparedSpawn.target) {
-                     int number2 = preparedSpawn.bucketIndex;
-                     amounts2[number2] += baseWeight2;
-                  }
+      double chanceFor(SnackRecipe recipe) {
+         int bucketCount = SnackBuckets.count();
+         double[] totalWeights = new double[bucketCount];
+         double[] targetWeights = new double[bucketCount];
+         Map<SpeciesInfo.ResolvedTraits, Double> factors = new java.util.IdentityHashMap<>();
+         for (WeightedSpawn spawn : this.spawns) {
+            double weight = spawn.baseWeight * factors.computeIfAbsent(spawn.traits, recipe::weightFactor);
+            if (weight > 0.0) {
+               totalWeights[spawn.bucket] += weight;
+               if (spawn.target) {
+                  targetWeights[spawn.bucket] += weight;
                }
             }
          }
 
-         double amount = 0.0;
-
-         for (int i = 0; i < BestPokeSnackOptimizer.BUCKETS.size(); i++) {
-            if (amounts[i] > 0.0) {
-               amount += BucketOdds.oddsFor(BestPokeSnackOptimizer.BUCKETS.get(i), number);
-            }
-         }
-
-         if (amount <= 0.0) {
-            return 0.0;
-         }
-
-         double amount2 = 0.0;
-
-         for (int i = 0; i < BestPokeSnackOptimizer.BUCKETS.size(); i++) {
-            if (!(amounts[i] <= 0.0) && !(amounts2[i] <= 0.0)) {
-               double amount3 = BucketOdds.oddsFor(BestPokeSnackOptimizer.BUCKETS.get(i), number) / amount;
-               amount2 += amount3 * (amounts2[i] / amounts[i]);
-            }
-         }
-
-         return amount2;
+         return recipe.chancePerAttempt(totalWeights, targetWeights);
       }
    }
 
-   private record PreparedRouteBase(SpawnEnvironmentProfile profile, List<BestPokeSnackOptimizer.PreparedStaticSpawn> compatible) {
+   private record RouteCompetitors(SpawnEnvironmentProfile profile, List<IndexedSpawn> compatible) {
    }
 
-   private record PreparedSpawn(int bucketIndex, double baseWeight, boolean target, SpeciesInfo.ResolvedTraits traits) {
+   private record WeightedSpawn(int bucket, double baseWeight, boolean target, SpeciesInfo.ResolvedTraits traits) {
    }
 
-   private record PreparedSpawnIndex(Map<String, List<BestPokeSnackOptimizer.PreparedStaticSpawn>> byContext, int rows) {
+   private record SpawnIndex(Map<String, List<IndexedSpawn>> byContext) {
    }
 
-   private record PreparedStaticSpawn(SpawnEntry entry, int bucketIndex, String speciesKey, SpeciesInfo.ResolvedTraits traits) {
+   private record IndexedSpawn(SpawnEntry entry, int bucket, String speciesKey, SpeciesInfo.ResolvedTraits traits) {
    }
 }

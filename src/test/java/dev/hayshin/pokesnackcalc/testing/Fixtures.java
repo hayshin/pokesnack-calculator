@@ -3,6 +3,8 @@ package dev.hayshin.pokesnackcalc.testing;
 import dev.hayshin.pokesnackcalc.calc.BiomeLookup;
 import dev.hayshin.pokesnackcalc.calc.BiomeMatcher;
 import dev.hayshin.pokesnackcalc.data.DataIndex;
+import dev.hayshin.pokesnackcalc.data.SeasoningCatalog;
+import dev.hayshin.pokesnackcalc.data.SnackConfig;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -13,7 +15,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.util.Identifier;
 
-/** Shared test data: Cobblemon fixtures plus hand-written Cobbleverse-shaped spawns, and a fixed biome/tag map. */
+/**
+ * Shared test data: Cobblemon fixtures plus hand-written Cobbleverse-shaped spawns, and a fixed biome/tag map.
+ * Loading the index also installs the fixture ingredient catalog and the default snack config.
+ */
 public final class Fixtures {
    private static DataIndex index;
 
@@ -22,7 +27,10 @@ public final class Fixtures {
 
    public static synchronized DataIndex index() {
       if (index == null) {
-         index = DataIndex.fromDataRoots(List.of(resource("fixtures/cobblemon"), resource("fixtures/synthetic")), modId -> false);
+         List<Path> roots = List.of(resource("fixtures/cobblemon"), resource("fixtures/synthetic"));
+         index = DataIndex.fromDataRoots(roots, modId -> false);
+         SeasoningCatalog.install(SeasoningCatalog.fromDataRoots(roots));
+         SnackConfig.install(SnackConfig.defaults());
       }
 
       return index;

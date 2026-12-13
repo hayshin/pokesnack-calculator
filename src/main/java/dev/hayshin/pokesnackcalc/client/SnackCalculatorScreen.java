@@ -8,6 +8,7 @@ import dev.hayshin.pokesnackcalc.calc.BiomeLookup;
 import dev.hayshin.pokesnackcalc.calc.BiomeMatcher;
 import dev.hayshin.pokesnackcalc.calc.BiomeReplacementPolicy;
 import dev.hayshin.pokesnackcalc.calc.HabitatPolicy;
+import dev.hayshin.pokesnackcalc.calc.RecipeCandidates;
 import dev.hayshin.pokesnackcalc.calc.Seasoning;
 import dev.hayshin.pokesnackcalc.calc.SpawnCalculator;
 import dev.hayshin.pokesnackcalc.calc.SpawnEnvironmentProfile;
@@ -84,9 +85,9 @@ public final class SnackCalculatorScreen extends Screen {
    private ButtonWidget rememberButton;
    private ButtonWidget cycleSpritesButton;
    private ButtonWidget reloadButton;
-   private ButtonWidget biteReducerButton;
+   private ButtonWidget ownedOnlyButton;
    private ButtonWidget habitatButton;
-   private ButtonWidget avoidEnchantedAppleButton;
+   private ButtonWidget exclusionsButton;
    private ButtonWidget shinyChanceButton;
    private ButtonWidget giveSnackButton;
    private ButtonWidget copyItemButton;
@@ -299,16 +300,16 @@ public final class SnackCalculatorScreen extends Screen {
       );
       this.calculateButton.active = !this.calculating;
       int value11 = number11 + max3 + 4;
-      this.biteReducerButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleBiteReducerRequirement()).dimensions(value11, value7, number8, 20).build()
+      this.ownedOnlyButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.toggleOnlyOwnedIngredients()).dimensions(value11, value7, number8, 20).build()
       );
       int number12 = value11 + number8 + 4;
       this.habitatButton = this.addDrawableChild(
          ButtonWidget.builder(Text.empty(), item -> this.togglePracticalHabitats()).dimensions(number12, value7, value8, 20).build()
       );
       int value12 = number12 + value8 + 4;
-      this.avoidEnchantedAppleButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleAvoidEnchantedGoldenApple()).dimensions(value12, value7, number9, 20).build()
+      this.exclusionsButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.openIngredientExclusions()).dimensions(value12, value7, number9, 20).build()
       );
       int number13 = value12 + number9 + 4;
       this.shinyChanceButton = this.addDrawableChild(
@@ -675,16 +676,16 @@ public final class SnackCalculatorScreen extends Screen {
          this.deselectPokemonButton.setY(number);
       }
 
-      if (this.biteReducerButton != null) {
-         this.biteReducerButton.setY(number);
+      if (this.ownedOnlyButton != null) {
+         this.ownedOnlyButton.setY(number);
       }
 
       if (this.habitatButton != null) {
          this.habitatButton.setY(number);
       }
 
-      if (this.avoidEnchantedAppleButton != null) {
-         this.avoidEnchantedAppleButton.setY(number);
+      if (this.exclusionsButton != null) {
+         this.exclusionsButton.setY(number);
       }
 
       if (this.shinyChanceButton != null) {
@@ -1502,7 +1503,7 @@ public final class SnackCalculatorScreen extends Screen {
                      16777045,
                      number,
                      1.1F,
-                     List.of("Target odds", "How often a matching spawn should be this Pokémon.", "This does not guarantee a spawn.")
+                     List.of("Target odds", "Chance that one spawn attempt is this Pokémon.", "Attempts whose rarity bucket has no spawn here produce nothing.")
                   );
                   break;
                case "STRUCTURECHANCE":
@@ -1528,6 +1529,19 @@ public final class SnackCalculatorScreen extends Screen {
                      .filter(item -> !item.isEmpty())
                      .toList();
                   this.addResultWrappedTooltipSpan(arrayList, "Use: Poké Bait + " + part, 16755200, number, 1.1F, part, list);
+                  break;
+               case "RATE":
+                  this.addResultWrappedTextTooltip(
+                     arrayList,
+                     "Expect: " + part(parts, 1),
+                     16777045,
+                     number,
+                     1.1F,
+                     List.of("Expected target spawns", "Chance per attempt divided by the time between attempts.", "Real results vary a lot from snack to snack.")
+                  );
+                  break;
+               case "ASSUME":
+                  this.addResultWrapped(arrayList, part(parts, 1), 9474192, number);
                   break;
                case "BITE":
                   this.addResultWrapped(arrayList, "Bite speed: " + part(parts, 1), 10551200, number);
@@ -1874,7 +1888,7 @@ public final class SnackCalculatorScreen extends Screen {
 
                for (int i = 0; i < Math.min(seasonings.length, texts.length); i++) {
                   try {
-                     seasonings[i] = Seasoning.valueOf(texts[i]);
+                     seasonings[i] = java.util.Objects.requireNonNullElse(Seasoning.find(texts[i]), Seasoning.NONE);
                   } catch (IllegalArgumentException error) {
                      seasonings[i] = Seasoning.NONE;
                   }
@@ -1984,7 +1998,7 @@ public final class SnackCalculatorScreen extends Screen {
       Optional biome = this.resolveBiome();
       if (!biome.isEmpty()) {
          SpawnCalculator spawnCalculator = new SpawnCalculator(DataIndex.get());
-         List list = Arrays.asList((Seasoning[])this.selected.clone());
+         List<Seasoning> list = Arrays.asList(this.selected.clone());
          SpawnEnvironmentProfile profile = null;
          SpawnCalculator.SimulationResult simulation;
          if (this.selectedPokemon != null) {
@@ -2001,7 +2015,7 @@ public final class SnackCalculatorScreen extends Screen {
             this.outputLines = List.of("No viable Poké Snack spawn route was found for this Pokémon in the selected biome.");
             this.statusLine = "No condition-compatible spawn route.";
          } else {
-            ArrayList arrayList = new ArrayList();
+            List<String> arrayList = new ArrayList<>();
             arrayList.add("HEADER|Simulation");
             arrayList.add("BIOME|" + BiomeCatalog.friendlyName(this.selectedBiomeId));
             if (this.selectedPokemon != null) {
@@ -2023,6 +2037,19 @@ public final class SnackCalculatorScreen extends Screen {
                arrayList.add("NOTE|No condition-compatible local spawn entries were found.");
             }
 
+            if (simulation.emptyAttemptChance() > 0.0) {
+               arrayList.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing (rarity bucket with no spawn here)", simulation.emptyAttemptChance() * 100.0));
+            }
+
+            arrayList.add("HEADER|This snack");
+            if (this.selectedPokemon != null) {
+               arrayList.addAll(snackOutcomeLines(list, simulation.chanceOf(this.selectedPokemon.key()), MenuStateStore.maximizeShinyChance()));
+            } else {
+               snackOutcomeLines(list, 0.0, MenuStateStore.maximizeShinyChance()).stream().filter(line -> !line.startsWith("CHANCE|")).forEach(arrayList::add);
+            }
+
+            arrayList.add("ASSUME|" + BIOME_MODEL_ASSUMPTIONS);
+
             this.outputLines = List.copyOf(arrayList);
             this.statusLine = profile == null
                ? "Simulation ready"
@@ -2034,266 +2061,281 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void calculateBestPokeSnack() {
-      if (!this.calculating) {
-         if (this.selectedPokemon == null) {
-            this.statusLine = "Select a Pokémon first.";
-         } else {
-            MinecraftClient instance = MinecraftClient.getInstance();
-            if (instance.world == null) {
-               this.statusLine = "Join a world/server first so the synced biome registry is available.";
-            } else {
-               String key = this.selectedPokemon.key();
-               String selectedTargetDisplayName = this.selectedTargetDisplayName();
-               DataIndex index = DataIndex.get();
-               StructureSelectorPolicy.logAudit(index);
-                BiomeLookup biomeLookup = BiomeLookup.of(instance.world.getRegistryManager().get(RegistryKeys.BIOME));
-               boolean requireBiteReducer = MenuStateStore.requireBiteReducer();
-               boolean practicalHabitats = MenuStateStore.practicalHabitats();
-               boolean avoidEnchantedGoldenApple = MenuStateStore.avoidEnchantedGoldenApple();
-               boolean maximizeShinyChance = MenuStateStore.maximizeShinyChance();
-               String selectedSpawnFilter = this.selectedSpawnFilter();
-                List<SpawnEntry> spawnsForSpecies = index.spawnsForSpecies(key, selectedSpawnFilter);
-                List<SpawnEntry> entries = spawnsForSpecies.stream().filter(SpawnEntry::isFishingRoute).toList();
-               if (!spawnsForSpecies.isEmpty() && entries.size() == spawnsForSpecies.size()) {
-                  this.showFishingOnlyRoutes(selectedTargetDisplayName, key, entries);
-               } else {
-                  this.calculating = true;
-                  this.statusLine = "Searching all viable biomes for the best "
-                     + (maximizeShinyChance ? "shiny-boosting " : "")
-                     + "PokéSnack for "
-                     + selectedTargetDisplayName
-                     + (requireBiteReducer ? " with faster bites..." : "...");
-                  this.outputLines = List.of("NOTE|Searching viable biomes and recipes...", "NOTE|The best seasonings and biome will be filled automatically.");
-                  this.resultsScrollOffset = 0;
-                  this.refreshButtonLabels();
-                  CompletableFuture.<SnackCalculatorScreen.BestCalculation>supplyAsync(
-                        () -> {
-                           BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes = new BestPokeSnackOptimizer(index)
-                              .optimizeAllBiomes(biomeLookup, key, selectedSpawnFilter, 10, requireBiteReducer, practicalHabitats, avoidEnchantedGoldenApple, maximizeShinyChance);
-                           StructureEstimateOptimizer.Result result = null;
-                           if (optimizeAllBiomes.combinations().isEmpty() || optimizeAllBiomes.combinations().get(0).chance() <= 0.0) {
-                              result = new StructureEstimateOptimizer(index).optimize(biomeLookup, key, selectedSpawnFilter, requireBiteReducer, practicalHabitats, avoidEnchantedGoldenApple, maximizeShinyChance);
-                           }
+      if (this.calculating) {
+         return;
+      }
 
-                           return new SnackCalculatorScreen.BestCalculation(optimizeAllBiomes, result);
-                        },
-                        OPTIMIZER_EXECUTOR
-                     )
-                     .whenComplete(
-                        (item, item2) -> MinecraftClient.getInstance()
-                           .execute(
-                              () -> {
-                                 this.calculating = false;
-                                 if (item2 != null) {
-                                    this.statusLine = "Calculation failed: " + item2.getClass().getSimpleName();
-                                    this.outputLines = List.of(item2.getMessage() == null ? "Unknown calculation error." : item2.getMessage());
-                                    this.refreshButtonLabels();
-                                 } else {
-                                    BestPokeSnackOptimizer.OptimizationResult optimization = item.biomeResult();
-                                    StructureEstimateOptimizer.Result result = item.structureEstimate();
-                                    ArrayList arrayList = new ArrayList();
-                                    if (!optimization.combinations().isEmpty() && !(optimization.combinations().get(0).chance() <= 0.0)) {
-                                       BestPokeSnackOptimizer.GlobalCombinationResult combination = optimization.combinations().get(0);
-                                       this.selectedBiomeId = combination.biomeId();
-                                       Arrays.fill(this.selected, Seasoning.NONE);
+      if (this.selectedPokemon == null) {
+         this.statusLine = "Select a Pokémon first.";
+         return;
+      }
 
-                                       for (int i = 0; i < Math.min(this.selected.length, combination.seasonings().size()); i++) {
-                                          this.selected[i] = combination.seasonings().get(i);
-                                       }
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client.world == null) {
+         this.statusLine = "Join a world/server first so the synced biome registry is available.";
+         return;
+      }
 
-                                       this.rememberCurrentResultIngredients();
-                                       arrayList.add("TARGET|" + selectedTargetDisplayName);
-                                       arrayList.add("BIOME|" + BiomeCatalog.friendlyName(combination.biomeId()));
-                                       arrayList.add(String.format(Locale.ROOT, "CHANCE|%.2f%%", combination.chance() * 100.0));
-                                       arrayList.add("RECIPE|" + comboText(combination.seasonings()));
-                                       long count = combination.seasonings().stream().filter(item3 -> item3 != null && item3 != Seasoning.NONE).count();
-                                       if (count == 1L) {
-                                          arrayList.add("NOTE|One seasoning gives the best target odds here. Adding more would not help.");
-                                       } else if (count == 2L) {
-                                          arrayList.add("NOTE|Two seasonings give the best target odds here. A third would not help.");
-                                       }
+      String pokemonKey = this.selectedPokemon.key();
+      String targetName = this.selectedTargetDisplayName();
+      DataIndex index = DataIndex.get();
+      StructureSelectorPolicy.logAudit(index);
+      BiomeLookup biomeLookup = BiomeLookup.of(client.world.getRegistryManager().get(RegistryKeys.BIOME));
+      boolean onlyOwned = MenuStateStore.onlyOwnedIngredients();
+      RecipeCandidates.Options options = new RecipeCandidates.Options(
+         MenuStateStore.practicalHabitats(),
+         MenuStateStore.maximizeShinyChance(),
+         MenuStateStore.excludedIngredients(),
+         onlyOwned ? this.ownedIngredientIds() : null
+      );
+      String spawnFilter = this.selectedSpawnFilter();
+      List<SpawnEntry> routes = index.spawnsForSpecies(pokemonKey, spawnFilter);
+      List<SpawnEntry> fishingRoutes = routes.stream().filter(SpawnEntry::isFishingRoute).toList();
+      if (!routes.isEmpty() && fishingRoutes.size() == routes.size()) {
+         this.showFishingOnlyRoutes(targetName, pokemonKey, fishingRoutes);
+         return;
+      }
 
-                                       for (int i = 0; i < optimization.combinations().size(); i++) {
-                                          BestPokeSnackOptimizer.GlobalCombinationResult combination2 = optimization.combinations().get(i);
-                                          SessionDiagnostics.event(
-                                             "optimizer-result",
-                                             String.format(
-                                                Locale.ROOT,
-                                                "pokemon=%s rank=%d chance=%.4f%% biome=%s recipe=%s habitatRank=%d bite=%s noEnchantedApple=%s shiny=%s",
-                                                key,
-                                                i + 1,
-                                                combination2.chance() * 100.0,
-                                                combination2.biomeId(),
-                                                combination2.seasonings()
-                                                   .stream()
-                                                   .filter(item3 -> item3 != Seasoning.NONE)
-                                                   .map(Enum::name)
-                                                   .collect(Collectors.joining(",")),
-                                                combination2.habitatRank(),
-                                                requireBiteReducer,
-                                                avoidEnchantedGoldenApple,
-                                                maximizeShinyChance
-                                             )
-                                          );
-                                       }
-
-                                       if (requireBiteReducer) {
-                                          arrayList.add(
-                                             String.format(
-                                                Locale.ROOT,
-                                                "BITE|%.0f%% faster average bite interval",
-                                                Seasoning.expectedBiteTimeReduction(combination.seasonings()) * 100.0
-                                             )
-                                          );
-                                       }
-
-                                       if (maximizeShinyChance) {
-                                          arrayList.add("SHINY|x" + Seasoning.totalShinyMultiplier(combination.seasonings()));
-                                       }
-
-                                       String value = this.selectedSpawnFilter();
-                                       if (this.selectedSpawnForm != null && value == null) {
-                                          arrayList.add("FORMNOTE|Selected form uses the species' shared spawn pool in the installed data.");
-                                       }
-
-                                       arrayList.add(this.routeOutputLineForSummary(combination.routeSummary(), combination.habitatRank()));
-                                       if (optimization.combinations().size() > 1) {
-                                          arrayList.add("HEADER|Alternatives");
-
-                                          for (int i = 1; i < optimization.combinations().size(); i++) {
-                                             BestPokeSnackOptimizer.GlobalCombinationResult combination2 = optimization.combinations().get(i);
-                                             String text2 = requireBiteReducer
-                                                ? String.format(Locale.ROOT, " • bite -%.0f%%", Seasoning.expectedBiteTimeReduction(combination2.seasonings()) * 100.0)
-                                                : "";
-                                             String value2 = combination2.seasonings().stream().map(Enum::name).collect(Collectors.joining(","));
-                                             arrayList.add(
-                                                String.format(
-                                                   Locale.ROOT,
-                                                   "ALT|%d|%.2f%%|%s|%s%s|%s|%s",
-                                                   i + 1,
-                                                   combination2.chance() * 100.0,
-                                                   BiomeCatalog.friendlyName(combination2.biomeId()),
-                                                   comboText(combination2.seasonings()),
-                                                   text2,
-                                                   combination2.biomeId(),
-                                                   value2
-                                                )
-                                             );
-                                          }
-                                       }
-
-                                       this.statusLine = (maximizeShinyChance ? "Best shiny-focused match found" : "Best match found")
-                                          + " • "
-                                          + optimization.biomeCount()
-                                          + " biome(s) / "
-                                          + optimization.preparedRouteCount()
-                                          + " route(s) checked";
-                                    } else {
-                                       String value = Arrays.stream(this.selected)
-                                          .filter(item3 -> item3 != null && item3 != Seasoning.NONE)
-                                          .map(Enum::name)
-                                          .collect(Collectors.joining(","));
-                                       Arrays.fill(this.selected, Seasoning.NONE);
-                                       this.selectedBiomeId = null;
-                                       this.resultSeasoningSignature = List.of();
-                                       arrayList.add("TARGET|" + selectedTargetDisplayName);
-                                       boolean flag = result != null && result.available();
-                                       List<SpawnEntry> selectedStructureFallbackRoutes = this.selectedStructureFallbackRoutes(flag);
-                                       if (!selectedStructureFallbackRoutes.isEmpty()) {
-                                          SpawnEntry entry = (SpawnEntry)selectedStructureFallbackRoutes.get(0);
-                                          List<Seasoning> seasonings = flag ? result.recipe() : StructureSnackAdvisor.recommend(this.selectedPokemon, selectedStructureFallbackRoutes, requireBiteReducer, avoidEnchantedGoldenApple, maximizeShinyChance);
-
-                                          for (int i = 0; i < Math.min(this.selected.length, seasonings.size()); i++) {
-                                             this.selected[i] = (Seasoning)seasonings.get(i);
-                                          }
-
-                                          this.rememberCurrentResultIngredients();
-                                          arrayList.add("BIOME|" + structureDestination(selectedStructureFallbackRoutes));
-                                          arrayList.add("STRUCTURECHANCE|" + (flag ? structureEstimateText(result) : "Varies by location"));
-                                          arrayList.add("RECIPE|" + comboText(seasonings));
-                                          if (requireBiteReducer) {
-                                             arrayList.add(
-                                                String.format(
-                                                   Locale.ROOT, "BITE|%.0f%% faster average bite interval", Seasoning.expectedBiteTimeReduction(seasonings) * 100.0
-                                                )
-                                             );
-                                          }
-
-                                          if (maximizeShinyChance) {
-                                             arrayList.add("SHINY|x" + Seasoning.totalShinyMultiplier(seasonings));
-                                          }
-
-                                          arrayList.add("NOTE|Place this snack inside the required structure.");
-                                          arrayList.add(this.routeOutputLine(entry));
-                                          this.statusLine = flag
-                                             ? "Structure estimate ready • " + result.biomeCount() + " biome(s) checked"
-                                             : "Structure recipe ready • exact odds vary by location";
-                                          SessionDiagnostics.event(
-                                             "structure-only-route",
-                                             "pokemon="
-                                                + key
-                                                + " route="
-                                                + entry.id
-                                                + " structures="
-                                                + selectedStructureFallbackRoutes.stream().flatMap(entry2 -> entry2.conditions.stream()).mapToInt(condition -> condition.structures.size()).sum()
-                                                + " recipe="
-                                                + seasonings.stream().filter(seasoning -> seasoning != Seasoning.NONE).map(Enum::name).collect(Collectors.joining(","))
-                                                + (
-                                                   flag
-                                                      ? String.format(
-                                                         Locale.ROOT,
-                                                         " estimateLow=%.4f%% estimateTypical=%.4f%% estimateHigh=%.4f%% estimateBiomes=%d",
-                                                         result.lowChance() * 100.0,
-                                                         result.typicalChance() * 100.0,
-                                                         result.highChance() * 100.0,
-                                                         result.biomeCount()
-                                                      )
-                                                      : " odds=location-dependent"
-                                                )
-                                                + " replacedIngredients="
-                                                + value
-                                                + " bite="
-                                                + requireBiteReducer
-                                                + " noEnchantedApple="
-                                                + avoidEnchantedGoldenApple
-                                                + " shiny="
-                                                + maximizeShinyChance
-                                          );
-                                       } else {
-                                          arrayList.add("NOTE|No condition-compatible PokéSnack route was found in the available biomes.");
-                                          this.statusLine = "No viable route found";
-                                          SessionDiagnostics.event(
-                                             "optimizer-no-result",
-                                             "pokemon="
-                                                + key
-                                                + " recipe=not-calculated clearedIngredients="
-                                                + value
-                                                + " habitat="
-                                                + (practicalHabitats ? "practical" : "raw")
-                                                + " noEnchantedApple="
-                                                + avoidEnchantedGoldenApple
-                                                + " shiny="
-                                                + maximizeShinyChance
-                                          );
-                                       }
-                                    }
-
-                                    this.outputLines = List.copyOf(arrayList);
-                                    this.resultsScrollOffset = 0;
-                                    this.refreshButtonLabels();
-                                    this.saveRememberedState();
-                                 }
-                              }
-                           )
-                     );
-               }
-            }
+      this.calculating = true;
+      this.statusLine = "Searching all viable biomes for the best " + (options.shinyMode() ? "shiny-boosting " : "") + "PokéSnack for " + targetName + "...";
+      this.outputLines = List.of("NOTE|Searching viable biomes and recipes...", "NOTE|The best seasonings and biome will be filled automatically.");
+      this.resultsScrollOffset = 0;
+      this.refreshButtonLabels();
+      CompletableFuture.supplyAsync(() -> {
+         BestPokeSnackOptimizer.OptimizationResult biomeResult = new BestPokeSnackOptimizer(index).optimizeAllBiomes(biomeLookup, pokemonKey, spawnFilter, 10, options);
+         StructureEstimateOptimizer.Result structureEstimate = null;
+         if (biomeResult.combinations().isEmpty() || biomeResult.combinations().get(0).chance() <= 0.0) {
+            structureEstimate = new StructureEstimateOptimizer(index).optimize(biomeLookup, pokemonKey, spawnFilter, options);
          }
+
+         return new SnackCalculatorScreen.BestCalculation(biomeResult, structureEstimate);
+      }, OPTIMIZER_EXECUTOR).whenComplete((calculation, error) -> MinecraftClient.getInstance().execute(() -> {
+         this.calculating = false;
+         if (error != null) {
+            this.statusLine = "Calculation failed: " + error.getClass().getSimpleName();
+            this.outputLines = List.of(error.getMessage() == null ? "Unknown calculation error." : error.getMessage());
+            this.refreshButtonLabels();
+            return;
+         }
+
+         List<String> lines = new ArrayList<>();
+         BestPokeSnackOptimizer.OptimizationResult biomeResult = calculation.biomeResult();
+         if (!biomeResult.combinations().isEmpty() && biomeResult.combinations().get(0).chance() > 0.0) {
+            this.showBiomeResult(lines, biomeResult, targetName, pokemonKey, options);
+         } else {
+            this.showStructureResult(lines, calculation.structureEstimate(), targetName, pokemonKey, options);
+         }
+
+         if (onlyOwned && options.onlyItems().isEmpty()) {
+            lines.add("NOTE|\"Only ingredients I own\" is on, but none were found in your inventory or Tom's storage.");
+         }
+
+         this.outputLines = List.copyOf(lines);
+         this.resultsScrollOffset = 0;
+         this.refreshButtonLabels();
+         this.saveRememberedState();
+      }));
+   }
+
+   private void showBiomeResult(
+      List<String> lines, BestPokeSnackOptimizer.OptimizationResult result, String targetName, String pokemonKey, RecipeCandidates.Options options
+   ) {
+      BestPokeSnackOptimizer.GlobalCombinationResult best = result.combinations().get(0);
+      this.selectedBiomeId = best.biomeId();
+      Arrays.fill(this.selected, Seasoning.NONE);
+      for (int i = 0; i < Math.min(this.selected.length, best.seasonings().size()); i++) {
+         this.selected[i] = best.seasonings().get(i);
+      }
+
+      this.rememberCurrentResultIngredients();
+      lines.add("TARGET|" + targetName);
+      lines.add("BIOME|" + BiomeCatalog.friendlyName(best.biomeId()));
+      lines.add("RECIPE|" + comboText(best.seasonings()));
+      lines.addAll(snackOutcomeLines(best.seasonings(), best.chance(), options.shinyMode()));
+      long ingredientCount = best.seasonings().stream().filter(seasoning -> seasoning != null && seasoning != Seasoning.NONE).count();
+      if (ingredientCount == 1L) {
+         lines.add("NOTE|One seasoning is best here. Adding more would not help.");
+      } else if (ingredientCount == 2L) {
+         lines.add("NOTE|Two seasonings are best here. A third would not help.");
+      }
+
+      for (int i = 0; i < result.combinations().size(); i++) {
+         BestPokeSnackOptimizer.GlobalCombinationResult combination = result.combinations().get(i);
+         SessionDiagnostics.event(
+            "optimizer-result",
+            String.format(
+               Locale.ROOT,
+               "pokemon=%s rank=%d chance=%.4f%% perHour=%.3f biome=%s recipe=%s habitatRank=%d %s",
+               pokemonKey,
+               i + 1,
+               combination.chance() * 100.0,
+               combination.spawnsPerHour(),
+               combination.biomeId(),
+               recipeIds(combination.seasonings()),
+               combination.habitatRank(),
+               options.cacheKey()
+            )
+         );
+      }
+
+      if (this.selectedSpawnForm != null && this.selectedSpawnFilter() == null) {
+         lines.add("FORMNOTE|Selected form uses the species' shared spawn pool in the installed data.");
+      }
+
+      lines.add(this.routeOutputLineForSummary(best.routeSummary(), best.habitatRank()));
+      lines.add("ASSUME|" + BIOME_MODEL_ASSUMPTIONS);
+      if (result.combinations().size() > 1) {
+         lines.add("HEADER|Alternatives");
+         for (int i = 1; i < result.combinations().size(); i++) {
+            BestPokeSnackOptimizer.GlobalCombinationResult combination = result.combinations().get(i);
+            lines.add(String.format(
+               Locale.ROOT,
+               "ALT|%d|%s|%s|%s|%s|%s",
+               i + 1,
+               rateText(combination.spawnsPerHour(), options.shinyMode()),
+               BiomeCatalog.friendlyName(combination.biomeId()),
+               comboText(combination.seasonings()) + String.format(Locale.ROOT, " • %.2f%% per attempt", combination.chance() * 100.0),
+               combination.biomeId(),
+               recipeIds(combination.seasonings())
+            ));
+         }
+      }
+
+      this.statusLine = (options.shinyMode() ? "Best shiny-focused match found" : "Best match found")
+         + " • " + result.biomeCount() + " biome(s) / " + result.preparedRouteCount() + " route(s) checked";
+   }
+
+   private void showStructureResult(
+      List<String> lines, StructureEstimateOptimizer.Result estimate, String targetName, String pokemonKey, RecipeCandidates.Options options
+   ) {
+      String replacedIngredients = recipeIds(Arrays.asList(this.selected));
+      Arrays.fill(this.selected, Seasoning.NONE);
+      this.selectedBiomeId = null;
+      this.resultSeasoningSignature = List.of();
+      lines.add("TARGET|" + targetName);
+      boolean estimated = estimate != null && estimate.available();
+      List<SpawnEntry> structureRoutes = this.selectedStructureFallbackRoutes(estimated);
+      if (structureRoutes.isEmpty()) {
+         lines.add("NOTE|No condition-compatible PokéSnack route was found in the available biomes.");
+         this.statusLine = "No viable route found";
+         SessionDiagnostics.event("optimizer-no-result", "pokemon=" + pokemonKey + " recipe=not-calculated clearedIngredients=" + replacedIngredients + " " + options.cacheKey());
+         return;
+      }
+
+      SpawnEntry route = structureRoutes.get(0);
+      List<Seasoning> recipe = estimated ? estimate.recipe() : StructureSnackAdvisor.recommend(this.selectedPokemon, structureRoutes, options);
+      for (int i = 0; i < Math.min(this.selected.length, recipe.size()); i++) {
+         this.selected[i] = recipe.get(i);
+      }
+
+      this.rememberCurrentResultIngredients();
+      lines.add("BIOME|" + structureDestination(structureRoutes));
+      lines.add("RECIPE|" + comboText(recipe));
+      lines.add("STRUCTURECHANCE|" + (estimated ? structureEstimateText(estimate) : "Varies by location"));
+      List<String> outcome = snackOutcomeLines(recipe, estimated ? estimate.typicalChance() : 0.0, options.shinyMode());
+      outcome.stream().filter(line -> !line.startsWith("CHANCE|") && (estimated || !line.startsWith("RATE|"))).forEach(lines::add);
+      lines.add("NOTE|Place this snack inside the required structure.");
+      lines.add(this.routeOutputLine(route));
+      this.statusLine = estimated
+         ? "Structure estimate ready • " + estimate.biomeCount() + " biome(s) checked"
+         : "Structure recipe ready • exact odds vary by location";
+      SessionDiagnostics.event(
+         "structure-only-route",
+         "pokemon=" + pokemonKey
+            + " route=" + route.id
+            + " structures=" + structureRoutes.stream().flatMap(entry -> entry.conditions.stream()).mapToInt(condition -> condition.structures.size()).sum()
+            + " recipe=" + recipeIds(recipe)
+            + (estimated
+               ? String.format(
+                  Locale.ROOT,
+                  " estimateLow=%.4f%% estimateTypical=%.4f%% estimateHigh=%.4f%% estimateBiomes=%d",
+                  estimate.lowChance() * 100.0,
+                  estimate.typicalChance() * 100.0,
+                  estimate.highChance() * 100.0,
+                  estimate.biomeCount()
+               )
+               : " odds=location-dependent")
+            + " replacedIngredients=" + replacedIngredients
+            + " " + options.cacheKey()
+      );
+   }
+
+   /** What the biome model assumes; shown under every biome result. */
+   private static final String BIOME_MODEL_ASSUMPTIONS =
+      "Assumes the snack sits fully inside this biome, only this route's spawn spot type is nearby (e.g. no water for a land route), it is not in a structure, a player stays within 64 blocks, and randomTickSpeed is 3.";
+
+   /** Result lines for a snack: chance per attempt, expected rate, attempt interval and shiny odds. */
+   private static List<String> snackOutcomeLines(List<Seasoning> seasonings, double chancePerAttempt, boolean shinyMode) {
+      List<String> lines = new ArrayList<>();
+      double seconds = Seasoning.secondsBetweenAttempts(seasonings);
+      double shinyChance = Seasoning.shinyChance(seasonings);
+      lines.add(String.format(Locale.ROOT, "CHANCE|%.2f%% per spawn attempt", chancePerAttempt * 100.0));
+      if (chancePerAttempt > 0.0 && seconds > 0.0) {
+         double perHour = chancePerAttempt * 3600.0 / seconds;
+         lines.add("RATE|" + rateText(perHour, false) + (shinyMode ? " • shiny: " + rateText(perHour * shinyChance, true) : ""));
+      }
+
+      double speedup = Seasoning.biteSpeedup(seasonings);
+      lines.add("BITE|One attempt every " + durationText(seconds) + (speedup > 0.0 ? String.format(Locale.ROOT, " (%.0f%% faster)", speedup * 100.0) : ""));
+      if (Seasoning.hasIneffectiveBiteEffects(seasonings)) {
+        lines.add("NOTE|Bite-time effects under 50% (e.g. Oran Berry, Glow Berries) don't shorten the wait in Cobblemon, and they dilute stronger ones in the same snack.");
+      }
+
+      double multiplier = Seasoning.shinyMultiplier(seasonings);
+      if (shinyMode || multiplier > 1.0001) {
+         lines.add(String.format(Locale.ROOT, "SHINY|1 in %.0f per spawn (×%.1f)", shinyChance <= 0.0 ? 0.0 : 1.0 / shinyChance, multiplier));
+      }
+
+      return lines;
+   }
+
+   /** "about 1 every 12 min (5.0 per hour)". */
+   private static String rateText(double perHour, boolean shiny) {
+      if (perHour <= 0.0) {
+         return "never";
+      }
+
+      String every = durationText(3600.0 / perHour);
+      return perHour >= 0.1
+         ? String.format(Locale.ROOT, "about 1 every %s (%.1f per hour)", every, perHour)
+         : "about 1 every " + every;
+   }
+
+   private static String durationText(double seconds) {
+      if (seconds < 90.0) {
+         return String.format(Locale.ROOT, "%.0f s", seconds);
+      } else if (seconds < 5400.0) {
+         return String.format(Locale.ROOT, "%.0f min", seconds / 60.0);
+      } else if (seconds < 172800.0) {
+         return String.format(Locale.ROOT, "%.1f h", seconds / 3600.0);
+      } else {
+         return String.format(Locale.ROOT, "%.0f days", seconds / 86400.0);
       }
    }
 
+   private static String recipeIds(List<Seasoning> seasonings) {
+      return seasonings.stream().filter(seasoning -> seasoning != null && seasoning != Seasoning.NONE).map(Seasoning::name).collect(Collectors.joining(","));
+   }
+
+   /** Ingredient item ids in the player's inventory and, when opened from a terminal, in Tom's storage. */
+   private Set<String> ownedIngredientIds() {
+      Set<String> itemIds = new LinkedHashSet<>();
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client.player != null) {
+         for (int slot = 0; slot < client.player.getInventory().size(); slot++) {
+            ItemStack stack = client.player.getInventory().getStack(slot);
+            if (!stack.isEmpty()) {
+               itemIds.add(Registries.ITEM.getId(stack.getItem()).toString());
+            }
+         }
+      }
+
+      itemIds.addAll(TomStorageBridge.storedItemIds(this));
+      return itemIds;
+   }
+
    private void showFishingOnlyRoutes(String value, String text2, List<SpawnEntry> entries) {
-      String value2 = Arrays.stream(this.selected).filter(item -> item != null && item != Seasoning.NONE).map(Enum::name).collect(Collectors.joining(","));
+      String value2 = Arrays.stream(this.selected).filter(item -> item != null && item != Seasoning.NONE).map(Seasoning::name).collect(Collectors.joining(","));
       Arrays.fill(this.selected, Seasoning.NONE);
       this.resultSeasoningSignature = List.of();
       ArrayList arrayList = new ArrayList();
@@ -2422,16 +2464,16 @@ public final class SnackCalculatorScreen extends Screen {
          this.cycleSpritesButton.setMessage(Text.empty());
       }
 
-      if (this.biteReducerButton != null) {
-         this.biteReducerButton.setMessage(Text.empty());
+      if (this.ownedOnlyButton != null) {
+         this.ownedOnlyButton.setMessage(Text.empty());
       }
 
       if (this.habitatButton != null) {
          this.habitatButton.setMessage(Text.empty());
       }
 
-      if (this.avoidEnchantedAppleButton != null) {
-         this.avoidEnchantedAppleButton.setMessage(Text.empty());
+      if (this.exclusionsButton != null) {
+         this.exclusionsButton.setMessage(Text.empty());
       }
 
       if (this.shinyChanceButton != null) {
@@ -2548,12 +2590,18 @@ public final class SnackCalculatorScreen extends Screen {
       this.refreshButtonLabels();
    }
 
-   private void toggleBiteReducerRequirement() {
+   private void toggleOnlyOwnedIngredients() {
       if (this.calculating) {
          this.statusLine = "Wait for the current calculation to finish before changing optimizer options.";
       } else {
-         boolean flag = !MenuStateStore.requireBiteReducer();
-         MenuStateStore.setRequireBiteReducer(flag);
+         boolean flag = !MenuStateStore.onlyOwnedIngredients();
+         MenuStateStore.setOnlyOwnedIngredients(flag);
+         BestPokeSnackOptimizer.clearCache();
+         this.markOptimizerResultsStale("Ingredient setting changed - calculate again to update these results.");
+         this.statusLine = flag
+            ? "Only ingredients in your inventory or Tom's storage will be used"
+            : "Any ingredient may be used";
+         SessionDiagnostics.event("optimizer-option", "onlyOwned=" + flag);
          this.refreshButtonLabels();
          this.saveRememberedState();
       }
@@ -2597,23 +2645,19 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private String biteReducerButtonText() {
-      return "Bite reducer: " + (MenuStateStore.requireBiteReducer() ? "REQUIRED" : "OPTIONAL");
-   }
-
-   private void toggleAvoidEnchantedGoldenApple() {
+   private void openIngredientExclusions() {
       if (this.calculating) {
          this.statusLine = "Wait for the current calculation to finish before changing options.";
-      } else {
-         boolean flag = !MenuStateStore.avoidEnchantedGoldenApple();
-         MenuStateStore.setAvoidEnchantedGoldenApple(flag);
-         BestPokeSnackOptimizer.clearCache();
-         this.markOptimizerResultsStale("Enchanted apple setting changed - calculate again to update these results.");
-         this.statusLine = flag ? "Enchanted golden apples blocked from best-snack recipes" : "Enchanted golden apples allowed in best-snack recipes";
-         SessionDiagnostics.event("optimizer-option", "noEnchantedApple=" + flag);
-         this.refreshButtonLabels();
-         this.saveRememberedState();
+         return;
       }
+
+      MinecraftClient.getInstance().setScreen(SeasoningSelectionScreen.forExclusions(this, MenuStateStore.excludedIngredients(), excluded -> {
+         MenuStateStore.setExcludedIngredients(excluded);
+         BestPokeSnackOptimizer.clearCache();
+         this.markOptimizerResultsStale("Excluded ingredients changed - calculate again to update these results.");
+         this.statusLine = excluded.isEmpty() ? "No ingredients excluded" : excluded.size() + " ingredient(s) excluded from best-snack recipes";
+         SessionDiagnostics.event("optimizer-option", "excluded=" + excluded.size());
+      }));
    }
 
    private void toggleMaximizeShinyChance() {
@@ -2654,7 +2698,7 @@ public final class SnackCalculatorScreen extends Screen {
             if (snapshot.seasonings != null) {
                for (int i = 0; i < Math.min(this.selected.length, snapshot.seasonings.size()); i++) {
                   try {
-                     this.selected[i] = Seasoning.valueOf(snapshot.seasonings.get(i));
+                     this.selected[i] = java.util.Objects.requireNonNullElse(Seasoning.find(snapshot.seasonings.get(i)), Seasoning.NONE);
                   } catch (Exception error) {
                      this.selected[i] = Seasoning.NONE;
                   }
@@ -3425,8 +3469,8 @@ public final class SnackCalculatorScreen extends Screen {
          this.drawButtonHighlight(context, this.pokemonRegionButton, -22016);
       }
 
-      if (MenuStateStore.requireBiteReducer()) {
-         this.drawButtonHighlight(context, this.biteReducerButton, -43691);
+      if (MenuStateStore.onlyOwnedIngredients()) {
+         this.drawButtonHighlight(context, this.ownedOnlyButton, -43691);
       }
 
       if (MenuStateStore.practicalHabitats()) {
@@ -3441,8 +3485,8 @@ public final class SnackCalculatorScreen extends Screen {
          this.drawButtonHighlight(context, this.cycleSpritesButton, -11184641);
       }
 
-      if (MenuStateStore.avoidEnchantedGoldenApple()) {
-         this.drawButtonHighlight(context, this.avoidEnchantedAppleButton, -5635926);
+      if (!MenuStateStore.excludedIngredients().isEmpty()) {
+         this.drawButtonHighlight(context, this.exclusionsButton, -5635926);
       }
 
       if (MenuStateStore.maximizeShinyChance()) {
@@ -3472,12 +3516,12 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void renderCalculationOptionIcons(DrawContext context) {
-      this.renderButtonItemIcon(context, this.biteReducerButton, "minecraft:clock");
+      this.renderButtonItemIcon(context, this.ownedOnlyButton, "minecraft:chest");
       this.renderButtonItemIcon(context, this.habitatButton, "minecraft:compass");
       this.renderButtonItemIcon(context, this.rememberButton, "minecraft:book");
       this.renderCycleIcon(context);
-      if (this.avoidEnchantedAppleButton != null) {
-         this.renderButtonItemIcon(context, this.avoidEnchantedAppleButton, "minecraft:enchanted_golden_apple");
+      if (this.exclusionsButton != null) {
+         this.renderButtonItemIcon(context, this.exclusionsButton, "minecraft:barrier");
       }
 
       if (this.shinyChanceButton != null) {
@@ -3580,21 +3624,23 @@ public final class SnackCalculatorScreen extends Screen {
             case FIRST -> "yellow";
             case ONLY -> "gold";
          };
-      } else if (isInsideButton(this.biteReducerButton, number, value)) {
-         boolean requireBiteReducer = MenuStateStore.requireBiteReducer();
-         text2 = "Faster bites: " + (requireBiteReducer ? "required" : "not required");
-         value2 = requireBiteReducer ? "Only find snacks that make Pokémon bite sooner." : "Allow snacks with or without faster bites.";
-         text3 = requireBiteReducer ? "red" : "gray";
+      } else if (isInsideButton(this.ownedOnlyButton, number, value)) {
+         boolean onlyOwned = MenuStateStore.onlyOwnedIngredients();
+         text2 = "Only ingredients I own: " + (onlyOwned ? "on" : "off");
+         value2 = onlyOwned
+            ? "Best-snack search only uses items in your inventory or the Tom's storage terminal you opened this from."
+            : "Best-snack search may use any ingredient.";
+         text3 = onlyOwned ? "gold" : "gray";
       } else if (isInsideButton(this.habitatButton, number, value)) {
          boolean practicalHabitats = MenuStateStore.practicalHabitats();
          text2 = "Realistic habitats: " + (practicalHabitats ? "on" : "off");
          value2 = practicalHabitats ? "Skip odd results, like land Pokémon in oceans." : "Show every location allowed by the spawn files.";
          text3 = practicalHabitats ? "aqua" : "gray";
-      } else if (isInsideButton(this.avoidEnchantedAppleButton, number, value)) {
-         boolean avoidEnchantedGoldenApple = MenuStateStore.avoidEnchantedGoldenApple();
-         text2 = "Enchanted apple: " + (avoidEnchantedGoldenApple ? "blocked" : "allowed");
-         value2 = avoidEnchantedGoldenApple ? "Keep it out of best-snack recipes." : "Allow it in best-snack recipes.";
-         text3 = avoidEnchantedGoldenApple ? "dark_purple" : "gray";
+      } else if (isInsideButton(this.exclusionsButton, number, value)) {
+         int excludedCount = MenuStateStore.excludedIngredients().size();
+         text2 = "Excluded ingredients: " + excludedCount;
+         value2 = "Click to choose ingredients the best-snack search must never use.";
+         text3 = excludedCount > 0 ? "dark_purple" : "gray";
       } else if (isInsideButton(this.shinyChanceButton, number, value)) {
          boolean maximizeShinyChance = MenuStateStore.maximizeShinyChance();
          text2 = "Shiny boost: " + (maximizeShinyChance ? "on" : "off");

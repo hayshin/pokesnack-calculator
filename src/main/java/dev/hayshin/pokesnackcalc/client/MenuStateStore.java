@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class MenuStateStore {
@@ -37,13 +38,14 @@ public final class MenuStateStore {
       saveConfig(value);
    }
 
-   public static synchronized boolean requireBiteReducer() {
-      return loadConfig().requireBiteReducer;
+   /** Whether best-snack searches may only use ingredients in the inventory or the connected Tom's storage. */
+   public static synchronized boolean onlyOwnedIngredients() {
+      return Boolean.TRUE.equals(loadConfig().onlyOwnedIngredients);
    }
 
-   public static synchronized void setRequireBiteReducer(boolean flag) {
+   public static synchronized void setOnlyOwnedIngredients(boolean flag) {
       MenuStateStore.Config value = loadConfig();
-      value.requireBiteReducer = flag;
+      value.onlyOwnedIngredients = flag;
       saveConfig(value);
    }
 
@@ -58,13 +60,22 @@ public final class MenuStateStore {
       saveConfig(value);
    }
 
-   public static synchronized boolean avoidEnchantedGoldenApple() {
-      return Boolean.TRUE.equals(loadConfig().avoidEnchantedGoldenApple);
+   /** Ingredient item ids best-snack searches must never use. */
+   public static synchronized Set<String> excludedIngredients() {
+      MenuStateStore.Config value = loadConfig();
+      Set<String> excluded = new LinkedHashSet<>(value.excludedIngredients == null ? List.of() : value.excludedIngredients);
+      // CobbleSnack's single "avoid enchanted golden apple" switch becomes an exclusion.
+      if (Boolean.TRUE.equals(value.avoidEnchantedGoldenApple)) {
+         excluded.add("minecraft:enchanted_golden_apple");
+      }
+
+      return excluded;
    }
 
-   public static synchronized void setAvoidEnchantedGoldenApple(boolean flag) {
+   public static synchronized void setExcludedIngredients(Set<String> itemIds) {
       MenuStateStore.Config value = loadConfig();
-      value.avoidEnchantedGoldenApple = flag;
+      value.excludedIngredients = new ArrayList<>(new TreeSet<>(itemIds));
+      value.avoidEnchantedGoldenApple = null;
       saveConfig(value);
    }
 
@@ -214,9 +225,11 @@ public final class MenuStateStore {
 
    private static final class Config {
       boolean rememberMenuState = true;
-      boolean requireBiteReducer = false;
       Boolean practicalHabitats = Boolean.TRUE;
-      Boolean avoidEnchantedGoldenApple = Boolean.FALSE;
+      /** Read only to migrate CobbleSnack settings; see {@link #excludedIngredients()}. */
+      Boolean avoidEnchantedGoldenApple;
+      List<String> excludedIngredients = new ArrayList<>();
+      Boolean onlyOwnedIngredients = Boolean.FALSE;
       Boolean maximizeShinyChance = Boolean.FALSE;
       Boolean cyclePokemonSprites = Boolean.TRUE;
       String pokemonSortMode = "POKEDEX";

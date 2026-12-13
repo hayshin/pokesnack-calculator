@@ -1,6 +1,9 @@
 package dev.hayshin.pokesnackcalc.client;
 
+import dev.hayshin.pokesnackcalc.calc.Seasoning;
 import java.util.Locale;
+import net.minecraft.client.resource.language.I18n;
+import net.minecraft.util.Identifier;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
@@ -18,6 +21,12 @@ public final class PokeSnackCalcClient implements ClientModInitializer {
    @Override
    public void onInitializeClient() {
       LegacyConfigMigration.run();
+      // Ingredient names follow the game language, e.g. item.cobblemon.kelpsy_berry.
+      Seasoning.setItemNameResolver(itemId -> {
+         Identifier id = Identifier.tryParse(itemId);
+         String key = id == null ? null : "item." + id.getNamespace() + "." + id.getPath().replace('/', '.');
+         return key != null && I18n.hasTranslation(key) ? I18n.translate(key) : null;
+      });
       registerPotButton();
       registerOpenKey();
       PerformanceWarmup.start();

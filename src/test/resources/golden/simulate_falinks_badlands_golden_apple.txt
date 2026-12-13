@@ -1,10 +1,7 @@
-target=falinks chance=0.013194
-tier=1 eligible=13 filtered=0 extra=13 unknown=0
-  poochyena      0.539797 entries=2 extra=true
-  golett         0.201956 entries=2 extra=true
-  ditto          0.179612 entries=3 extra=true
-  purrloin       0.052238 entries=1 extra=true
-  falinks        0.013194 entries=2 extra=true
-  entei          0.008367 entries=1 extra=true
-  phanpy         0.004353 entries=1 extra=true
-  donphan        0.000484 entries=1 extra=true
+target=falinks chance=0.162687
+tier=1 eligible=13 filtered=6 extra=13 unknown=0 empty=0.000000 seconds=68.3 shiny=0.000366
+  poochyena      0.600561 entries=1 extra=true
+  falinks        0.162687 entries=2 extra=true
+  phanpy         0.150140 entries=1 extra=true
+  ditto          0.069930 entries=2 extra=true
+  donphan        0.016682 entries=1 extra=true

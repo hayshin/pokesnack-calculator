@@ -125,6 +125,16 @@ public final class SpawnEnvironmentProfile {
          return false;
       }
 
+      // A structure-only spawn competes only when the target route itself is inside an overlapping structure.
+      if (entry.hasStructureConstraint()
+         && (!this.targetEntry.hasStructureConstraint() || !StructureSelectorPolicy.routesMayOverlap(this.targetEntry, entry))) {
+         return false;
+      }
+
+      if (!dimensionsMayOverlap(this.targetEntry, entry)) {
+         return false;
+      }
+
       for (SpawnCondition condition : entry.conditions) {
          if (!this.compatible(condition)) {
             return false;
@@ -227,6 +237,35 @@ public final class SpawnEnvironmentProfile {
    public String summary() {
       List<String> parts = this.targetEntry.requirementSummaryParts();
       return parts.isEmpty() ? "No extra conditions" : String.join(" • ", parts);
+   }
+
+   /** Spawns limited to dimensions compete only in a matching dimension; a target without one is in the overworld. */
+   static boolean dimensionsMayOverlap(SpawnEntry target, SpawnEntry competitor) {
+      Set<String> competitorDimensions = dimensions(competitor);
+      if (competitorDimensions.isEmpty()) {
+         return true;
+      }
+
+      Set<String> targetDimensions = dimensions(target);
+      if (targetDimensions.isEmpty()) {
+         targetDimensions = Set.of(OVERWORLD);
+      }
+
+      return targetDimensions.stream().anyMatch(competitorDimensions::contains);
+   }
+
+   private static final String OVERWORLD = "minecraft:overworld";
+
+   private static Set<String> dimensions(SpawnEntry entry) {
+      Set<String> dimensions = new java.util.HashSet<>();
+      for (SpawnCondition condition : entry.conditions) {
+         for (String dimension : condition.dimensions) {
+            String id = dimension.trim().toLowerCase(Locale.ROOT);
+            dimensions.add(id.contains(":") ? id : "minecraft:" + id);
+         }
+      }
+
+      return dimensions;
    }
 
    private boolean fluidMayOverlap(List<String> otherSelectors) {

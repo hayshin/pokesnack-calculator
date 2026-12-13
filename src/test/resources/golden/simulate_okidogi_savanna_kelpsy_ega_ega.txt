@@ -1,10 +1,7 @@
-target=okidogi chance=0.004550
-tier=20 eligible=23 filtered=2 extra=23 unknown=0
-  golett         0.304759 entries=2 extra=true
-  entei          0.273022 entries=1 extra=true
-  luxio          0.216178 entries=1 extra=true
-  poochyena      0.128883 entries=2 extra=true
-  falinks        0.070182 entries=1 extra=true
-  okidogi        0.004550 entries=1 extra=true
-  lokix          0.002079 entries=1 extra=true
-  donphan        0.000346 entries=1 extra=true
+target=okidogi chance=0.165554
+tier=20 eligible=23 filtered=8 extra=23 unknown=0 empty=0.206236 seconds=68.3 shiny=0.002441
+  luxio          0.252064 entries=1 extra=true
+  poochyena      0.237566 entries=1 extra=true
+  okidogi        0.165554 entries=1 extra=true
+  lokix          0.118783 entries=1 extra=true
+  donphan        0.019797 entries=1 extra=true

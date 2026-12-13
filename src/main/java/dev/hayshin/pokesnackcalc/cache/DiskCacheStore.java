@@ -80,6 +80,9 @@ public final class DiskCacheStore {
          invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BiomeCatalog", "clearCache");
          invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "clearCache");
          invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "clearPreparedIndex");
+         // Ingredients and the snack config come from data and config files too; rescan them on reload.
+         dev.hayshin.pokesnackcalc.data.SeasoningCatalog.invalidate();
+         dev.hayshin.pokesnackcalc.data.SnackConfig.install(null);
          invokeStaticNoArgs("dev.hayshin.pokesnackcalc.client.MinimapSpriteResolver", "invalidate");
          clearStaticMap("dev.hayshin.pokesnackcalc.client.PokemonIconFactory", "CACHE");
          SessionDiagnostics.reload(scanSources, System.nanoTime() - startNanos);

@@ -1,229 +1,433 @@
 package dev.hayshin.pokesnackcalc.calc;
 
+import dev.hayshin.pokesnackcalc.data.SeasoningCatalog;
+import dev.hayshin.pokesnackcalc.data.SeasoningCatalog.BaitEffect;
+import dev.hayshin.pokesnackcalc.data.SnackConfig;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
 
-public enum Seasoning {
-   NONE("None", Seasoning.Kind.NONE, List.of(), null, 0, 0.0),
-   POMEG("Pomeg Berry (HP)", Seasoning.Kind.EV_FILTER, List.of(), "hp", 0, 0.0),
-   KELPSY("Kelpsy Berry (Attack)", Seasoning.Kind.EV_FILTER, List.of(), "attack", 0, 0.0),
-   QUALOT("Qualot Berry (Defense)", Seasoning.Kind.EV_FILTER, List.of(), "defence", 0, 0.0),
-   HONDEW("Hondew Berry (Sp. Atk)", Seasoning.Kind.EV_FILTER, List.of(), "special_attack", 0, 0.0),
-   GREPA("Grepa Berry (Sp. Def)", Seasoning.Kind.EV_FILTER, List.of(), "special_defence", 0, 0.0),
-   TAMATO("Tamato Berry (Speed)", Seasoning.Kind.EV_FILTER, List.of(), "speed", 0, 0.0),
-   TANGA("Tanga Berry (Bug)", Seasoning.Kind.TYPE, List.of("bug"), null, 0, 0.0),
-   COLBUR("Colbur Berry (Dark)", Seasoning.Kind.TYPE, List.of("dark"), null, 0, 0.0),
-   HABAN("Haban Berry (Dragon)", Seasoning.Kind.TYPE, List.of("dragon"), null, 0, 0.0),
-   WACAN("Wacan Berry (Electric)", Seasoning.Kind.TYPE, List.of("electric"), null, 0, 0.0),
-   ROSELI("Roseli Berry (Fairy)", Seasoning.Kind.TYPE, List.of("fairy"), null, 0, 0.0),
-   CHOPLE("Chople Berry (Fighting)", Seasoning.Kind.TYPE, List.of("fighting"), null, 0, 0.0),
-   OCCA("Occa Berry (Fire)", Seasoning.Kind.TYPE, List.of("fire"), null, 0, 0.0),
-   COBA("Coba Berry (Flying)", Seasoning.Kind.TYPE, List.of("flying"), null, 0, 0.0),
-   KASIB("Kasib Berry (Ghost)", Seasoning.Kind.TYPE, List.of("ghost"), null, 0, 0.0),
-   RINDO("Rindo Berry (Grass)", Seasoning.Kind.TYPE, List.of("grass"), null, 0, 0.0),
-   SHUCA("Shuca Berry (Ground)", Seasoning.Kind.TYPE, List.of("ground"), null, 0, 0.0),
-   YACHE("Yache Berry (Ice)", Seasoning.Kind.TYPE, List.of("ice"), null, 0, 0.0),
-   CHILAN("Chilan Berry (Normal)", Seasoning.Kind.TYPE, List.of("normal"), null, 0, 0.0),
-   KEBIA("Kebia Berry (Poison)", Seasoning.Kind.TYPE, List.of("poison"), null, 0, 0.0),
-   PAYAPA("Payapa Berry (Psychic)", Seasoning.Kind.TYPE, List.of("psychic"), null, 0, 0.0),
-   CHARTI("Charti Berry (Rock)", Seasoning.Kind.TYPE, List.of("rock"), null, 0, 0.0),
-   BABIRI("Babiri Berry (Steel)", Seasoning.Kind.TYPE, List.of("steel"), null, 0, 0.0),
-   PASSHO("Passho Berry (Water)", Seasoning.Kind.TYPE, List.of("water"), null, 0, 0.0),
-   LUM("Lum Berry (Dragon / Monster)", Seasoning.Kind.EGG_GROUP, List.of("dragon", "monster"), null, 0, 0.0),
-   PECHA("Pecha Berry (Water 3 / Bug)", Seasoning.Kind.EGG_GROUP, List.of("water_3", "bug"), null, 0, 0.0),
-   CHERI("Cheri Berry (Fairy / Grass)", Seasoning.Kind.EGG_GROUP, List.of("fairy", "grass"), null, 0, 0.0),
-   CHESTO("Chesto Berry (Human-Like / Flying)", Seasoning.Kind.EGG_GROUP, List.of("human_like", "flying"), null, 0, 0.0),
-   RAWST("Rawst Berry (Field)", Seasoning.Kind.EGG_GROUP, List.of("field"), null, 0, 0.0),
-   ASPEAR("Aspear Berry (Water 1 / Water 2)", Seasoning.Kind.EGG_GROUP, List.of("water_1", "water_2"), null, 0, 0.0),
-   PERSIM("Persim Berry (Mineral / Amorphous)", Seasoning.Kind.EGG_GROUP, List.of("mineral", "amorphous"), null, 0, 0.0),
-   RAZZ("Razz Berry (Attack 25%)", Seasoning.Kind.NATURE, List.of("attack", "25"), null, 0, 0.0),
-   FIGY("Figy Berry (Attack 50%)", Seasoning.Kind.NATURE, List.of("attack", "50"), null, 0, 0.0),
-   TOUGA("Touga Berry (Attack 75%)", Seasoning.Kind.NATURE, List.of("attack", "75"), null, 0, 0.0),
-   SPELON("Spelon Berry (Attack 100%)", Seasoning.Kind.NATURE, List.of("attack", "100"), null, 0, 0.0),
-   PINAP("Pinap Berry (Defense 25%)", Seasoning.Kind.NATURE, List.of("defense", "25"), null, 0, 0.0),
-   IAPAPA("Iapapa Berry (Defense 50%)", Seasoning.Kind.NATURE, List.of("defense", "50"), null, 0, 0.0),
-   NOMEL("Nomel Berry (Defense 75%)", Seasoning.Kind.NATURE, List.of("defense", "75"), null, 0, 0.0),
-   BELUE("Belue Berry (Defense 100%)", Seasoning.Kind.NATURE, List.of("defense", "100"), null, 0, 0.0),
-   BLUK("Bluk Berry (Sp. Atk 25%)", Seasoning.Kind.NATURE, List.of("special attack", "25"), null, 0, 0.0),
-   WIKI("Wiki Berry (Sp. Atk 50%)", Seasoning.Kind.NATURE, List.of("special attack", "50"), null, 0, 0.0),
-   CORNN("Cornn Berry (Sp. Atk 75%)", Seasoning.Kind.NATURE, List.of("special attack", "75"), null, 0, 0.0),
-   PAMTRE("Pamtre Berry (Sp. Atk 100%)", Seasoning.Kind.NATURE, List.of("special attack", "100"), null, 0, 0.0),
-   WEPEAR("Wepear Berry (Sp. Def 25%)", Seasoning.Kind.NATURE, List.of("special defense", "25"), null, 0, 0.0),
-   AGUAV("Aguav Berry (Sp. Def 50%)", Seasoning.Kind.NATURE, List.of("special defense", "50"), null, 0, 0.0),
-   RABUTA("Rabuta Berry (Sp. Def 75%)", Seasoning.Kind.NATURE, List.of("special defense", "75"), null, 0, 0.0),
-   DURIN("Durin Berry (Sp. Def 100%)", Seasoning.Kind.NATURE, List.of("special defense", "100"), null, 0, 0.0),
-   NANAB("Nanab Berry (Speed 25%)", Seasoning.Kind.NATURE, List.of("speed", "25"), null, 0, 0.0),
-   MAGO("Mago Berry (Speed 50%)", Seasoning.Kind.NATURE, List.of("speed", "50"), null, 0, 0.0),
-   MAGOST("Magost Berry (Speed 75%)", Seasoning.Kind.NATURE, List.of("speed", "75"), null, 0, 0.0),
-   WATMEL("Watmel Berry (Speed 100%)", Seasoning.Kind.NATURE, List.of("speed", "100"), null, 0, 0.0),
-   ENCHANTED_GOLDEN_APPLE("Enchanted Golden Apple (Rarity +10 / Bite -10% / Shiny +9 rolls)", Seasoning.Kind.RARITY, List.of(), null, 10, 0.1),
-   GOLDEN_APPLE("Golden Apple (Rarity +1 / Bite -25% / Shiny +1 roll)", Seasoning.Kind.RARITY, List.of(), null, 1, 0.25),
-   GOLDEN_CARROT("Golden Carrot (Rarity +1)", Seasoning.Kind.RARITY, List.of(), null, 1, 0.0),
-   GLISTERING_MELON("Glistering Melon Slice (Rarity +1)", Seasoning.Kind.RARITY, List.of(), null, 1, 0.0),
-   APPLE("Apple (Bite -50%)", Seasoning.Kind.BITE_TIME, List.of(), null, 0, 0.5),
-   SITRUS("Sitrus Berry (Bite -50%)", Seasoning.Kind.BITE_TIME, List.of(), null, 0, 0.5),
-   ORAN("Oran Berry (Bite -33%)", Seasoning.Kind.BITE_TIME, List.of(), null, 0, 0.33),
-   GLOW_BERRIES("Glow Berries (Bite -25%)", Seasoning.Kind.BITE_TIME, List.of(), null, 0, 0.25),
-   CUSTAP("Custap Berry (70% Pokémon when fishing / Bite -25%)", Seasoning.Kind.BITE_TIME, List.of(), null, 0, 0.25),
-   MICLE("Micle Berry (100% Pokémon when fishing / Bite -25%)", Seasoning.Kind.BITE_TIME, List.of(), null, 0, 0.25),
-   SWEET_BERRIES("Sweet Berries (Bite -12.5%)", Seasoning.Kind.BITE_TIME, List.of(), null, 0, 0.125),
-   LEPPA("Leppa Berry (Level +5)", Seasoning.Kind.LEVEL, List.of(), null, 0, 0.0),
-   HOPO("Hopo Berry (Level +10)", Seasoning.Kind.LEVEL, List.of(), null, 0, 0.0),
-   STARF("Starf Berry (Shiny +4 rolls)", Seasoning.Kind.SHINY, List.of(), null, 0, 0.0),
-   ENIGMA("Enigma Berry (Hidden Ability 5%)", Seasoning.Kind.HIDDEN_ABILITY, List.of(), null, 0, 0.0),
-   JABOCA("Jaboca Berry (Friendship +100)", Seasoning.Kind.FRIENDSHIP, List.of(), null, 0, 0.0),
-   KEE("Kee Berry (Female 25%)", Seasoning.Kind.GENDER, List.of("female"), null, 0, 0.0),
-   MARANGA("Maranga Berry (Male 25%)", Seasoning.Kind.GENDER, List.of("male"), null, 0, 0.0),
-   ROWAP("Rowap Berry (Drops reroll x1)", Seasoning.Kind.DROP_REROLL, List.of(), null, 0, 0.0),
-   LANSAT("Lansat Berry (HP IV +5)", Seasoning.Kind.IV_BOOST, List.of("hp"), null, 0, 0.0),
-   LIECHI("Liechi Berry (Attack IV +5)", Seasoning.Kind.IV_BOOST, List.of("attack"), null, 0, 0.0),
-   GANLON("Ganlon Berry (Defense IV +5)", Seasoning.Kind.IV_BOOST, List.of("defense"), null, 0, 0.0),
-   PETAYA("Petaya Berry (Sp. Atk IV +5)", Seasoning.Kind.IV_BOOST, List.of("special attack"), null, 0, 0.0),
-   APICOT("Apicot Berry (Sp. Def IV +5)", Seasoning.Kind.IV_BOOST, List.of("special defense"), null, 0, 0.0),
-   SALAC("Salac Berry (Speed IV +5)", Seasoning.Kind.IV_BOOST, List.of("speed"), null, 0, 0.0),
-   EGGANT("Eggant Berry (Color only)", Seasoning.Kind.OTHER, List.of(), null, 0, 0.0);
+/**
+ * One Poké Snack ingredient. The set of ingredients and their effects come from the game's data through
+ * {@link SeasoningCatalog}, so they follow Cobblemon and datapack updates.
+ *
+ * <p>{@link #name()} is the item id (for example {@code cobblemon:kelpsy_berry}); {@link #valueOf(String)} also
+ * accepts the old enum names (for example {@code KELPSY}) that earlier versions saved.
+ */
+public final class Seasoning {
+   /** An empty slot. Kept as a public field: TomStorageBridge reads it reflectively. */
+   public static final Seasoning NONE = new Seasoning("NONE", null, "None", Kind.NONE, List.of());
+
+   private static volatile Function<String, String> itemNameResolver = Seasoning::humanizeItemId;
+   private static volatile Registry registry;
 
    public final String displayName;
-   public final Seasoning.Kind kind;
-   public final List<String> targets;
-   public final String evStat;
-   public final int rarityTierBoost;
-   public final double biteTimeReduction;
+   public final Kind kind;
+   private final String name;
+   private final String itemId;
+   private final List<BaitEffect> effects;
 
-   Seasoning(String displayName, Seasoning.Kind kind, List<String> targets, String evStat, int rarityTierBoost, double biteTimeReduction) {
+   private Seasoning(String name, String itemId, String displayName, Kind kind, List<BaitEffect> effects) {
+      this.name = name;
+      this.itemId = itemId;
       this.displayName = displayName;
       this.kind = kind;
-      this.targets = targets;
-      this.evStat = evStat;
-      this.rarityTierBoost = rarityTierBoost;
-      this.biteTimeReduction = biteTimeReduction;
+      this.effects = List.copyOf(effects);
    }
 
+   private static Seasoning fromIngredient(SeasoningCatalog.Ingredient ingredient, Function<String, String> names) {
+      String itemName = names.apply(ingredient.itemId());
+      String summary = effectSummary(ingredient.effects());
+      String displayName = summary.isEmpty() ? itemName : itemName + " (" + summary + ")";
+      return new Seasoning(ingredient.itemId(), ingredient.itemId(), displayName, kindOf(ingredient.effects()), ingredient.effects());
+   }
+
+   /** The item id, or {@code NONE} for {@link #NONE}. Stable across versions; used in saved state. */
+   public String name() {
+      return this.name;
+   }
+
+   public String itemId() {
+      return this.itemId;
+   }
+
+   /** The bait effects this ingredient adds to a snack, unmerged and in data order. */
+   public List<BaitEffect> effects() {
+      return this.effects;
+   }
+
+   /** Whether this ingredient's EV, typing or egg-group effect favors a Pokémon with these traits. */
    public boolean matches(SpeciesInfo.ResolvedTraits traits) {
       if (traits == null) {
          return false;
       }
 
-      if (this.kind == Seasoning.Kind.TYPE) {
-         for (String text : this.targets) {
-            if (traits.hasType(text)) {
-               return true;
+      for (BaitEffect effect : this.effects) {
+         String subcategory = effect.subcategoryPath();
+         if (subcategory == null) {
+            continue;
+         }
+
+         switch (effect.type()) {
+            case SnackMechanics.EV -> {
+               String stat = SnackMechanics.statFromBaitKey(subcategory);
+               if (stat != null && traits.evYieldFor(stat) > 0) {
+                  return true;
+               }
+            }
+            case SnackMechanics.TYPING -> {
+               if (traits.hasType(subcategory.toLowerCase(Locale.ROOT))) {
+                  return true;
+               }
+            }
+            case SnackMechanics.EGG_GROUP -> {
+               if (traits.hasEggGroup(SnackMechanics.eggGroupKey(subcategory))) {
+                  return true;
+               }
+            }
+            default -> {
             }
          }
-      } else if (this.kind == Seasoning.Kind.EGG_GROUP) {
-         for (String text : this.targets) {
-            if (traits.hasEggGroup(text)) {
-               return true;
-            }
-         }
-      } else if (this.kind == Seasoning.Kind.EV_FILTER) {
-         return this.evStat != null && traits.evYieldFor(this.evStat) > 0;
       }
 
       return false;
    }
 
-   public Seasoning.PickerGroup pickerGroup() {
+   public boolean has(String effectType) {
+      return SnackMechanics.first(this.effects, effectType) != null;
+   }
+
+   /** Whether every effect of this ingredient is a bite_time effect. */
+   public boolean onlySpeedsUpBites() {
+      return !this.effects.isEmpty() && this.effects.stream().allMatch(effect -> SnackMechanics.BITE_TIME.equals(effect.type()));
+   }
+
+   /** Whether a snack made of only this ingredient attempts spawns faster than a plain snack. */
+   public boolean reducesBiteTime() {
+      return this.has(SnackMechanics.BITE_TIME) && biteSpeedup(List.of(this)) > 0.0;
+   }
+
+   public PickerGroup pickerGroup() {
       return switch (this.kind) {
-         case NONE -> Seasoning.PickerGroup.ALL;
-         case EV_FILTER -> Seasoning.PickerGroup.EV;
-         case TYPE -> Seasoning.PickerGroup.TYPE;
-         case EGG_GROUP -> Seasoning.PickerGroup.EGG_GROUP;
-         case NATURE -> Seasoning.PickerGroup.NATURE;
-         case RARITY, BITE_TIME, LEVEL -> Seasoning.PickerGroup.SPAWN;
-         default -> Seasoning.PickerGroup.OTHER;
+         case NONE -> PickerGroup.ALL;
+         case EV_FILTER -> PickerGroup.EV;
+         case TYPE -> PickerGroup.TYPE;
+         case EGG_GROUP -> PickerGroup.EGG_GROUP;
+         case NATURE -> PickerGroup.NATURE;
+         case RARITY, BITE_TIME, LEVEL, SHINY -> PickerGroup.SPAWN;
+         default -> PickerGroup.OTHER;
       };
    }
 
    public String searchText() {
       StringBuilder builder = new StringBuilder(this.displayName).append(' ').append(this.kind.name());
-      if (this.evStat != null) {
-         builder.append(' ').append(this.evStat);
+      if (this.itemId != null) {
+         builder.append(' ').append(this.itemId);
       }
 
-      for (String text : this.targets) {
-         builder.append(' ').append(text);
+      for (BaitEffect effect : this.effects) {
+         builder.append(' ').append(effect.kind());
+         if (effect.subcategoryPath() != null) {
+            builder.append(' ').append(effect.subcategoryPath());
+         }
       }
 
       return builder.toString().toLowerCase(Locale.ROOT).replace('_', ' ');
    }
 
-   public String itemId() {
-      return switch (this) {
-         case NONE -> null;
-         case ENCHANTED_GOLDEN_APPLE -> "minecraft:enchanted_golden_apple";
-         case GOLDEN_APPLE -> "minecraft:golden_apple";
-         case GOLDEN_CARROT -> "minecraft:golden_carrot";
-         case GLISTERING_MELON -> "minecraft:glistering_melon_slice";
-         case APPLE -> "minecraft:apple";
-         case GLOW_BERRIES -> "minecraft:glow_berries";
-         case SWEET_BERRIES -> "minecraft:sweet_berries";
-         default -> "cobblemon:" + this.name().toLowerCase(Locale.ROOT) + "_berry";
-      };
+   @Override
+   public String toString() {
+      return this.name;
    }
 
-   public boolean reducesBiteTime() {
-      return this.biteTimeReduction > 0.0;
+   // ---- registry ----
+
+   /** Every known ingredient, {@link #NONE} first. */
+   public static Seasoning[] values() {
+      return registry().values.clone();
    }
 
-   public int shinyBoost() {
-      return switch (this) {
-         case ENCHANTED_GOLDEN_APPLE -> 10;
-         case GOLDEN_APPLE -> 2;
-         case STARF -> 5;
-         default -> 0;
-      };
+   /** Looks up an ingredient by item id or legacy enum name. */
+   public static Seasoning valueOf(String name) {
+      Seasoning seasoning = find(name);
+      if (seasoning == null) {
+         throw new IllegalArgumentException("Unknown Poké Snack ingredient: " + name);
+      }
+
+      return seasoning;
    }
 
-   public int shinyRerolls() {
-      return Math.max(0, this.shinyBoost() - 1);
+   /** Like {@link #valueOf(String)} but returns null for an unknown name. */
+   public static Seasoning find(String name) {
+      if (name == null || name.isBlank()) {
+         return null;
+      }
+
+      if (name.equalsIgnoreCase(NONE.name)) {
+         return NONE;
+      }
+
+      Registry current = registry();
+      String key = name.trim().toLowerCase(Locale.ROOT);
+      Seasoning byItem = current.byItem.get(key.contains(":") ? key : "minecraft:" + key);
+      return byItem != null ? byItem : current.byLegacyName.get(name.trim().toUpperCase(Locale.ROOT));
    }
 
-   public static int totalShinyMultiplier(List<Seasoning> seasonings) {
-      if (seasonings != null && !seasonings.isEmpty()) {
-         int number = 1;
+   /**
+    * Sets how item ids become display names (the client uses the item's translated name). Takes effect the next
+    * time the registry is built.
+    */
+   public static void setItemNameResolver(Function<String, String> resolver) {
+      itemNameResolver = resolver == null ? Seasoning::humanizeItemId : resolver;
+      registry = null;
+   }
 
-         for (Seasoning seasoning : seasonings) {
-            if (seasoning != null) {
-               number += seasoning.shinyRerolls();
+   /** Drops the cached ingredient list so the next use rebuilds it from {@link SeasoningCatalog#current()}. */
+   public static void invalidate() {
+      registry = null;
+   }
+
+   private static Registry registry() {
+      SeasoningCatalog catalog = SeasoningCatalog.current();
+      Registry current = registry;
+      if (current == null || current.catalog != catalog) {
+         synchronized (Seasoning.class) {
+            current = registry;
+            if (current == null || current.catalog != catalog) {
+               current = new Registry(catalog, itemNameResolver);
+               registry = current;
             }
          }
+      }
 
-         return number;
-      } else {
-         return 1;
+      return current;
+   }
+
+   private static final class Registry {
+      final SeasoningCatalog catalog;
+      final Seasoning[] values;
+      final Map<String, Seasoning> byItem = new LinkedHashMap<>();
+      final Map<String, Seasoning> byLegacyName = new LinkedHashMap<>();
+
+      Registry(SeasoningCatalog catalog, Function<String, String> names) {
+         this.catalog = catalog;
+         List<Seasoning> all = new ArrayList<>();
+         all.add(NONE);
+         for (SeasoningCatalog.Ingredient ingredient : catalog.ingredients()) {
+            Seasoning seasoning = fromIngredient(ingredient, safe(names));
+            all.add(seasoning);
+            this.byItem.put(seasoning.itemId, seasoning);
+            this.byLegacyName.putIfAbsent(legacyName(seasoning.itemId), seasoning);
+         }
+
+         this.values = all.toArray(Seasoning[]::new);
+      }
+
+      private static Function<String, String> safe(Function<String, String> names) {
+         return itemId -> {
+            try {
+               String name = names.apply(itemId);
+               return name == null || name.isBlank() ? humanizeItemId(itemId) : name;
+            } catch (RuntimeException error) {
+               return humanizeItemId(itemId);
+            }
+         };
       }
    }
 
-   public static double expectedBiteTimeReduction(List<Seasoning> seasonings) {
-      if (seasonings != null && !seasonings.isEmpty()) {
-         double amount = 0.0;
-         int number = 0;
-
-         for (Seasoning seasoning : seasonings) {
-            if (seasoning != null && seasoning.reducesBiteTime()) {
-               amount += seasoning.biteTimeReduction;
-               number++;
-            }
-         }
-
-         return number == 0 ? 0.0 : amount / number;
-      } else {
-         return 0.0;
+   /** The enum constant name CobbleSnack used for this item, e.g. KELPSY or GLISTERING_MELON. */
+   static String legacyName(String itemId) {
+      String path = itemId.substring(itemId.indexOf(':') + 1);
+      if (path.equals("glistering_melon_slice")) {
+         return "GLISTERING_MELON";
       }
+
+      if (itemId.startsWith("cobblemon:") && path.endsWith("_berry")) {
+         path = path.substring(0, path.length() - "_berry".length());
+      }
+
+      return path.toUpperCase(Locale.ROOT);
    }
 
+   static String humanizeItemId(String itemId) {
+      if (itemId == null) {
+         return "None";
+      }
+
+      String path = itemId.substring(itemId.indexOf(':') + 1);
+      StringBuilder out = new StringBuilder();
+      for (String word : path.split("[_/]")) {
+         if (!word.isEmpty()) {
+            if (!out.isEmpty()) {
+               out.append(' ');
+            }
+
+            out.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+         }
+      }
+
+      return out.toString();
+   }
+
+   // ---- effect classification and labels ----
+
+   /** The picker category, from the most snack-relevant effect the ingredient has. */
+   static Kind kindOf(List<BaitEffect> effects) {
+      Kind best = Kind.OTHER;
+      for (BaitEffect effect : effects) {
+         Kind kind = switch (effect.type()) {
+            case SnackMechanics.EV -> Kind.EV_FILTER;
+            case SnackMechanics.TYPING -> Kind.TYPE;
+            case SnackMechanics.EGG_GROUP -> Kind.EGG_GROUP;
+            case "cobblemon:nature" -> Kind.NATURE;
+            case SnackMechanics.RARITY_BUCKET -> Kind.RARITY;
+            case SnackMechanics.SHINY_REROLL -> Kind.SHINY;
+            case SnackMechanics.BITE_TIME -> Kind.BITE_TIME;
+            case "cobblemon:level_raise" -> Kind.LEVEL;
+            case "cobblemon:ha_chance" -> Kind.HIDDEN_ABILITY;
+            case "cobblemon:friendship" -> Kind.FRIENDSHIP;
+            case "cobblemon:gender_chance" -> Kind.GENDER;
+            case "cobblemon:drops_reroll" -> Kind.DROP_REROLL;
+            case "cobblemon:iv" -> Kind.IV_BOOST;
+            default -> Kind.OTHER;
+         };
+         if (kind.ordinal() < best.ordinal()) {
+            best = kind;
+         }
+      }
+
+      return best;
+   }
+
+   /** A short description of what the effects do, e.g. "Bug ×10" or "Rarity +10, Bite −100%, Shiny +9". */
+   static String effectSummary(List<BaitEffect> effects) {
+      List<String> parts = new ArrayList<>();
+      for (BaitEffect effect : effects) {
+         String part = effectLabel(effect);
+         if (part != null && !parts.contains(part)) {
+            parts.add(part);
+         }
+      }
+
+      return String.join(", ", parts);
+   }
+
+   private static String effectLabel(BaitEffect effect) {
+      String subject = effect.subcategoryPath() == null ? "" : humanizeItemId(effect.subcategoryPath());
+      String chance = effect.chance() >= 1.0 ? "" : " " + percent(effect.chance());
+      return switch (effect.type()) {
+         case SnackMechanics.EV -> evLabel(effect.subcategoryPath()) + " EV only";
+         case SnackMechanics.TYPING -> subject + " ×" + number(effect.value());
+         case SnackMechanics.EGG_GROUP -> subject + " egg ×" + number(effect.value());
+         case SnackMechanics.RARITY_BUCKET -> "Rarity +" + number(effect.value());
+         case SnackMechanics.SHINY_REROLL -> "Shiny +" + number(effect.value()) + chance;
+         case SnackMechanics.BITE_TIME -> "Bite −" + percent(effect.value()) + chance;
+         case "cobblemon:nature" -> evLabel(effect.subcategoryPath()) + " nature" + chance;
+         case "cobblemon:iv" -> evLabel(effect.subcategoryPath()) + " IV +" + number(effect.value()) + chance;
+         case "cobblemon:level_raise" -> "Level +" + number(effect.value()) + chance;
+         case "cobblemon:ha_chance" -> "Hidden ability" + chance;
+         case "cobblemon:friendship" -> "Friendship +" + number(effect.value()) + chance;
+         case "cobblemon:gender_chance" -> subject + chance;
+         case "cobblemon:drops_reroll" -> "Drops reroll" + chance;
+         case "cobblemon:alpha_chance" -> "Alpha" + chance;
+         case "cobblemon:mark_chance" -> "Mark" + chance;
+         case "cobblemon:size" -> "Size" + chance;
+         default -> null;
+      };
+   }
+
+   private static String evLabel(String key) {
+      String stat = SnackMechanics.statFromBaitKey(key);
+      if (stat == null) {
+         return key == null ? "?" : humanizeItemId(key);
+      }
+
+      return switch (stat) {
+         case "hp" -> "HP";
+         case "attack" -> "Attack";
+         case "defence" -> "Defense";
+         case "special_attack" -> "Sp. Atk";
+         case "special_defence" -> "Sp. Def";
+         case "speed" -> "Speed";
+         default -> stat;
+      };
+   }
+
+   private static String number(double value) {
+      return value == Math.rint(value) ? Long.toString((long)value) : String.format(Locale.ROOT, "%.2f", value).replaceAll("0+$", "");
+   }
+
+   private static String percent(double fraction) {
+      return number(Math.round(fraction * 1000.0) / 10.0) + "%";
+   }
+
+   // ---- whole-snack helpers ----
+
+   /** The snack's bait effects in slot order, as PokeSnackBlockEntity.getBaitEffects returns them (unmerged). */
+   public static List<BaitEffect> effectsOf(List<Seasoning> seasonings) {
+      if (seasonings == null || seasonings.isEmpty()) {
+         return List.of();
+      }
+
+      List<BaitEffect> effects = new ArrayList<>();
+      for (Seasoning seasoning : seasonings) {
+         if (seasoning != null) {
+            effects.addAll(seasoning.effects);
+         }
+      }
+
+      return Collections.unmodifiableList(effects);
+   }
+
+   /** Chance a spawn from this snack is shiny, using the current Cobblemon shinyRate. */
+   public static double shinyChance(List<Seasoning> seasonings) {
+      return SnackMechanics.shinyChance(effectsOf(seasonings), SnackConfig.current().shinyRate());
+   }
+
+   /** How many times more likely a shiny is than with a plain snack. */
+   public static double shinyMultiplier(List<Seasoning> seasonings) {
+      double plain = SnackMechanics.shinyChance(List.of(), SnackConfig.current().shinyRate());
+      return plain <= 0.0 ? 1.0 : shinyChance(seasonings) / plain;
+   }
+
+   /** Average seconds between spawn attempts (default randomTickSpeed). */
+   public static double secondsBetweenAttempts(List<Seasoning> seasonings) {
+      return SnackMechanics.secondsBetweenAttempts(effectsOf(seasonings));
+   }
+
+   /** Fraction of waiting time saved compared to a plain snack; 0 when the bite effects give no real speed-up. */
+   public static double biteSpeedup(List<Seasoning> seasonings) {
+      double plain = SnackMechanics.secondsBetweenAttempts(List.of());
+      return Math.max(0.0, 1.0 - secondsBetweenAttempts(seasonings) / plain);
+   }
+
+   /** Whether the snack has bite_time effects that do not shorten the wait at all (value below 0.5). */
+   public static boolean hasIneffectiveBiteEffects(List<Seasoning> seasonings) {
+      for (BaitEffect effect : effectsOf(seasonings)) {
+         if (SnackMechanics.BITE_TIME.equals(effect.type()) && SnackMechanics.randomTicksWaited(1.0F - (float)effect.value()) >= SnackMechanics.RANDOM_TICKS_BETWEEN_SPAWNS) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   /** Ingredient categories in priority order; an ingredient's kind is the first that matches one of its effects. */
    public enum Kind {
       NONE,
       EV_FILTER,
       TYPE,
       EGG_GROUP,
-      NATURE,
       RARITY,
-      BITE_TIME,
-      LEVEL,
       SHINY,
+      BITE_TIME,
+      NATURE,
+      LEVEL,
       HIDDEN_ABILITY,
       FRIENDSHIP,
       GENDER,

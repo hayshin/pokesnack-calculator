@@ -1,5 +1,6 @@
 package dev.hayshin.pokesnackcalc.calc;
 
+import dev.hayshin.pokesnackcalc.data.SnackConfig;
 import dev.hayshin.pokesnackcalc.testing.Fixtures;
 import dev.hayshin.pokesnackcalc.testing.Golden;
 import java.util.List;
@@ -15,7 +16,7 @@ class CharacterizationTest {
    void simulateOkidogiInSavannaWithAttackEvAndEnchantedApples() throws Exception {
       SpawnCalculator calculator = new SpawnCalculator(Fixtures.index());
       SpawnCalculator.TargetedSimulationResult result = calculator.simulateForTarget(
-         Fixtures.biome("savanna"), List.of(Seasoning.KELPSY, Seasoning.ENCHANTED_GOLDEN_APPLE, Seasoning.ENCHANTED_GOLDEN_APPLE), "okidogi"
+         Fixtures.biome("savanna"), List.of(seasoning("KELPSY"), seasoning("ENCHANTED_GOLDEN_APPLE"), seasoning("ENCHANTED_GOLDEN_APPLE")), "okidogi"
       );
       Golden.assertMatches("simulate_okidogi_savanna_kelpsy_ega_ega", format(result));
    }
@@ -31,7 +32,7 @@ class CharacterizationTest {
    void simulateFalinksInBadlandsWithGoldenApple() throws Exception {
       SpawnCalculator calculator = new SpawnCalculator(Fixtures.index());
       SpawnCalculator.TargetedSimulationResult result = calculator.simulateForTarget(
-         Fixtures.biome("badlands"), List.of(Seasoning.GOLDEN_APPLE, Seasoning.NONE, Seasoning.NONE), "falinks"
+         Fixtures.biome("badlands"), List.of(seasoning("GOLDEN_APPLE"), Seasoning.NONE, Seasoning.NONE), "falinks"
       );
       Golden.assertMatches("simulate_falinks_badlands_golden_apple", format(result));
    }
@@ -45,7 +46,15 @@ class CharacterizationTest {
          BestPokeSnackOptimizer.OptimizationResult result = new BestPokeSnackOptimizer(Fixtures.index()).optimizeAllBiomes(Fixtures.biomes(), target, 5);
          out.append("== ").append(target).append(" biomes=").append(result.biomeCount()).append(" routes=").append(result.preparedRouteCount()).append('\n');
          for (BestPokeSnackOptimizer.GlobalCombinationResult combination : result.combinations()) {
-            out.append(String.format(Locale.ROOT, "  %-22s %.6f %s rank=%d%n", combination.biomeId(), combination.chance(), combination.seasonings(), combination.habitatRank()));
+            out.append(String.format(
+               Locale.ROOT,
+               "  %-22s %.6f perHour=%.4f %s rank=%d%n",
+               combination.biomeId(),
+               combination.chance(),
+               combination.spawnsPerHour(),
+               combination.seasonings(),
+               combination.habitatRank()
+            ));
          }
       }
 
@@ -57,14 +66,19 @@ class CharacterizationTest {
       StringBuilder out = new StringBuilder();
       for (int tier : List.of(0, 1, 2, 3, 4, 10, 11, 12, 20, 21, 30)) {
          out.append(tier);
-         for (String bucket : List.of("common", "uncommon", "rare", "ultra-rare")) {
-            out.append(String.format(Locale.ROOT, " %.6f", BucketOdds.oddsFor(bucket, tier)));
+         for (double odds : SnackMechanics.bucketOdds(SnackConfig.defaults().pokeSnackBuckets(), tier).values()) {
+            out.append(String.format(Locale.ROOT, " %.6f", odds));
          }
 
          out.append('\n');
       }
 
       Golden.assertMatches("bucket_odds", out.toString());
+   }
+
+   private static Seasoning seasoning(String legacyName) {
+      Fixtures.index();
+      return Seasoning.valueOf(legacyName);
    }
 
    private static String format(SpawnCalculator.TargetedSimulationResult result) {
@@ -75,12 +89,15 @@ class CharacterizationTest {
    private static String format(SpawnCalculator.SimulationResult result) {
       StringBuilder out = new StringBuilder(String.format(
          Locale.ROOT,
-         "tier=%d eligible=%d filtered=%d extra=%d unknown=%d%n",
+         "tier=%d eligible=%d filtered=%d extra=%d unknown=%d empty=%.6f seconds=%.1f shiny=%.6f%n",
          result.rarityTier(),
          result.biomeEligibleSpawnEntries(),
          result.conditionFilteredSpawnEntries(),
          result.extraConditionSpawnEntries(),
-         result.unknownSpeciesSpawnEntries()
+         result.unknownSpeciesSpawnEntries(),
+         result.emptyAttemptChance(),
+         result.secondsBetweenAttempts(),
+         result.shinyChance()
       ));
       for (SpawnCalculator.SpeciesChance chance : result.results()) {
          out.append(String.format(Locale.ROOT, "  %-14s %.6f entries=%d extra=%s%n", chance.speciesKey(), chance.chance(), chance.spawnEntryCount(), chance.hasExtraConditions()));
