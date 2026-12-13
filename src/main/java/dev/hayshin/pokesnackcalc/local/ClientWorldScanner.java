@@ -4,6 +4,7 @@ import dev.hayshin.pokesnackcalc.calc.BiomeLookup;
 import dev.hayshin.pokesnackcalc.calc.BiomeMatcher;
 import dev.hayshin.pokesnackcalc.data.SnackConfig;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
@@ -155,10 +156,13 @@ public final class ClientWorldScanner {
       // CobblemonSpawningZoneGenerator: living entities other than the player block nearby spots.
       double minDistance = config.minimumDistanceBetweenEntities();
       Box box = Box.of(new Vec3d(baseX + size / 2.0, baseY + height / 2.0, baseZ + size / 2.0), size + minDistance, height + minDistance, size + minDistance);
-      List<Vec3d> entityPositions = world.getOtherEntities(client.player, box, entity -> entity instanceof LivingEntity).stream().map(entity -> entity.getPos()).toList();
+      List<NearbyEntity> entities = world.getOtherEntities(client.player, box, entity -> entity instanceof LivingEntity)
+         .stream()
+         .map(entity -> new NearbyEntity(entity.getName().getString(), entity.getX(), entity.getY(), entity.getZ()))
+         .toList();
 
       BiomeLookup lookup = BiomeLookup.of(world.getRegistryManager().get(RegistryKeys.BIOME));
-      return Result.success(new Capture(anchor, worldState, config, baseX, baseY, baseZ, size, height, states, light, skyLight, skyLevel, biomes, entityPositions, lookup));
+      return Result.success(new Capture(anchor, worldState, config, baseX, baseY, baseZ, size, height, states, light, skyLight, skyLevel, biomes, entities, lookup));
    }
 
    /**
@@ -202,7 +206,7 @@ public final class ClientWorldScanner {
       private final int[][][] skyLight;
       private final int[][] skyLevel;
       private final RegistryEntry<Biome>[][][] biomes;
-      private final List<Vec3d> entityPositions;
+      private final List<NearbyEntity> entities;
       private final BiomeLookup biomeLookup;
       private final Map<Identifier, BiomeMatcher> biomeMatchers = new HashMap<>();
       private final Map<Block, RegistryRef> blockRefs = new IdentityHashMap<>();
@@ -221,7 +225,7 @@ public final class ClientWorldScanner {
          int[][][] skyLight,
          int[][] skyLevel,
          RegistryEntry<Biome>[][][] biomes,
-         List<Vec3d> entityPositions,
+         List<NearbyEntity> entities,
          BiomeLookup biomeLookup
       ) {
          this.anchor = anchor;
@@ -237,29 +241,41 @@ public final class ClientWorldScanner {
          this.skyLight = skyLight;
          this.skyLevel = skyLevel;
          this.biomes = biomes;
-         this.entityPositions = entityPositions;
+         this.entities = entities;
          this.biomeLookup = biomeLookup;
       }
 
-      /** Builds the snapshot: AreaSpawnablePositionResolver over the zone with Cobblemon's calculators in order. */
-      public LocalSnapshot resolve() {
+      /**
+       * Builds the snapshot: AreaSpawnablePositionResolver over the zone with Cobblemon's calculators in order.
+       *
+       * @param ignoreEntities skip the entity gap, to show what would spawn once nearby mobs are gone
+       */
+      public LocalSnapshot resolve(boolean ignoreEntities) {
          List<SpawnPosition> positions = new ArrayList<>();
          int blocked = 0;
-         double minDistanceSq = this.config.minimumDistanceBetweenEntities() * this.config.minimumDistanceBetweenEntities();
+         int[] blockedBy = new int[this.entities.size()];
+         double minDistance = this.config.minimumDistanceBetweenEntities();
          for (int x = this.baseX; x < this.baseX + this.size; x++) {
             for (int y = this.baseY; y < this.baseY + this.height; y++) {
                for (int z = this.baseZ; z < this.baseZ + this.size; z++) {
-                  Vec3d corner = new Vec3d(x, y, z);
-                  if (this.entityPositions.stream().anyMatch(entity -> entity.squaredDistanceTo(corner) < minDistanceSq)) {
-                     if (this.calculatorFor(x, y, z) != null) {
-                        blocked++;
-                     }
-
+                  PositionType type = this.calculatorFor(x, y, z);
+                  if (type == null) {
                      continue;
                   }
 
-                  PositionType type = this.calculatorFor(x, y, z);
-                  if (type != null) {
+                  boolean skipped = false;
+                  if (!ignoreEntities) {
+                     for (int i = 0; i < this.entities.size(); i++) {
+                        if (this.entities.get(i).blocks(x, y, z, minDistance)) {
+                           blockedBy[i]++;
+                           skipped = true;
+                        }
+                     }
+                  }
+
+                  if (skipped) {
+                     blocked++;
+                  } else {
                      positions.add(this.position(type, x, y, z));
                   }
                }
@@ -267,7 +283,19 @@ public final class ClientWorldScanner {
          }
 
          BlockPos anchorPos = this.anchor.pos();
-         return new LocalSnapshot(anchorPos.getX(), anchorPos.getY(), anchorPos.getZ(), positions, this.world, blocked, this.anchor.virtualSnack());
+         Vec3d snack = Vec3d.ofCenter(anchorPos);
+         List<LocalSnapshot.Blocker> blockers = new ArrayList<>();
+         for (int i = 0; i < this.entities.size(); i++) {
+            if (blockedBy[i] > 0) {
+               NearbyEntity entity = this.entities.get(i);
+               blockers.add(new LocalSnapshot.Blocker(entity.name(), entity.distanceTo(snack.x, snack.y, snack.z), blockedBy[i]));
+            }
+         }
+
+         blockers.sort(Comparator.comparingInt(LocalSnapshot.Blocker::spots).reversed().thenComparingDouble(LocalSnapshot.Blocker::distance));
+         return new LocalSnapshot(
+            anchorPos.getX(), anchorPos.getY(), anchorPos.getZ(), positions, this.world, blocked, blockers, this.anchor.virtualSnack(), ignoreEntities
+         );
       }
 
       private PositionType calculatorFor(int x, int y, int z) {

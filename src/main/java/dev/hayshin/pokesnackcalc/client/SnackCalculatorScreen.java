@@ -2345,11 +2345,13 @@ public final class SnackCalculatorScreen extends Screen {
       this.statusLine = "Scanning the snack's surroundings...";
       this.refreshButtonLabels();
       CompletableFuture.supplyAsync(() -> {
-         LocalSnapshot snapshot = capture.capture().resolve();
-         LocalSpawnModel model = LocalSpawnModel.build(index, snapshot, config);
+         LocalSnapshot snapshot = capture.capture().resolve(false);
+         // Every spot blocked by mobs: model the area as if they were gone, so the result still says what the snack does.
+         LocalSnapshot modelled = snapshot.fullyBlocked() ? capture.capture().resolve(true) : snapshot;
+         LocalSpawnModel model = LocalSpawnModel.build(index, modelled, config);
          LocalSpawnModel.Outcome current = model.evaluate(SnackRecipe.of(seasonings, config));
          List<LocalSpawnModel.RankedRecipe> best = targetName == null ? List.of() : model.rank(targetEntries, options, 5);
-         return new SnackCalculatorScreen.LocalCalculation(snapshot, current, best);
+         return new SnackCalculatorScreen.LocalCalculation(snapshot, modelled, current, best);
       }, OPTIMIZER_EXECUTOR).whenComplete((calculation, error) -> client.execute(() -> {
          this.calculating = false;
          if (error != null) {
@@ -2357,7 +2359,9 @@ public final class SnackCalculatorScreen extends Screen {
             this.outputLines = List.of(error.getMessage() == null ? "Unknown simulation error." : error.getMessage());
          } else {
             this.outputLines = List.copyOf(localResultLines(calculation, anchor, targetName, targetEntries, seasonings, shinyMode, nearbyPokemon, config));
-            this.statusLine = "Simulated here • " + calculation.snapshot().positions().size() + " spawn spots, " + calculation.current().bySpecies().size() + " species";
+            this.statusLine = calculation.snapshot().fullyBlocked()
+               ? "Simulated here • all " + calculation.snapshot().blockedByEntities() + " spawn spots blocked by nearby mobs"
+               : "Simulated here • " + calculation.snapshot().positions().size() + " spawn spots, " + calculation.current().bySpecies().size() + " species";
             this.rememberCurrentResultIngredients();
          }
 
@@ -2377,14 +2381,16 @@ public final class SnackCalculatorScreen extends Screen {
       SnackConfig config
    ) {
       LocalSnapshot snapshot = calculation.snapshot();
+      LocalSnapshot modelled = calculation.modelled();
+      boolean ifClear = modelled.ignoringEntities();
       LocalSpawnModel.Outcome current = calculation.current();
       List<String> lines = new ArrayList<>();
       lines.add("HEADER|Simulate here");
       String where = !anchor.virtualSnack() ? "the snack you're looking at" : anchor.fromCrosshair() ? "where a snack would go on the block you're looking at" : "at your feet";
       lines.add(String.format(Locale.ROOT, "NOTE|Snack at %d, %d, %d (%s)", snapshot.anchorX(), snapshot.anchorY(), snapshot.anchorZ(), where));
-      int total = snapshot.positions().size();
+      int total = modelled.positions().size();
       if (total > 0) {
-         lines.add("NOTE|Biomes in range: " + snapshot.biomeCounts()
+         lines.add("NOTE|Biomes in range: " + modelled.biomeCounts()
             .entrySet()
             .stream()
             .map(entry -> String.format(Locale.ROOT, "%s %.0f%%", BiomeCatalog.friendlyName(entry.getKey()), 100.0 * entry.getValue() / total))
@@ -2394,17 +2400,21 @@ public final class SnackCalculatorScreen extends Screen {
       String spots = snapshot.positionCounts().entrySet().stream().map(entry -> entry.getValue() + " " + entry.getKey().id()).collect(Collectors.joining(", "));
       lines.add("NOTE|Spawn spots: " + (spots.isEmpty() ? "none" : spots)
          + (snapshot.blockedByEntities() > 0 ? " • " + snapshot.blockedByEntities() + " blocked by nearby mobs" : ""));
+      if (snapshot.blockedByEntities() > 0) {
+         lines.add("NOTE|" + blockerText(snapshot, config));
+      }
+
       lines.add("NOTE|Inside structure: " + StructureChoices.label(this.localStructure));
       int spawnCap = (int)Math.round(9 * Math.max(1.0, config.pokemonPerChunk()));
       if (nearbyPokemon >= spawnCap) {
-         lines.add("STALE|" + nearbyPokemon + " Pokémon are nearby. Snacks stop spawning while " + spawnCap + "+ wild Pokémon are within ~24 blocks (your own don't count).");
+         lines.add("NOTE|" + nearbyPokemon + " Pokémon are nearby. Snacks stop spawning while " + spawnCap + "+ wild Pokémon are within ~24 blocks (your own don't count).");
       }
 
       if (targetName != null) {
          lines.add("TARGET|" + targetName);
       }
 
-      lines.add("HEADER|Likely spawns with this snack");
+      lines.add(ifClear ? "HEADER|Likely spawns once the mobs are gone" : "HEADER|Likely spawns with this snack");
       List<LocalSpawnModel.SpeciesChance> chances = current.bySpecies();
       for (int i = 0; i < Math.min(20, chances.size()); i++) {
          LocalSpawnModel.SpeciesChance chance = chances.get(i);
@@ -2420,7 +2430,7 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       if (chances.isEmpty()) {
-         lines.add("NOTE|Nothing can spawn from a snack here right now.");
+         lines.add("NOTE|Nothing can spawn from a snack here" + (ifClear ? ", even with the mobs gone." : " right now."));
       }
 
       lines.add("HEADER|This snack");
@@ -2432,9 +2442,10 @@ public final class SnackCalculatorScreen extends Screen {
 
       if (targetName != null) {
          if (calculation.best().isEmpty()) {
-            lines.add("NOTE|" + targetName + " can't spawn from a snack here right now: none of its spawn routes fit this spot's biome, blocks, light, time, weather or structure.");
+            lines.add("NOTE|" + targetName + " can't spawn from a snack here" + (ifClear ? ", even with the mobs gone" : " right now")
+               + ": none of its spawn routes fit this spot's biome, blocks, light, time, weather or structure.");
          } else {
-            lines.add("HEADER|Best snacks here (click to use)");
+            lines.add(ifClear ? "HEADER|Best snacks here once the mobs are gone (click to use)" : "HEADER|Best snacks here (click to use)");
             for (int i = 0; i < calculation.best().size(); i++) {
                LocalSpawnModel.RankedRecipe ranked = calculation.best().get(i);
                lines.add(String.format(
@@ -2452,6 +2463,27 @@ public final class SnackCalculatorScreen extends Screen {
 
       lines.add("ASSUME|" + LOCAL_MODEL_NOTES);
       return lines;
+   }
+
+   /** Explains Cobblemon's entity gap and names the mobs to move, kill or recall. */
+   private static String blockerText(LocalSnapshot snapshot, SnackConfig config) {
+      List<LocalSnapshot.Blocker> blockers = snapshot.blockers();
+      String names = blockers.stream()
+         .limit(5)
+         .map(blocker -> String.format(Locale.ROOT, "%s %.0f m (%d)", blocker.name(), blocker.distance(), blocker.spots()))
+         .collect(Collectors.joining(", "));
+      String more = blockers.size() > 5 ? " +" + (blockers.size() - 5) + " more" : "";
+      String lead = snapshot.fullyBlocked()
+         ? "Nothing can spawn until these mobs leave: "
+         : "Some spots are blocked: ";
+      return String.format(
+         Locale.ROOT,
+         "%sCobblemon skips spawn spots within %.0f blocks of any mob (minimumDistanceBetweenEntities in Cobblemon's main.json). Blocking, by distance from the snack and spots blocked: %s%s. Your own sent-out Pokémon count too; other players count if you're the nearest player.",
+         lead,
+         config.minimumDistanceBetweenEntities(),
+         names,
+         more
+      );
    }
 
    /** What Simulate here can't see; shown under every local result. */
@@ -4244,7 +4276,11 @@ public final class SnackCalculatorScreen extends Screen {
       this.saveRememberedState();
    }
 
-   private record LocalCalculation(LocalSnapshot snapshot, LocalSpawnModel.Outcome current, List<LocalSpawnModel.RankedRecipe> best) {
+   /**
+    * @param snapshot the zone as the server would see it now
+    * @param modelled the zone the odds were computed on: {@code snapshot}, or the same zone ignoring mobs when they block every spot
+    */
+   private record LocalCalculation(LocalSnapshot snapshot, LocalSnapshot modelled, LocalSpawnModel.Outcome current, List<LocalSpawnModel.RankedRecipe> best) {
    }
 
    private record BestCalculation(BestPokeSnackOptimizer.OptimizationResult biomeResult, StructureEstimateOptimizer.Result structureEstimate) {

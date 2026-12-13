@@ -11,7 +11,9 @@ import java.util.Map;
  * @param anchorX the snack's block position
  * @param positions spawn positions in the snack's zone
  * @param blockedByEntities positions skipped because a living entity is within Cobblemon's minimum distance
+ * @param blockers the entities that blocked at least one position, most positions first
  * @param virtualSnack true when no snack is placed yet and one was assumed at the anchor
+ * @param ignoringEntities true when the entity gap was switched off to show what spawns once the area is clear
  */
 public record LocalSnapshot(
    int anchorX,
@@ -20,10 +22,22 @@ public record LocalSnapshot(
    List<SpawnPosition> positions,
    WorldState world,
    int blockedByEntities,
-   boolean virtualSnack
+   List<Blocker> blockers,
+   boolean virtualSnack,
+   boolean ignoringEntities
 ) {
    public LocalSnapshot {
       positions = List.copyOf(positions);
+      blockers = List.copyOf(blockers);
+   }
+
+   /** One blocking entity: its name, distance from the snack and how many spawn spots it alone or jointly blocks. */
+   public record Blocker(String name, double distance, int spots) {
+   }
+
+   /** True when there were spawn spots but nearby entities blocked every one. */
+   public boolean fullyBlocked() {
+      return this.positions.isEmpty() && this.blockedByEntities > 0;
    }
 
    public Map<PositionType, Integer> positionCounts() {
