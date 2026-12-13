@@ -584,44 +584,57 @@ public final class DataIndex {
    public static DataIndex fromDataRoots(List<Path> dataRoots, Predicate<String> isModLoaded) {
       DataIndex index = new DataIndex();
       index.isModLoaded = isModLoaded;
-      LinkedHashMap<String, DataIndex.ResourceJson> resources = new LinkedHashMap<>();
-      for (Path root : dataRoots) {
-         scanDataRoot(root, resources, index.warnings, "test " + root.getFileName());
-      }
-
-      index.parseResources(resources);
+      index.parseResources(collectResources(dataRoots, DataIndex::isInterestingCategory, index.warnings));
       return index;
    }
 
    private static DataIndex load() {
       DataIndex index = new DataIndex();
+      LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey = collectResources(DataIndex::isInterestingCategory, index.warnings);
+      index.parseResources(resourceByKey);
+      DataAuditSourceStore.save(index);
+      return index;
+   }
+
+   /**
+    * Collects every JSON resource of the given categories that the game would load: mod jars first, then enabled
+    * resource packs carrying data, instance datapacks and Global Packs folders. Later sources override earlier ones.
+    */
+   static LinkedHashMap<String, DataIndex.ResourceJson> collectResources(Predicate<String> categories, List<String> warnings) {
       LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey = new LinkedHashMap<>();
 
       for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
          Optional<Path> dataPath = mod.findPath("data");
          if (!dataPath.isEmpty()) {
-            scanDataRoot(dataPath.get(), resourceByKey, index.warnings, "mod " + mod.getMetadata().getId());
+            scanDataRoot(dataPath.get(), resourceByKey, categories, warnings, "mod " + mod.getMetadata().getId());
          }
       }
 
       Path gameDir = FabricLoader.getInstance().getGameDir();
       Set<Path> scannedLocations = new LinkedHashSet<>();
       int modResourceCount = resourceByKey.size();
-      int enabledPackCount = scanEnabledResourcePacks(gameDir, resourceByKey, index.warnings, scannedLocations);
+      int enabledPackCount = scanEnabledResourcePacks(gameDir, resourceByKey, categories, warnings, scannedLocations);
       int packResourceCount = Math.max(0, resourceByKey.size() - modResourceCount);
-      index.warnings
-         .add(
-            enabledPackCount > 0
-               ? "Loaded active combined pack data from " + enabledPackCount + " enabled resource pack(s) (" + packResourceCount + " effective resource(s))."
-               : "No enabled combined resource-pack data source was found; using mod/datapack data only."
-         );
-      scanConfiguredDatapackLocation(gameDir.resolve("datapacks"), resourceByKey, index.warnings, scannedLocations);
-      scanConfiguredDatapackLocation(gameDir.resolve("global_packs").resolve("required_data"), resourceByKey, index.warnings, scannedLocations);
-      scanConfiguredDatapackLocation(gameDir.resolve("global_packs").resolve("optional_data"), resourceByKey, index.warnings, scannedLocations);
-      scanGlobalPacksConfig(gameDir, resourceByKey, index.warnings, scannedLocations);
-      index.parseResources(resourceByKey);
-      DataAuditSourceStore.save(index);
-      return index;
+      warnings.add(
+         enabledPackCount > 0
+            ? "Loaded active combined pack data from " + enabledPackCount + " enabled resource pack(s) (" + packResourceCount + " effective resource(s))."
+            : "No enabled combined resource-pack data source was found; using mod/datapack data only."
+      );
+      scanConfiguredDatapackLocation(gameDir.resolve("datapacks"), resourceByKey, categories, warnings, scannedLocations);
+      scanConfiguredDatapackLocation(gameDir.resolve("global_packs").resolve("required_data"), resourceByKey, categories, warnings, scannedLocations);
+      scanConfiguredDatapackLocation(gameDir.resolve("global_packs").resolve("optional_data"), resourceByKey, categories, warnings, scannedLocations);
+      scanGlobalPacksConfig(gameDir, resourceByKey, categories, warnings, scannedLocations);
+      return resourceByKey;
+   }
+
+   /** Like {@link #collectResources} but over plain data roots; used by tests. */
+   static LinkedHashMap<String, DataIndex.ResourceJson> collectResources(List<Path> dataRoots, Predicate<String> categories, List<String> warnings) {
+      LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey = new LinkedHashMap<>();
+      for (Path root : dataRoots) {
+         scanDataRoot(root, resourceByKey, categories, warnings, "test " + root.getFileName());
+      }
+
+      return resourceByKey;
    }
 
    private void parseResources(LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey) {
@@ -667,7 +680,7 @@ public final class DataIndex {
       }
    }
 
-   private static int scanEnabledResourcePacks(Path gameDir, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> warnings, Set<Path> scannedLocations) {
+   private static int scanEnabledResourcePacks(Path gameDir, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, Predicate<String> categories, List<String> warnings, Set<Path> scannedLocations) {
       Path resourcePacksDir = gameDir.resolve("resourcepacks");
       Path optionsFile = gameDir.resolve("options.txt");
       if (!Files.isDirectory(resourcePacksDir)) {
@@ -734,7 +747,7 @@ public final class DataIndex {
                      warnings.add("Enabled resource pack was not found on disk: " + fileName);
                   } else {
                      int resourcesBefore = resourceByKey.size();
-                     scanConfiguredDatapackLocation(absolutePackPath, resourceByKey, warnings, scannedLocations);
+                     scanConfiguredDatapackLocation(absolutePackPath, resourceByKey, categories, warnings, scannedLocations);
                      if (resourceByKey.size() != resourcesBefore || packContainsDataTree(absolutePackPath)) {
                         packsWithData++;
                      }
@@ -829,7 +842,7 @@ public final class DataIndex {
       return count;
    }
 
-   private static void scanConfiguredDatapackLocation(Path location, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> warnings, Set<Path> scannedLocations) {
+   private static void scanConfiguredDatapackLocation(Path location, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, Predicate<String> categories, List<String> warnings, Set<Path> scannedLocations) {
       if (location != null) {
          Path normalized;
          try {
@@ -841,21 +854,21 @@ public final class DataIndex {
          if (scannedLocations.add(normalized) && Files.exists(normalized)) {
             if (Files.isRegularFile(normalized)) {
                if (normalized.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) {
-                  scanDatapackZip(normalized, resourceByKey, warnings);
+                  scanDatapackZip(normalized, resourceByKey, categories, warnings);
                }
             } else {
                Path dataDir = normalized.resolve("data");
                if (Files.isDirectory(dataDir) && Files.isRegularFile(normalized.resolve("pack.mcmeta"))) {
-                  scanDataRoot(dataDir, resourceByKey, warnings, "datapack " + normalized.getFileName());
+                  scanDataRoot(dataDir, resourceByKey, categories, warnings, "datapack " + normalized.getFileName());
                } else {
-                  scanInstanceDatapacks(normalized, resourceByKey, warnings);
+                  scanInstanceDatapacks(normalized, resourceByKey, categories, warnings);
                }
             }
          }
       }
    }
 
-   private static void scanGlobalPacksConfig(Path gameDir, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> warnings, Set<Path> scannedLocations) {
+   private static void scanGlobalPacksConfig(Path gameDir, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, Predicate<String> categories, List<String> warnings, Set<Path> scannedLocations) {
       Path configFile = gameDir.resolve("config").resolve("global_packs.toml");
       if (Files.isRegularFile(configFile)) {
          try {
@@ -892,7 +905,7 @@ public final class DataIndex {
                                     location = gameDir.resolve(location);
                                  }
 
-                                 scanConfiguredDatapackLocation(location, resourceByKey, warnings, scannedLocations);
+                                 scanConfiguredDatapackLocation(location, resourceByKey, categories, warnings, scannedLocations);
                               }
                            }
                         }
@@ -906,7 +919,7 @@ public final class DataIndex {
       }
    }
 
-   private static void scanDatapackZip(Path zipFile, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> warnings) {
+   private static void scanDatapackZip(Path zipFile, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, Predicate<String> categories, List<String> warnings) {
       try (FileSystem zip = FileSystems.newFileSystem(zipFile)) {
          Set<Path> dataRoots = new LinkedHashSet<>();
          Path rootData = zip.getPath("/data");
@@ -926,14 +939,14 @@ public final class DataIndex {
          }
 
          for (Path dataRoot : dataRoots) {
-            scanDataRoot(dataRoot, resourceByKey, warnings, "pack " + zipFile.getFileName());
+            scanDataRoot(dataRoot, resourceByKey, categories, warnings, "pack " + zipFile.getFileName());
          }
       } catch (Exception error) {
          warnings.add("Could not scan pack " + zipFile.getFileName() + ": " + error.getMessage());
       }
    }
 
-   private static void scanInstanceDatapacks(Path folder, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> warnings) {
+   private static void scanInstanceDatapacks(Path folder, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, Predicate<String> categories, List<String> warnings) {
       if (Files.isDirectory(folder)) {
          try (Stream<Path> walk = Files.walk(folder, 4)) {
             for (Path packDir : walk.filter(file -> Files.isRegularFile(file))
@@ -943,7 +956,7 @@ public final class DataIndex {
                .toList()) {
                Path dataDir = packDir.resolve("data");
                if (Files.isDirectory(dataDir)) {
-                  scanDataRoot(dataDir, resourceByKey, warnings, "datapack " + packDir.getFileName());
+                  scanDataRoot(dataDir, resourceByKey, categories, warnings, "datapack " + packDir.getFileName());
                }
             }
          } catch (IOException error) {
@@ -954,7 +967,7 @@ public final class DataIndex {
             for (Path zipFile : walk.filter(file -> Files.isRegularFile(file))
                .filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip"))
                .toList()) {
-               scanDatapackZip(zipFile, resourceByKey, warnings);
+               scanDatapackZip(zipFile, resourceByKey, categories, warnings);
             }
          } catch (IOException error) {
             warnings.add("Could not discover ZIP datapacks: " + error.getMessage());
@@ -962,14 +975,14 @@ public final class DataIndex {
       }
    }
 
-   private static void scanDataRoot(Path root, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> warnings, String sourceLabel) {
+   private static void scanDataRoot(Path root, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, Predicate<String> categories, List<String> warnings, String sourceLabel) {
       try (Stream<Path> walk = Files.walk(root)) {
          for (Path file : walk.filter(item -> Files.isRegularFile(item)).filter(item -> item.getFileName().toString().endsWith(".json")).toList()) {
             Path relativePath = root.relativize(file);
             if (relativePath.getNameCount() >= 3) {
                String namespace = relativePath.getName(0).toString();
                String category = relativePath.getName(1).toString();
-               if (isInterestingCategory(category)) {
+               if (categories.test(category)) {
                   String resourceKey = namespace + ":" + relativePath.subpath(1, relativePath.getNameCount()).toString().replace('\\', '/');
 
                   try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
@@ -1388,7 +1401,7 @@ public final class DataIndex {
       }
    }
 
-   private record ResourceJson(String namespace, String category, Path path, JsonObject json, String source) {
+   record ResourceJson(String namespace, String category, Path path, JsonObject json, String source) {
       private String resourceName() {
          return this.source + " :: " + this.namespace + ":" + this.category + "/" + this.path.getFileName();
       }

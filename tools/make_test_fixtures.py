@@ -57,9 +57,8 @@ def main() -> None:
     for directory in BAIT_EFFECT_DIRS:
         shutil.copytree(base / directory, base_out / directory)
     shutil.copytree(base / "seasonings", base_out / "seasonings")
-    tag = base / "tags/item/recipe_filters/bait_seasoning.json"
-    (base_out / "tags/item/recipe_filters").mkdir(parents=True)
-    shutil.copy(tag, base_out / "tags/item/recipe_filters" / tag.name)
+    # Item tags: bait_seasoning references #cobblemon:berries, which nests further tags.
+    shutil.copytree(base / "tags/item", base_out / "tags/item")
 
     manifest = {"species": SPECIES, "source": "Cobblemon 1.8.4 (common/src/main/resources/data/cobblemon)"}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
