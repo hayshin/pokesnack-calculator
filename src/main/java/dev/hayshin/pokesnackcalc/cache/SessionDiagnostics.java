@@ -39,12 +39,12 @@ public final class SessionDiagnostics {
 
    public static void start() {
       if (STARTED.compareAndSet(false, true)) {
-         Object var0 = LOCK;
+         Object value = LOCK;
          synchronized (LOCK) {
             try {
-               Path var3 = logPath();
-               Files.createDirectories(var3.getParent());
-               Files.writeString(var3, "", StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+               Path logPath = logPath();
+               Files.createDirectories(logPath.getParent());
+               Files.writeString(logPath, "", StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
                appendRaw("PokeSnack Calculator temporary session diagnostics\n");
                appendRaw("Version: 1.0.1\n");
                appendRaw("Started UTC: " + Instant.now() + "\n");
@@ -52,7 +52,7 @@ public final class SessionDiagnostics {
                appendRaw("This file is overwritten every Minecraft launch and capped at 4 MiB.\n\n");
                event("diagnostics-start", details());
                memorySnapshot("startup");
-            } catch (Throwable var5) {
+            } catch (Throwable error) {
             }
          }
       }
@@ -70,22 +70,22 @@ public final class SessionDiagnostics {
       }
    }
 
-   public static void uiOpen(DataIndex var0) {
+   public static void uiOpen(DataIndex index) {
       start();
       if (!uiOpen) {
          uiOpen = true;
          openCount++;
-         int var1 = var0 == null ? 0 : System.identityHashCode(var0);
-         if (lastIndexIdentity != 0 && var1 != 0 && var1 != lastIndexIdentity) {
-            event("WARN-index-instance-changed", "previous=" + lastIndexIdentity + " current=" + var1 + " (expected only after Reload data)");
+         int number = index == null ? 0 : System.identityHashCode(index);
+         if (lastIndexIdentity != 0 && number != 0 && number != lastIndexIdentity) {
+            event("WARN-index-instance-changed", "previous=" + lastIndexIdentity + " current=" + number + " (expected only after Reload data)");
          }
 
-         if (var1 != 0) {
-            lastIndexIdentity = var1;
+         if (number != 0) {
+            lastIndexIdentity = number;
          }
 
-         event("ui-open", "openCount=" + openCount + " indexIdentity=" + var1 + " " + indexCounts(var0));
-         auditIndexAsync(var0);
+         event("ui-open", "openCount=" + openCount + " indexIdentity=" + number + " " + indexCounts(index));
+         auditIndexAsync(index);
          memorySnapshot("ui-open");
       }
    }
@@ -104,178 +104,178 @@ public final class SessionDiagnostics {
       memorySnapshot("ui-close-after-ephemeral-clear");
    }
 
-   public static void indexReady(String var0, DataIndex var1, long var2) {
+   public static void indexReady(String text, DataIndex index, long number) {
       start();
-      int var4 = var1 == null ? 0 : System.identityHashCode(var1);
-      if (var4 != 0) {
-         lastIndexIdentity = var4;
+      int value = index == null ? 0 : System.identityHashCode(index);
+      if (value != 0) {
+         lastIndexIdentity = value;
       }
 
-      event("index-ready", "source=" + var0 + " elapsedMs=" + millis(var2) + " indexIdentity=" + var4 + " " + indexCounts(var1));
-      memorySnapshot("index-ready-" + var0);
+      event("index-ready", "source=" + text + " elapsedMs=" + millis(number) + " indexIdentity=" + value + " " + indexCounts(index));
+      memorySnapshot("index-ready-" + text);
    }
 
-   public static void indexReused(DataIndex var0) {
-      if (var0 != null && lastIndexIdentity == 0) {
-         lastIndexIdentity = System.identityHashCode(var0);
+   public static void indexReused(DataIndex index) {
+      if (index != null && lastIndexIdentity == 0) {
+         lastIndexIdentity = System.identityHashCode(index);
       }
    }
 
-   public static void diskCacheSaved(DataIndex var0, long var1) {
-      Path var3 = DiskCacheStore.cacheDirectory();
+   public static void diskCacheSaved(DataIndex index, long number) {
+      Path cacheDirectory = DiskCacheStore.cacheDirectory();
       event(
          "disk-cache-saved",
          "elapsedMs="
-            + millis(var1)
+            + millis(number)
             + " "
-            + indexCounts(var0)
+            + indexCounts(index)
             + " files="
-            + fileSize(var3.resolve("species.json"))
+            + fileSize(cacheDirectory.resolve("species.json"))
             + "/"
-            + fileSize(var3.resolve("spawns.json"))
+            + fileSize(cacheDirectory.resolve("spawns.json"))
             + "/"
-            + fileSize(var3.resolve("metadata.json"))
+            + fileSize(cacheDirectory.resolve("metadata.json"))
             + " bytes(species/spawns/meta)"
       );
    }
 
-   public static void reload(DataIndex var0, long var1) {
-      int var3 = var0 == null ? 0 : System.identityHashCode(var0);
-      lastIndexIdentity = var3;
-      event("explicit-reload", "elapsedMs=" + millis(var1) + " indexIdentity=" + var3 + " " + indexCounts(var0));
-      auditIndexAsync(var0);
+   public static void reload(DataIndex index, long number) {
+      int value = index == null ? 0 : System.identityHashCode(index);
+      lastIndexIdentity = value;
+      event("explicit-reload", "elapsedMs=" + millis(number) + " indexIdentity=" + value + " " + indexCounts(index));
+      auditIndexAsync(index);
       memorySnapshot("explicit-reload");
    }
 
-   public static void error(String var0, Throwable var1) {
+   public static void error(String text, Throwable error) {
       start();
-      event("ERROR-" + var0, var1 == null ? "unknown" : var1.getClass().getName() + ": " + var1.getMessage());
+      event("ERROR-" + text, error == null ? "unknown" : error.getClass().getName() + ": " + error.getMessage());
    }
 
-   public static void event(String var0, String var1) {
+   public static void event(String text, String value) {
       start();
-      Object var2 = LOCK;
+      Object value2 = LOCK;
       synchronized (LOCK) {
          if (!capped) {
             try {
-               String var5 = Instant.now() + " [" + var0 + "] " + (var1 == null ? "" : var1) + System.lineSeparator();
-               appendRaw(var5);
-            } catch (Throwable var7) {
+               String text2 = Instant.now() + " [" + text + "] " + (value == null ? "" : value) + System.lineSeparator();
+               appendRaw(text2);
+            } catch (Throwable error) {
             }
          }
       }
    }
 
-   public static void auditLines(Collection<String> var0) {
-      if (var0 != null && !var0.isEmpty()) {
+   public static void auditLines(Collection<String> texts) {
+      if (texts != null && !texts.isEmpty()) {
          start();
          synchronized (LOCK) {
             if (!capped) {
                try {
-                  StringBuilder var2 = new StringBuilder(131072);
+                  StringBuilder builder = new StringBuilder(131072);
 
-                  for (String var4 : var0) {
-                     var2.append("[data-audit] ").append(var4 == null ? "" : var4).append(System.lineSeparator());
-                     if (var2.length() >= 131072) {
-                        appendRaw(var2.toString());
-                        var2.setLength(0);
+                  for (String text : texts) {
+                     builder.append("[data-audit] ").append(text == null ? "" : text).append(System.lineSeparator());
+                     if (builder.length() >= 131072) {
+                        appendRaw(builder.toString());
+                        builder.setLength(0);
                         if (capped) {
                            return;
                         }
                      }
                   }
 
-                  if (!var2.isEmpty()) {
-                     appendRaw(var2.toString());
+                  if (!builder.isEmpty()) {
+                     appendRaw(builder.toString());
                   }
-               } catch (Throwable var6) {
-                  event("ERROR-data-audit-write", var6.getClass().getName() + ": " + var6.getMessage());
+               } catch (Throwable error) {
+                  event("ERROR-data-audit-write", error.getClass().getName() + ": " + error.getMessage());
                }
             }
          }
       }
    }
 
-   private static void auditIndexAsync(DataIndex var0) {
-      if (var0 != null) {
+   private static void auditIndexAsync(DataIndex index) {
+      if (index != null) {
          if (FULL_AUDIT_WRITTEN.compareAndSet(false, true)) {
-            Thread var1 = new Thread(() -> {
+            Thread thread = new Thread(() -> {
                try {
-                  DataAuditDiagnostics.emit(var0);
-               } catch (Throwable var2) {
-                  error("data-audit", var2);
+                  DataAuditDiagnostics.emit(index);
+               } catch (Throwable error) {
+                  error("data-audit", error);
                }
             }, "PokeSnack Calculator Data Audit");
-            var1.setDaemon(true);
-            var1.setPriority(1);
-            var1.start();
+            thread.setDaemon(true);
+            thread.setPriority(1);
+            thread.start();
          }
       }
    }
 
-   public static void memorySnapshot(String var0) {
+   public static void memorySnapshot(String text) {
       start();
-      Runtime var1 = Runtime.getRuntime();
-      long var2 = var1.totalMemory() - var1.freeMemory();
-      long var4 = var1.totalMemory();
-      long var6 = var1.maxMemory();
-      long var8 = 0L;
-      long var10 = 0L;
+      Runtime runtime = Runtime.getRuntime();
+      long number = runtime.totalMemory() - runtime.freeMemory();
+      long totalMemory = runtime.totalMemory();
+      long maxMemory = runtime.maxMemory();
+      long value = 0L;
+      long number2 = 0L;
 
-      for (GarbageCollectorMXBean var13 : ManagementFactory.getGarbageCollectorMXBeans()) {
-         if (var13.getCollectionCount() > 0L) {
-            var8 += var13.getCollectionCount();
+      for (GarbageCollectorMXBean garbageCollectorMXBean : ManagementFactory.getGarbageCollectorMXBeans()) {
+         if (garbageCollectorMXBean.getCollectionCount() > 0L) {
+            value += garbageCollectorMXBean.getCollectionCount();
          }
 
-         if (var13.getCollectionTime() > 0L) {
-            var10 += var13.getCollectionTime();
+         if (garbageCollectorMXBean.getCollectionTime() > 0L) {
+            number2 += garbageCollectorMXBean.getCollectionTime();
          }
       }
 
       event(
          "memory",
          "reason="
-            + var0
+            + text
             + " usedMiB="
-            + mib(var2)
+            + mib(number)
             + " committedMiB="
-            + mib(var4)
+            + mib(totalMemory)
             + " maxMiB="
-            + mib(var6)
+            + mib(maxMemory)
             + " gcCount="
-            + var8
+            + value
             + " gcTimeMs="
-            + var10
+            + number2
             + " "
             + cacheSizes()
       );
    }
 
-   private static String indexCounts(DataIndex var0) {
-      if (var0 == null) {
+   private static String indexCounts(DataIndex index) {
+      if (index == null) {
          return "index=null";
       }
 
       try {
-         Map var1 = var0.spawns().stream().collect(Collectors.groupingBy(var0x -> var0x.context, LinkedHashMap::new, Collectors.counting()));
+         Map map = index.spawns().stream().collect(Collectors.groupingBy(item -> item.context, LinkedHashMap::new, Collectors.counting()));
          return "species="
-            + var0.uniqueSpecies().size()
+            + index.uniqueSpecies().size()
             + " browserSpecies="
-            + var0.browserSpecies().size()
+            + index.browserSpecies().size()
             + " spawns="
-            + var0.spawns().size()
+            + index.spawns().size()
             + " warnings="
-            + var0.warnings().size()
+            + index.warnings().size()
             + " spawnRuleFiles="
-            + var0.spawnRuleFileCount()
+            + index.spawnRuleFileCount()
             + " inactiveSpawnRules="
-            + var0.inactiveSpawnRuleFileCount()
+            + index.inactiveSpawnRuleFileCount()
             + " excludedRoutes="
-            + var0.excludedSpawnRouteCount()
+            + index.excludedSpawnRouteCount()
             + " contexts="
-            + var1;
-      } catch (Throwable var2) {
-         return "indexCounts=unavailable(" + var2.getClass().getSimpleName() + ")";
+            + map;
+      } catch (Throwable error) {
+         return "indexCounts=unavailable(" + error.getClass().getSimpleName() + ")";
       }
    }
 
@@ -299,36 +299,36 @@ public final class SessionDiagnostics {
          + "}";
    }
 
-   private static int mapSize(String var0, String var1) {
+   private static int mapSize(String text, String value) {
       try {
-         Field var3 = Class.forName(var0).getDeclaredField(var1);
-         var3.setAccessible(true);
-         int var2;
-         if (var3.get(null) instanceof Map var5) {
-            var2 = var5.size();
+         Field field = Class.forName(text).getDeclaredField(value);
+         field.setAccessible(true);
+         int number;
+         if (field.get(null) instanceof Map map) {
+            number = map.size();
          } else {
-            var2 = -1;
+            number = -1;
          }
 
-         return var2;
-      } catch (Throwable var6) {
+         return number;
+      } catch (Throwable error) {
          return -1;
       }
    }
 
-   private static int collectionSize(String var0, String var1) {
+   private static int collectionSize(String text, String value) {
       try {
-         Field var3 = Class.forName(var0).getDeclaredField(var1);
-         var3.setAccessible(true);
-         int var2;
-         if (var3.get(null) instanceof Collection var5) {
-            var2 = var5.size();
+         Field field = Class.forName(text).getDeclaredField(value);
+         field.setAccessible(true);
+         int number;
+         if (field.get(null) instanceof Collection collection) {
+            number = collection.size();
          } else {
-            var2 = -1;
+            number = -1;
          }
 
-         return var2;
-      } catch (Throwable var6) {
+         return number;
+      } catch (Throwable error) {
          return -1;
       }
    }
@@ -344,28 +344,28 @@ public final class SessionDiagnostics {
          + Runtime.getRuntime().availableProcessors();
    }
 
-   private static long fileSize(Path var0) {
+   private static long fileSize(Path path) {
       try {
-         return Files.size(var0);
-      } catch (Throwable var2) {
+         return Files.size(path);
+      } catch (Throwable error) {
          return -1L;
       }
    }
 
-   private static long millis(long var0) {
-      return Math.max(0L, var0 / 1000000L);
+   private static long millis(long number) {
+      return Math.max(0L, number / 1000000L);
    }
 
-   private static long mib(long var0) {
-      return Math.max(0L, var0 / 1048576L);
+   private static long mib(long number) {
+      return Math.max(0L, number / 1048576L);
    }
 
-   private static void appendRaw(String var0) throws IOException {
-      Path var1 = logPath();
-      if (Files.exists(var1) && Files.size(var1) + var0.getBytes(StandardCharsets.UTF_8).length > 4194304L) {
+   private static void appendRaw(String text) throws IOException {
+      Path logPath = logPath();
+      if (Files.exists(logPath) && Files.size(logPath) + text.getBytes(StandardCharsets.UTF_8).length > 4194304L) {
          capped = true;
          Files.writeString(
-            var1,
+            logPath,
             Instant.now() + " [diagnostics-capped] Log reached 4 MiB; further entries suppressed.\n",
             StandardCharsets.UTF_8,
             StandardOpenOption.CREATE,
@@ -373,7 +373,7 @@ public final class SessionDiagnostics {
             StandardOpenOption.WRITE
          );
       } else {
-         Files.writeString(var1, var0, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE);
+         Files.writeString(logPath, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE);
       }
    }
 }

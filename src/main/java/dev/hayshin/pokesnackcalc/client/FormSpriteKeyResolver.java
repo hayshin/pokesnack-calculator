@@ -10,177 +10,177 @@ public final class FormSpriteKeyResolver {
    private FormSpriteKeyResolver() {
    }
 
-   public static List<String> spriteKeys(SpeciesInfo var0, String var1, String var2) {
-      LinkedHashSet var3 = new LinkedHashSet();
-      if (var1 != null && !var1.isBlank() && !"__base__".equalsIgnoreCase(var1)) {
-         String var4 = var0 == null ? "" : SpeciesInfo.normalize(var0.key());
-         String var5 = SpeciesInfo.normalize(var1);
-         String var6 = SpeciesInfo.normalize(var2);
-         String var7 = var5 + var6;
-         switch (var4) {
+   public static List<String> spriteKeys(SpeciesInfo species, String text, String value) {
+      LinkedHashSet linkedHashSet = new LinkedHashSet();
+      if (text != null && !text.isBlank() && !"__base__".equalsIgnoreCase(text)) {
+         String text2 = species == null ? "" : SpeciesInfo.normalize(species.key());
+         String normalize = SpeciesInfo.normalize(text);
+         String normalize2 = SpeciesInfo.normalize(value);
+         String value2 = normalize + normalize2;
+         switch (text2) {
             case "pikachu":
-               addIfContains(var3, var7, "alolabias", "alolabias");
-               addIfContains(var3, var7, "rockstar", "rockstar");
-               addIfContains(var3, var7, "popstar", "popstar");
-               addIfContains(var3, var7, "phd", "phd");
-               addIfContains(var3, var7, "libre", "libre");
-               addIfContains(var3, var7, "belle", "belle");
-               addIfContains(var3, var7, "cosplay", "cosplay");
+               addIfContains(linkedHashSet, value2, "alolabias", "alolabias");
+               addIfContains(linkedHashSet, value2, "rockstar", "rockstar");
+               addIfContains(linkedHashSet, value2, "popstar", "popstar");
+               addIfContains(linkedHashSet, value2, "phd", "phd");
+               addIfContains(linkedHashSet, value2, "libre", "libre");
+               addIfContains(linkedHashSet, value2, "belle", "belle");
+               addIfContains(linkedHashSet, value2, "cosplay", "cosplay");
                break;
             case "raichu":
-               addIfContains(var3, var7, "alola", "alolan");
+               addIfContains(linkedHashSet, value2, "alola", "alolan");
                break;
             case "electrode":
-               addIfContains(var3, var7, "hisui", "hisuian");
+               addIfContains(linkedHashSet, value2, "hisui", "hisuian");
                break;
             case "cyndaquil":
             case "quilava":
-               addIfContains(var3, var7, "hisuibias", "hisuibias");
+               addIfContains(linkedHashSet, value2, "hisuibias", "hisuibias");
                break;
             case "pichu":
-               addIfContains(var3, var7, "alolabias", "alolabias");
+               addIfContains(linkedHashSet, value2, "alolabias", "alolabias");
                break;
             case "miltank":
-               addIfContains(var3, var7, "brown", "brownmushroom");
-               addIfContains(var3, var7, "red", "redmushroom");
+               addIfContains(linkedHashSet, value2, "brown", "brownmushroom");
+               addIfContains(linkedHashSet, value2, "red", "redmushroom");
                break;
             case "keldeo":
-               addIfContains(var3, var7, "ordinary", "__base__");
-               addIfContains(var3, var7, "resolute", "resolute");
+               addIfContains(linkedHashSet, value2, "ordinary", "__base__");
+               addIfContains(linkedHashSet, value2, "resolute", "resolute");
                break;
             case "castform":
-               addIfContains(var3, var7, "normal", "__base__");
+               addIfContains(linkedHashSet, value2, "normal", "__base__");
                break;
             case "basculin":
-               addIfContains(var3, var7, "red", "redstripe");
-               addIfContains(var3, var7, "blue", "bluestripe");
-               addIfContains(var3, var7, "white", "whitestripe");
+               addIfContains(linkedHashSet, value2, "red", "redstripe");
+               addIfContains(linkedHashSet, value2, "blue", "bluestripe");
+               addIfContains(linkedHashSet, value2, "white", "whitestripe");
                break;
             case "cherrim":
-               addIfContains(var3, var7, "overcast", "__base__");
-               addIfContains(var3, var7, "sunshine", "sunshine");
+               addIfContains(linkedHashSet, value2, "overcast", "__base__");
+               addIfContains(linkedHashSet, value2, "sunshine", "sunshine");
                break;
             case "tauros":
-               addIfContains(var3, var7, "kanto", "__base__");
-               addIfContains(var3, var7, "combat", "combat");
-               addIfContains(var3, var7, "blaze", "blaze");
-               addIfContains(var3, var7, "aqua", "aqua");
+               addIfContains(linkedHashSet, value2, "kanto", "__base__");
+               addIfContains(linkedHashSet, value2, "combat", "combat");
+               addIfContains(linkedHashSet, value2, "blaze", "blaze");
+               addIfContains(linkedHashSet, value2, "aqua", "aqua");
                break;
             case "sinistea":
             case "polteageist":
-               addIfContains(var3, var7, "phony", "__base__");
-               addIfContains(var3, var7, "antique", "antique");
+               addIfContains(linkedHashSet, value2, "phony", "__base__");
+               addIfContains(linkedHashSet, value2, "antique", "antique");
                break;
             case "indeedee":
-               addIfContains(var3, var7, "female", "female");
-               addIfContains(var3, var7, "male", "male");
+               addIfContains(linkedHashSet, value2, "female", "female");
+               addIfContains(linkedHashSet, value2, "male", "male");
                break;
             case "poltchageist":
-               addIfContains(var3, var7, "counterfeit", "__base__");
-               addIfContains(var3, var7, "artisan", "artisan");
+               addIfContains(linkedHashSet, value2, "counterfeit", "__base__");
+               addIfContains(linkedHashSet, value2, "artisan", "artisan");
                break;
             case "sinistcha":
-               addIfContains(var3, var7, "unremarkable", "__base__");
-               addIfContains(var3, var7, "masterpiece", "masterpiece");
+               addIfContains(linkedHashSet, value2, "unremarkable", "__base__");
+               addIfContains(linkedHashSet, value2, "masterpiece", "masterpiece");
                break;
             case "maushold":
-               addIfContains(var3, var7, "three", "__base__");
-               addIfContains(var3, var7, "four", "four");
+               addIfContains(linkedHashSet, value2, "three", "__base__");
+               addIfContains(linkedHashSet, value2, "four", "four");
                break;
             case "minior":
-               if (var7.contains("meteor") && !var7.contains("core")) {
-                  var3.add("__base__");
+               if (value2.contains("meteor") && !value2.contains("core")) {
+                  linkedHashSet.add("__base__");
                }
 
-               for (String var11 : List.of("red", "orange", "yellow", "green", "blue", "indigo", "violet")) {
-                  if (var7.contains(var11)) {
-                     var3.add(var11);
+               for (String text3 : List.of("red", "orange", "yellow", "green", "blue", "indigo", "violet")) {
+                  if (value2.contains(text3)) {
+                     linkedHashSet.add(text3);
                   }
                }
                break;
             case "magikarp":
-               addMagikarpKey(var3, var6);
+               addMagikarpKey(linkedHashSet, normalize2);
                break;
             case "whiscash":
-               addIfContains(var3, var7, "nero", "nero");
+               addIfContains(linkedHashSet, value2, "nero", "nero");
                break;
             case "wooper":
-               addIfContains(var3, var7, "heart", "heart");
+               addIfContains(linkedHashSet, value2, "heart", "heart");
          }
 
-         if (!var6.isBlank()) {
-            var3.add(var6);
-            addGenericLabelAliases(var3, var6);
+         if (!normalize2.isBlank()) {
+            linkedHashSet.add(normalize2);
+            addGenericLabelAliases(linkedHashSet, normalize2);
          }
 
-         addRegionalAliases(var3, var6);
-         return new ArrayList<>(var3);
+         addRegionalAliases(linkedHashSet, normalize2);
+         return new ArrayList<>(linkedHashSet);
       } else {
-         var3.add("__base__");
-         return List.copyOf(var3);
+         linkedHashSet.add("__base__");
+         return List.copyOf(linkedHashSet);
       }
    }
 
-   private static void addGenericLabelAliases(Set<String> var0, String var1) {
-      for (String var3 : List.of("form", "pattern", "style", "cloak", "breed", "flower", "sea", "core", "plumage", "size", "mode", "trim", "color", "colour")) {
-         if (var1.endsWith(var3) && var1.length() > var3.length()) {
-            var0.add(var1.substring(0, var1.length() - var3.length()));
+   private static void addGenericLabelAliases(Set<String> texts, String text) {
+      for (String value : List.of("form", "pattern", "style", "cloak", "breed", "flower", "sea", "core", "plumage", "size", "mode", "trim", "color", "colour")) {
+         if (text.endsWith(value) && text.length() > value.length()) {
+            texts.add(text.substring(0, text.length() - value.length()));
          }
       }
    }
 
-   private static void addMagikarpKey(Set<String> var0, String var1) {
-      switch (var1) {
+   private static void addMagikarpKey(Set<String> texts, String text) {
+      switch (text) {
          case "calicoorangewhite":
-            var0.add("calico1");
+            texts.add("calico1");
             break;
          case "calicoorangewhiteblack":
-            var0.add("calico2");
+            texts.add("calico2");
             break;
          case "calicowhiteorange":
-            var0.add("calico3");
+            texts.add("calico3");
             break;
          case "calicoorangegold":
-            var0.add("calico4");
+            texts.add("calico4");
             break;
          case "orangetwotone":
-            var0.add("twotone");
+            texts.add("twotone");
             break;
          case "orangeorca":
-            var0.add("orca");
+            texts.add("orca");
             break;
          case "orangedapples":
-            var0.add("dapples");
+            texts.add("dapples");
       }
    }
 
-   private static void addRegionalAliases(Set<String> var0, String var1) {
-      switch (var1) {
+   private static void addRegionalAliases(Set<String> texts, String text) {
+      switch (text) {
          case "alola":
          case "alolan":
-            var0.add("alolan");
-            var0.add("alola");
+            texts.add("alolan");
+            texts.add("alola");
             break;
          case "hisui":
          case "hisuian":
-            var0.add("hisuian");
-            var0.add("hisui");
+            texts.add("hisuian");
+            texts.add("hisui");
             break;
          case "galar":
          case "galarian":
-            var0.add("galarian");
-            var0.add("galar");
+            texts.add("galarian");
+            texts.add("galar");
             break;
          case "paldea":
          case "paldean":
-            var0.add("paldean");
-            var0.add("paldea");
+            texts.add("paldean");
+            texts.add("paldea");
       }
    }
 
-   private static void addIfContains(Set<String> var0, String var1, String var2, String var3) {
-      if (var1.contains(var2)) {
-         var0.add(var3);
+   private static void addIfContains(Set<String> texts, String text, String value, String text2) {
+      if (text.contains(value)) {
+         texts.add(text2);
       }
    }
 }

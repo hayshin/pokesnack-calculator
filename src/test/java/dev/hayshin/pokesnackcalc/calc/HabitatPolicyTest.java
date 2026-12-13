@@ -37,19 +37,19 @@ class HabitatPolicyTest {
       assertEquals(0, HabitatPolicy.rankForSignals(true, true, false, true, true, "submerged", true, false));
    }
 
-   private static SpawnEntry entryWith(String var0, boolean var1) {
-      JsonObject var2 = new JsonObject();
-      var2.addProperty(var0, var1);
-      return entryWith(var2);
+   private static SpawnEntry entryWith(String text, boolean flag) {
+      JsonObject json = new JsonObject();
+      json.addProperty(text, flag);
+      return entryWith(json);
    }
 
-   private static SpawnEntry entryWith(String var0, int var1) {
-      JsonObject var2 = new JsonObject();
-      var2.addProperty(var0, var1);
-      return entryWith(var2);
+   private static SpawnEntry entryWith(String text, int number) {
+      JsonObject json = new JsonObject();
+      json.addProperty(text, number);
+      return entryWith(json);
    }
 
-   private static SpawnEntry entryWith(JsonObject var0) {
+   private static SpawnEntry entryWith(JsonObject json) {
       return new SpawnEntry(
          "test-route",
          "testmon",
@@ -57,7 +57,7 @@ class HabitatPolicyTest {
          "grounded",
          "common",
          1.0,
-         List.of(SpawnCondition.from(var0)),
+         List.of(SpawnCondition.from(json)),
          List.of(),
          List.of()
       );

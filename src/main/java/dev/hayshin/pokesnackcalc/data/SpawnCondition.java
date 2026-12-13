@@ -87,60 +87,60 @@ public final class SpawnCondition {
    public final List<String> rodTypes;
    public final Set<String> unknownKeys;
 
-   private SpawnCondition(JsonObject var1) {
-      this.dimensions = stringList(var1.get("dimensions"));
-      this.biomes = stringList(var1.get("biomes"));
-      this.structures = stringList(var1.get("structures"));
-      this.moonPhase = integer(var1, "moonPhase");
-      this.canSeeSky = bool(var1, "canSeeSky");
-      this.minX = integer(var1, "minX");
-      this.minY = integer(var1, "minY");
-      this.minZ = integer(var1, "minZ");
-      this.maxX = integer(var1, "maxX");
-      this.maxY = integer(var1, "maxY");
-      this.maxZ = integer(var1, "maxZ");
-      this.minLight = integer(var1, "minLight");
-      this.maxLight = integer(var1, "maxLight");
-      this.minSkyLight = integer(var1, "minSkyLight");
-      this.maxSkyLight = integer(var1, "maxSkyLight");
-      this.timeRange = string(var1, "timeRange");
-      this.isRaining = bool(var1, "isRaining");
-      this.isThundering = bool(var1, "isThundering");
-      this.isSlimeChunk = bool(var1, "isSlimeChunk");
-      this.labels = stringList(var1.get("labels"));
-      this.labelMode = string(var1, "labelMode");
-      this.minWidth = integer(var1, "minWidth");
-      this.maxWidth = integer(var1, "maxWidth");
-      this.minHeight = integer(var1, "minHeight");
-      this.maxHeight = integer(var1, "maxHeight");
-      this.neededNearbyBlocks = stringList(var1.get("neededNearbyBlocks"));
-      this.neededBaseBlocks = stringList(var1.get("neededBaseBlocks"));
-      this.minDepth = integer(var1, "minDepth");
-      this.maxDepth = integer(var1, "maxDepth");
-      this.fluidIsSource = bool(var1, "fluidIsSource");
-      this.fluid = stringList(var1.get("fluid"));
-      this.minLureLevel = integer(var1, "minLureLevel");
-      this.maxLureLevel = integer(var1, "maxLureLevel");
-      this.bobbers = stringList(var1.get("bobber"));
-      this.bait = stringList(var1.get("bait"));
-      this.rodTypes = stringList(var1.get("rodType"));
-      LinkedHashSet var2 = new LinkedHashSet();
+   private SpawnCondition(JsonObject json) {
+      this.dimensions = stringList(json.get("dimensions"));
+      this.biomes = stringList(json.get("biomes"));
+      this.structures = stringList(json.get("structures"));
+      this.moonPhase = integer(json, "moonPhase");
+      this.canSeeSky = bool(json, "canSeeSky");
+      this.minX = integer(json, "minX");
+      this.minY = integer(json, "minY");
+      this.minZ = integer(json, "minZ");
+      this.maxX = integer(json, "maxX");
+      this.maxY = integer(json, "maxY");
+      this.maxZ = integer(json, "maxZ");
+      this.minLight = integer(json, "minLight");
+      this.maxLight = integer(json, "maxLight");
+      this.minSkyLight = integer(json, "minSkyLight");
+      this.maxSkyLight = integer(json, "maxSkyLight");
+      this.timeRange = string(json, "timeRange");
+      this.isRaining = bool(json, "isRaining");
+      this.isThundering = bool(json, "isThundering");
+      this.isSlimeChunk = bool(json, "isSlimeChunk");
+      this.labels = stringList(json.get("labels"));
+      this.labelMode = string(json, "labelMode");
+      this.minWidth = integer(json, "minWidth");
+      this.maxWidth = integer(json, "maxWidth");
+      this.minHeight = integer(json, "minHeight");
+      this.maxHeight = integer(json, "maxHeight");
+      this.neededNearbyBlocks = stringList(json.get("neededNearbyBlocks"));
+      this.neededBaseBlocks = stringList(json.get("neededBaseBlocks"));
+      this.minDepth = integer(json, "minDepth");
+      this.maxDepth = integer(json, "maxDepth");
+      this.fluidIsSource = bool(json, "fluidIsSource");
+      this.fluid = stringList(json.get("fluid"));
+      this.minLureLevel = integer(json, "minLureLevel");
+      this.maxLureLevel = integer(json, "maxLureLevel");
+      this.bobbers = stringList(json.get("bobber"));
+      this.bait = stringList(json.get("bait"));
+      this.rodTypes = stringList(json.get("rodType"));
+      LinkedHashSet linkedHashSet = new LinkedHashSet();
 
-      for (String var4 : var1.keySet()) {
-         if (!KNOWN_KEYS.contains(var4)) {
-            var2.add(var4);
+      for (String text : json.keySet()) {
+         if (!KNOWN_KEYS.contains(text)) {
+            linkedHashSet.add(text);
          }
       }
 
-      this.unknownKeys = Collections.unmodifiableSet(var2);
+      this.unknownKeys = Collections.unmodifiableSet(linkedHashSet);
    }
 
-   public static SpawnCondition from(JsonObject var0) {
-      return var0 == null ? null : new SpawnCondition(var0);
+   public static SpawnCondition from(JsonObject json) {
+      return json == null ? null : new SpawnCondition(json);
    }
 
-   public static boolean isKnownKey(String var0) {
-      return var0 != null && KNOWN_KEYS.contains(var0);
+   public static boolean isKnownKey(String text) {
+      return text != null && KNOWN_KEYS.contains(text);
    }
 
    public boolean hasBiomeConstraint() {
@@ -236,173 +236,173 @@ public final class SpawnCondition {
    }
 
    public List<String> conciseSummaryParts() {
-      ArrayList var1 = new ArrayList();
+      ArrayList arrayList = new ArrayList();
       if (this.canSeeSky != null) {
-         var1.add(this.canSeeSky ? "Sky visible" : "No sky visibility");
+         arrayList.add(this.canSeeSky ? "Sky visible" : "No sky visibility");
       }
 
       if (this.moonPhase != null) {
-         var1.add("Moon: " + friendlyMoonPhase(this.moonPhase));
+         arrayList.add("Moon: " + friendlyMoonPhase(this.moonPhase));
       }
 
-      addRange(var1, "Sky light", this.minSkyLight, this.maxSkyLight);
-      addRange(var1, "Light", this.minLight, this.maxLight);
-      addRange(var1, "X", this.minX, this.maxX);
-      addRange(var1, "Y", this.minY, this.maxY);
-      addRange(var1, "Z", this.minZ, this.maxZ);
+      addRange(arrayList, "Sky light", this.minSkyLight, this.maxSkyLight);
+      addRange(arrayList, "Light", this.minLight, this.maxLight);
+      addRange(arrayList, "X", this.minX, this.maxX);
+      addRange(arrayList, "Y", this.minY, this.maxY);
+      addRange(arrayList, "Z", this.minZ, this.maxZ);
       if (this.timeRange != null && !this.timeRange.isBlank()) {
-         var1.add("Time: " + this.timeRange);
+         arrayList.add("Time: " + this.timeRange);
       }
 
       if (Boolean.TRUE.equals(this.isThundering)) {
-         var1.add("Thunder");
+         arrayList.add("Thunder");
       } else if (Boolean.FALSE.equals(this.isThundering)) {
-         var1.add("No thunder");
+         arrayList.add("No thunder");
       }
 
       if (Boolean.TRUE.equals(this.isRaining)) {
-         var1.add("Rain");
+         arrayList.add("Rain");
       } else if (Boolean.FALSE.equals(this.isRaining)) {
-         var1.add("No rain");
+         arrayList.add("No rain");
       }
 
       if (!this.neededBaseBlocks.isEmpty()) {
-         var1.add("On: " + shortList(this.neededBaseBlocks));
+         arrayList.add("On: " + shortList(this.neededBaseBlocks));
       }
 
       if (!this.neededNearbyBlocks.isEmpty()) {
-         var1.add("Near: " + shortList(this.neededNearbyBlocks));
+         arrayList.add("Near: " + shortList(this.neededNearbyBlocks));
       }
 
       if (!this.structures.isEmpty()) {
-         var1.add("Structure: " + shortList(this.structures));
+         arrayList.add("Structure: " + shortList(this.structures));
       }
 
       if (!this.fluid.isEmpty()) {
-         var1.add("Fluid: " + shortList(this.fluid));
+         arrayList.add("Fluid: " + shortList(this.fluid));
       }
 
       if (Boolean.TRUE.equals(this.isSlimeChunk)) {
-         var1.add("Slime chunk");
+         arrayList.add("Slime chunk");
       } else if (Boolean.FALSE.equals(this.isSlimeChunk)) {
-         var1.add("Not a slime chunk");
+         arrayList.add("Not a slime chunk");
       }
 
       if (!this.labels.isEmpty()) {
-         var1.add("Special area: " + shortList(this.labels));
+         arrayList.add("Special area: " + shortList(this.labels));
       }
 
-      addRange(var1, "Space width", this.minWidth, this.maxWidth);
-      addRange(var1, "Space height", this.minHeight, this.maxHeight);
+      addRange(arrayList, "Space width", this.minWidth, this.maxWidth);
+      addRange(arrayList, "Space height", this.minHeight, this.maxHeight);
 
       if (!this.rodTypes.isEmpty()) {
-         var1.add("Needs a " + this.rodTypes.stream().map(SpawnCondition::friendlyItemName).collect(Collectors.joining(" or ")));
+         arrayList.add("Needs a " + this.rodTypes.stream().map(SpawnCondition::friendlyItemName).collect(Collectors.joining(" or ")));
       }
 
       if (!this.bait.isEmpty()) {
-         var1.add("Needs bait: " + this.bait.stream().map(SpawnCondition::friendlyItemName).collect(Collectors.joining(" or ")));
+         arrayList.add("Needs bait: " + this.bait.stream().map(SpawnCondition::friendlyItemName).collect(Collectors.joining(" or ")));
       }
 
-      addRange(var1, "Lure level", this.minLureLevel, this.maxLureLevel);
+      addRange(arrayList, "Lure level", this.minLureLevel, this.maxLureLevel);
       if (!this.bobbers.isEmpty()) {
-         var1.add("Needs bobber: " + this.bobbers.stream().map(SpawnCondition::friendlyItemName).collect(Collectors.joining(" or ")));
+         arrayList.add("Needs bobber: " + this.bobbers.stream().map(SpawnCondition::friendlyItemName).collect(Collectors.joining(" or ")));
       }
 
-      addRange(var1, "Depth", this.minDepth, this.maxDepth);
+      addRange(arrayList, "Depth", this.minDepth, this.maxDepth);
       if (!this.dimensions.isEmpty()) {
-         var1.add("Dimension: " + shortList(this.dimensions));
+         arrayList.add("Dimension: " + shortList(this.dimensions));
       }
 
       if (!this.unknownKeys.isEmpty()) {
-         var1.add("Other: " + String.join(", ", this.unknownKeys));
+         arrayList.add("Other: " + String.join(", ", this.unknownKeys));
       }
 
-      return var1;
+      return arrayList;
    }
 
    public List<String> conciseAvoidSummaryParts() {
-      ArrayList<String> var1 = new ArrayList<>();
+      ArrayList<String> texts = new ArrayList<>();
       if (Boolean.TRUE.equals(this.isSlimeChunk)) {
-         var1.add("Not a slime chunk");
+         texts.add("Not a slime chunk");
       } else if (Boolean.FALSE.equals(this.isSlimeChunk)) {
-         var1.add("Slime chunk only");
+         texts.add("Slime chunk only");
       }
 
       if (this.moonPhase != null) {
-         var1.add("Avoid moon: " + friendlyMoonPhase(this.moonPhase));
+         texts.add("Avoid moon: " + friendlyMoonPhase(this.moonPhase));
       }
 
       if (this.minX != null || this.maxX != null) {
-         var1.add("Avoid X " + rangeText(this.minX, this.maxX));
+         texts.add("Avoid X " + rangeText(this.minX, this.maxX));
       }
 
       if (this.minZ != null || this.maxZ != null) {
-         var1.add("Avoid Z " + rangeText(this.minZ, this.maxZ));
+         texts.add("Avoid Z " + rangeText(this.minZ, this.maxZ));
       }
 
       if (!this.labels.isEmpty()) {
-         var1.add("Avoid special area: " + shortList(this.labels));
+         texts.add("Avoid special area: " + shortList(this.labels));
       }
 
-      return var1;
+      return texts;
    }
 
-   private static void addRange(List<String> var0, String var1, Integer var2, Integer var3) {
-      if (var2 != null || var3 != null) {
-         var0.add(var1 + " " + rangeText(var2, var3));
+   private static void addRange(List<String> texts, String text, Integer number, Integer value) {
+      if (number != null || value != null) {
+         texts.add(text + " " + rangeText(number, value));
       }
    }
 
-   private static String rangeText(Integer var0, Integer var1) {
-      if (var0 != null && var1 != null) {
-         if (var0.equals(var1)) {
-            return String.valueOf(var0);
+   private static String rangeText(Integer number, Integer value) {
+      if (number != null && value != null) {
+         if (number.equals(value)) {
+            return String.valueOf(number);
          }
 
-         return var0 + "-" + var1;
+         return number + "-" + value;
       } else {
-         return var0 != null ? ">=" + var0 : "<=" + var1;
+         return number != null ? ">=" + number : "<=" + value;
       }
    }
 
-   public static String shortList(List<String> var0) {
-      if (var0 != null && !var0.isEmpty()) {
-         int var1 = Math.min(2, var0.size());
-         String var2 = String.join(", ", var0.subList(0, var1));
-         return var0.size() > var1 ? var2 + " +" + (var0.size() - var1) : var2;
+   public static String shortList(List<String> texts) {
+      if (texts != null && !texts.isEmpty()) {
+         int min = Math.min(2, texts.size());
+         String text = String.join(", ", texts.subList(0, min));
+         return texts.size() > min ? text + " +" + (texts.size() - min) : text;
       } else {
          return "";
       }
    }
 
-   private static String friendlyItemName(String var0) {
-      if (var0 != null && !var0.isBlank()) {
-         String var1 = var0.trim();
-         int var2 = var1.indexOf(58);
-         if (var2 >= 0 && var2 + 1 < var1.length()) {
-            var1 = var1.substring(var2 + 1);
+   private static String friendlyItemName(String text) {
+      if (text != null && !text.isBlank()) {
+         String trimmed = text.trim();
+         int index = trimmed.indexOf(58);
+         if (index >= 0 && index + 1 < trimmed.length()) {
+            trimmed = trimmed.substring(index + 1);
          }
 
-         StringBuilder var3 = new StringBuilder();
+         StringBuilder builder = new StringBuilder();
 
-         for (String var7 : var1.replace('-', '_').split("_+")) {
-            if (!var7.isBlank()) {
-               if (!var3.isEmpty()) {
-                  var3.append(' ');
+         for (String value : trimmed.replace('-', '_').split("_+")) {
+            if (!value.isBlank()) {
+               if (!builder.isEmpty()) {
+                  builder.append(' ');
                }
 
-               var3.append(Character.toUpperCase(var7.charAt(0))).append(var7.substring(1).toLowerCase(Locale.ROOT));
+               builder.append(Character.toUpperCase(value.charAt(0))).append(value.substring(1).toLowerCase(Locale.ROOT));
             }
          }
 
-         return var3.isEmpty() ? "special rod" : var3.toString();
+         return builder.isEmpty() ? "special rod" : builder.toString();
       } else {
          return "special rod";
       }
    }
 
-   private static String friendlyMoonPhase(int var0) {
-      return switch (Math.floorMod(var0, 8)) {
+   private static String friendlyMoonPhase(int number) {
+      return switch (Math.floorMod(number, 8)) {
          case 0 -> "Full";
          case 1 -> "Waning gibbous";
          case 2 -> "Last quarter";
@@ -414,38 +414,38 @@ public final class SpawnCondition {
       };
    }
 
-   private static List<String> stringList(JsonElement var0) {
-      if (var0 != null && !var0.isJsonNull()) {
-         ArrayList var1 = new ArrayList();
-         if (!var0.isJsonArray()) {
-            if (var0.isJsonPrimitive()) {
+   private static List<String> stringList(JsonElement element) {
+      if (element != null && !element.isJsonNull()) {
+         ArrayList arrayList = new ArrayList();
+         if (!element.isJsonArray()) {
+            if (element.isJsonPrimitive()) {
                try {
-                  var1.add(var0.getAsString());
-               } catch (Exception var5) {
+                  arrayList.add(element.getAsString());
+               } catch (Exception error) {
                }
             }
          } else {
-            for (JsonElement var3 : var0.getAsJsonArray()) {
-               if (var3.isJsonPrimitive()) {
+            for (JsonElement value : element.getAsJsonArray()) {
+               if (value.isJsonPrimitive()) {
                   try {
-                     var1.add(var3.getAsString());
-                  } catch (Exception var6) {
+                     arrayList.add(value.getAsString());
+                  } catch (Exception error) {
                   }
                }
             }
          }
 
-         return Collections.unmodifiableList(var1);
+         return Collections.unmodifiableList(arrayList);
       } else {
          return List.of();
       }
    }
 
-   private static Integer integer(JsonObject var0, String var1) {
-      if (var0 != null && var0.has(var1) && !var0.get(var1).isJsonNull()) {
+   private static Integer integer(JsonObject json, String text) {
+      if (json != null && json.has(text) && !json.get(text).isJsonNull()) {
          try {
-            return var0.get(var1).getAsInt();
-         } catch (Exception var3) {
+            return json.get(text).getAsInt();
+         } catch (Exception error) {
             return null;
          }
       } else {
@@ -453,11 +453,11 @@ public final class SpawnCondition {
       }
    }
 
-   private static Boolean bool(JsonObject var0, String var1) {
-      if (var0 != null && var0.has(var1) && !var0.get(var1).isJsonNull()) {
+   private static Boolean bool(JsonObject json, String text) {
+      if (json != null && json.has(text) && !json.get(text).isJsonNull()) {
          try {
-            return var0.get(var1).getAsBoolean();
-         } catch (Exception var3) {
+            return json.get(text).getAsBoolean();
+         } catch (Exception error) {
             return null;
          }
       } else {
@@ -465,11 +465,11 @@ public final class SpawnCondition {
       }
    }
 
-   private static String string(JsonObject var0, String var1) {
-      if (var0 != null && var0.has(var1) && !var0.get(var1).isJsonNull()) {
+   private static String string(JsonObject json, String text) {
+      if (json != null && json.has(text) && !json.get(text).isJsonNull()) {
          try {
-            return var0.get(var1).getAsString();
-         } catch (Exception var3) {
+            return json.get(text).getAsString();
+         } catch (Exception error) {
             return null;
          }
       } else {

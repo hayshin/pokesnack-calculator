@@ -27,140 +27,140 @@ public final class MenuStateStore {
       return loadConfig().rememberMenuState;
    }
 
-   public static synchronized void setRememberEnabled(boolean var0) {
-      MenuStateStore.Config var1 = loadConfig();
-      var1.rememberMenuState = var0;
-      if (!var0) {
-         var1.menuState = null;
+   public static synchronized void setRememberEnabled(boolean flag) {
+      MenuStateStore.Config value = loadConfig();
+      value.rememberMenuState = flag;
+      if (!flag) {
+         value.menuState = null;
       }
 
-      saveConfig(var1);
+      saveConfig(value);
    }
 
    public static synchronized boolean requireBiteReducer() {
       return loadConfig().requireBiteReducer;
    }
 
-   public static synchronized void setRequireBiteReducer(boolean var0) {
-      MenuStateStore.Config var1 = loadConfig();
-      var1.requireBiteReducer = var0;
-      saveConfig(var1);
+   public static synchronized void setRequireBiteReducer(boolean flag) {
+      MenuStateStore.Config value = loadConfig();
+      value.requireBiteReducer = flag;
+      saveConfig(value);
    }
 
    public static synchronized boolean practicalHabitats() {
-      MenuStateStore.Config var0 = loadConfig();
-      return var0.practicalHabitats == null || var0.practicalHabitats;
+      MenuStateStore.Config value = loadConfig();
+      return value.practicalHabitats == null || value.practicalHabitats;
    }
 
-   public static synchronized void setPracticalHabitats(boolean var0) {
-      MenuStateStore.Config var1 = loadConfig();
-      var1.practicalHabitats = var0;
-      saveConfig(var1);
+   public static synchronized void setPracticalHabitats(boolean flag) {
+      MenuStateStore.Config value = loadConfig();
+      value.practicalHabitats = flag;
+      saveConfig(value);
    }
 
    public static synchronized boolean avoidEnchantedGoldenApple() {
       return Boolean.TRUE.equals(loadConfig().avoidEnchantedGoldenApple);
    }
 
-   public static synchronized void setAvoidEnchantedGoldenApple(boolean var0) {
-      MenuStateStore.Config var1 = loadConfig();
-      var1.avoidEnchantedGoldenApple = var0;
-      saveConfig(var1);
+   public static synchronized void setAvoidEnchantedGoldenApple(boolean flag) {
+      MenuStateStore.Config value = loadConfig();
+      value.avoidEnchantedGoldenApple = flag;
+      saveConfig(value);
    }
 
    public static synchronized boolean maximizeShinyChance() {
       return Boolean.TRUE.equals(loadConfig().maximizeShinyChance);
    }
 
-   public static synchronized void setMaximizeShinyChance(boolean var0) {
-      MenuStateStore.Config var1 = loadConfig();
-      var1.maximizeShinyChance = var0;
-      saveConfig(var1);
+   public static synchronized void setMaximizeShinyChance(boolean flag) {
+      MenuStateStore.Config value = loadConfig();
+      value.maximizeShinyChance = flag;
+      saveConfig(value);
    }
 
    public static synchronized boolean cyclePokemonSprites() {
-      MenuStateStore.Config var0 = loadConfig();
-      return var0.cyclePokemonSprites == null || var0.cyclePokemonSprites;
+      MenuStateStore.Config value = loadConfig();
+      return value.cyclePokemonSprites == null || value.cyclePokemonSprites;
    }
 
-   public static synchronized void setCyclePokemonSprites(boolean var0) {
-      MenuStateStore.Config var1 = loadConfig();
-      var1.cyclePokemonSprites = var0;
-      saveConfig(var1);
+   public static synchronized void setCyclePokemonSprites(boolean flag) {
+      MenuStateStore.Config value = loadConfig();
+      value.cyclePokemonSprites = flag;
+      saveConfig(value);
    }
 
    public static synchronized MenuStateStore.BrowserPreferences browserPreferences() {
-      MenuStateStore.Config var0 = loadConfig();
-      String var1 = var0.pokemonSortMode != null && !var0.pokemonSortMode.isBlank() ? var0.pokemonSortMode : "POKEDEX";
-      return new MenuStateStore.BrowserPreferences(var1, var0.pokemonNamesShown, var0.pokemonFormsOnly, var0.pokemonRegionGrouped);
+      MenuStateStore.Config value = loadConfig();
+      String text = value.pokemonSortMode != null && !value.pokemonSortMode.isBlank() ? value.pokemonSortMode : "POKEDEX";
+      return new MenuStateStore.BrowserPreferences(text, value.pokemonNamesShown, value.pokemonFormsOnly, value.pokemonRegionGrouped);
    }
 
-   public static synchronized void setBrowserPreferences(String var0, boolean var1, boolean var2, boolean var3) {
-      MenuStateStore.Config var4 = loadConfig();
-      var4.pokemonSortMode = var0 != null && !var0.isBlank() ? var0 : "POKEDEX";
-      var4.pokemonNamesShown = var1;
-      var4.pokemonFormsOnly = var2;
-      var4.pokemonRegionGrouped = var3;
-      saveConfig(var4);
+   public static synchronized void setBrowserPreferences(String text, boolean flag, boolean value, boolean flag2) {
+      MenuStateStore.Config config2 = loadConfig();
+      config2.pokemonSortMode = text != null && !text.isBlank() ? text : "POKEDEX";
+      config2.pokemonNamesShown = flag;
+      config2.pokemonFormsOnly = value;
+      config2.pokemonRegionGrouped = flag2;
+      saveConfig(config2);
    }
 
-   public static synchronized boolean isFavoritePokemon(String var0) {
-      String var1 = SpeciesInfo.normalize(var0);
-      return var1.isBlank() ? false : loadConfig().favoritePokemon.stream().anyMatch(var1x -> SpeciesInfo.normalize(var1x).equals(var1));
+   public static synchronized boolean isFavoritePokemon(String text) {
+      String normalize = SpeciesInfo.normalize(text);
+      return normalize.isBlank() ? false : loadConfig().favoritePokemon.stream().anyMatch(item -> SpeciesInfo.normalize(item).equals(normalize));
    }
 
    public static synchronized Set<String> favoritePokemonKeys() {
-      MenuStateStore.Config var0 = loadConfig();
-      LinkedHashSet var1 = new LinkedHashSet();
-      if (var0.favoritePokemon != null) {
-         for (String var3 : var0.favoritePokemon) {
-            String var4 = SpeciesInfo.normalize(var3);
-            if (!var4.isBlank()) {
-               var1.add(var4);
+      MenuStateStore.Config value = loadConfig();
+      LinkedHashSet linkedHashSet = new LinkedHashSet();
+      if (value.favoritePokemon != null) {
+         for (String text : value.favoritePokemon) {
+            String normalize = SpeciesInfo.normalize(text);
+            if (!normalize.isBlank()) {
+               linkedHashSet.add(normalize);
             }
          }
       }
 
-      return Set.copyOf(var1);
+      return Set.copyOf(linkedHashSet);
    }
 
-   public static synchronized boolean toggleFavoritePokemon(String var0) {
-      String var2 = SpeciesInfo.normalize(var0);
-      if (var2.isBlank()) {
+   public static synchronized boolean toggleFavoritePokemon(String text) {
+      String normalize = SpeciesInfo.normalize(text);
+      if (normalize.isBlank()) {
          return false;
       }
 
-      MenuStateStore.Config var3 = loadConfig();
-      if (var3.favoritePokemon == null) {
-         var3.favoritePokemon = new ArrayList<>();
+      MenuStateStore.Config value = loadConfig();
+      if (value.favoritePokemon == null) {
+         value.favoritePokemon = new ArrayList<>();
       }
 
-      boolean var1;
-      if (!(var1 = var3.favoritePokemon.removeIf(var1x -> SpeciesInfo.normalize(var1x).equals(var2)))) {
-         var3.favoritePokemon.add(var2);
+      boolean flag;
+      if (!(flag = value.favoritePokemon.removeIf(item -> SpeciesInfo.normalize(item).equals(normalize)))) {
+         value.favoritePokemon.add(normalize);
       }
 
-      saveConfig(var3);
-      return !var1;
+      saveConfig(value);
+      return !flag;
    }
 
    public static synchronized MenuStateStore.Snapshot loadSnapshot() {
-      MenuStateStore.Config var0 = loadConfig();
-      return var0.rememberMenuState && var0.menuState != null ? var0.menuState.copy() : null;
+      MenuStateStore.Config value = loadConfig();
+      return value.rememberMenuState && value.menuState != null ? value.menuState.copy() : null;
    }
 
-   public static synchronized void saveSnapshot(MenuStateStore.Snapshot var0) {
-      MenuStateStore.Config var1 = loadConfig();
-      if (var1.rememberMenuState) {
-         var1.menuState = var0 == null ? null : var0.copy();
-         saveConfig(var1);
+   public static synchronized void saveSnapshot(MenuStateStore.Snapshot snapshot) {
+      MenuStateStore.Config value = loadConfig();
+      if (value.rememberMenuState) {
+         value.menuState = snapshot == null ? null : snapshot.copy();
+         saveConfig(value);
       }
    }
 
    public static synchronized void clearSnapshot() {
-      MenuStateStore.Config var0 = loadConfig();
-      var0.menuState = null;
-      saveConfig(var0);
+      MenuStateStore.Config value = loadConfig();
+      value.menuState = null;
+      saveConfig(value);
    }
 
    private static MenuStateStore.Config loadConfig() {
@@ -169,25 +169,25 @@ public final class MenuStateStore {
       }
 
       if (Files.isRegularFile(CONFIG_FILE)) {
-         try (BufferedReader var0 = Files.newBufferedReader(CONFIG_FILE)) {
-            MenuStateStore.Config var1 = GSON.fromJson(var0, MenuStateStore.Config.class);
-            if (var1 != null) {
-               if (var1.favoritePokemon == null) {
-                  var1.favoritePokemon = new ArrayList<>();
+         try (BufferedReader newBufferedReader = Files.newBufferedReader(CONFIG_FILE)) {
+            MenuStateStore.Config fromJson = GSON.fromJson(newBufferedReader, MenuStateStore.Config.class);
+            if (fromJson != null) {
+               if (fromJson.favoritePokemon == null) {
+                  fromJson.favoritePokemon = new ArrayList<>();
                }
 
-               if (var1.cyclePokemonSprites == null) {
-                  var1.cyclePokemonSprites = Boolean.TRUE;
+               if (fromJson.cyclePokemonSprites == null) {
+                  fromJson.cyclePokemonSprites = Boolean.TRUE;
                }
 
-               if (var1.practicalHabitats == null) {
-                  var1.practicalHabitats = Boolean.TRUE;
+               if (fromJson.practicalHabitats == null) {
+                  fromJson.practicalHabitats = Boolean.TRUE;
                }
 
-               config = var1;
-               return var1;
+               config = fromJson;
+               return fromJson;
             }
-         } catch (Exception var6) {
+         } catch (Exception error) {
          }
       }
 
@@ -196,16 +196,16 @@ public final class MenuStateStore {
       return config;
    }
 
-   private static void saveConfig(MenuStateStore.Config var0) {
-      config = var0;
+   private static void saveConfig(MenuStateStore.Config value) {
+      config = value;
 
       try {
          Files.createDirectories(CONFIG_FILE.getParent());
 
-         try (BufferedWriter var1 = Files.newBufferedWriter(CONFIG_FILE)) {
-            GSON.toJson(var0, var1);
+         try (BufferedWriter newBufferedWriter = Files.newBufferedWriter(CONFIG_FILE)) {
+            GSON.toJson(value, newBufferedWriter);
          }
-      } catch (IOException var6) {
+      } catch (IOException error) {
       }
    }
 
@@ -238,41 +238,41 @@ public final class MenuStateStore {
       public String environmentIdentity = "";
 
       public MenuStateStore.Snapshot copy() {
-         MenuStateStore.Snapshot var1 = new MenuStateStore.Snapshot();
-         var1.pokemonKey = this.pokemonKey;
-         var1.pokemonForm = this.pokemonForm;
-         var1.biomeId = this.biomeId;
-         var1.seasonings = this.seasonings == null ? new ArrayList<>() : new ArrayList<>(this.seasonings);
-         var1.outputLines = this.outputLines == null ? new ArrayList<>() : new ArrayList<>(this.outputLines);
-         var1.statusLine = this.statusLine == null ? "" : this.statusLine;
-         var1.giveAmount = Math.max(1, Math.min(64, this.giveAmount));
-         var1.environmentIdentity = this.environmentIdentity == null ? "" : this.environmentIdentity;
-         return var1;
+         MenuStateStore.Snapshot snapshot = new MenuStateStore.Snapshot();
+         snapshot.pokemonKey = this.pokemonKey;
+         snapshot.pokemonForm = this.pokemonForm;
+         snapshot.biomeId = this.biomeId;
+         snapshot.seasonings = this.seasonings == null ? new ArrayList<>() : new ArrayList<>(this.seasonings);
+         snapshot.outputLines = this.outputLines == null ? new ArrayList<>() : new ArrayList<>(this.outputLines);
+         snapshot.statusLine = this.statusLine == null ? "" : this.statusLine;
+         snapshot.giveAmount = Math.max(1, Math.min(64, this.giveAmount));
+         snapshot.environmentIdentity = this.environmentIdentity == null ? "" : this.environmentIdentity;
+         return snapshot;
       }
 
-      public static MenuStateStore.Snapshot of(String var0, String var1, String var2, Seasoning[] var3, List<String> var4, String var5, int var6) {
-         return of(var0, var1, var2, var3, var4, var5, var6, "");
+      public static MenuStateStore.Snapshot of(String text, String value, String text2, Seasoning[] seasonings2, List<String> texts, String value2, int number) {
+         return of(text, value, text2, seasonings2, texts, value2, number, "");
       }
 
-      public static MenuStateStore.Snapshot of(String var0, String var1, String var2, Seasoning[] var3, List<String> var4, String var5, int var6, String var7) {
-         MenuStateStore.Snapshot var8 = new MenuStateStore.Snapshot();
-         var8.pokemonKey = var0;
-         var8.pokemonForm = var1;
-         var8.biomeId = var2;
-         if (var3 != null) {
-            for (Seasoning var12 : var3) {
-               var8.seasonings.add((var12 == null ? Seasoning.NONE : var12).name());
+      public static MenuStateStore.Snapshot of(String text, String value, String text2, Seasoning[] seasonings2, List<String> texts, String value2, int number, String text3) {
+         MenuStateStore.Snapshot snapshot = new MenuStateStore.Snapshot();
+         snapshot.pokemonKey = text;
+         snapshot.pokemonForm = value;
+         snapshot.biomeId = text2;
+         if (seasonings2 != null) {
+            for (Seasoning seasoning : seasonings2) {
+               snapshot.seasonings.add((seasoning == null ? Seasoning.NONE : seasoning).name());
             }
          }
 
-         if (var4 != null) {
-            var8.outputLines.addAll(var4);
+         if (texts != null) {
+            snapshot.outputLines.addAll(texts);
          }
 
-         var8.statusLine = var5 == null ? "" : var5;
-         var8.giveAmount = Math.max(1, Math.min(64, var6));
-         var8.environmentIdentity = var7 == null ? "" : var7;
-         return var8;
+         snapshot.statusLine = value2 == null ? "" : value2;
+         snapshot.giveAmount = Math.max(1, Math.min(64, number));
+         snapshot.environmentIdentity = text3 == null ? "" : text3;
+         return snapshot;
       }
    }
 }

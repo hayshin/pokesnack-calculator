@@ -16,161 +16,161 @@ public final class SeasoningUiHelper {
    private SeasoningUiHelper() {
    }
 
-   public static void afterPickerRender(Object var0, Object var1, int var2, int var3) {
+   public static void afterPickerRender(Object value, Object value2, int number, int number2) {
       try {
-         List var4 = listField(var0, "rowButtons");
-         List var5 = listField(var0, "filtered");
-         int var6 = intField(var0, "scrollOffset");
-         int var7 = intField(var0, "rowButtonWidth");
-         Object var8 = field(var0, "selected");
-         Object var9 = field(var0, "parent");
-         Set var10 = selectedSeasonings(var9);
-         Object var11 = null;
+         List listField = listField(value, "rowButtons");
+         List list = listField(value, "filtered");
+         int intField = intField(value, "scrollOffset");
+         int intField2 = intField(value, "rowButtonWidth");
+         Object field = field(value, "selected");
+         Object field2 = field(value, "parent");
+         Set selectedSeasonings = selectedSeasonings(field2);
+         Object value3 = null;
 
-         for (int var12 = 0; var12 < var4.size(); var12++) {
-            int var13 = var6 + var12;
-            if (var13 >= 0 && var13 < var5.size()) {
-               Object var14 = var5.get(var13);
-               Object var15 = var4.get(var12);
-               int var16 = widgetX(var15);
-               int var17 = widgetY(var15);
-               int var18 = var16 - 20;
-               if (var10.contains(var14) && !isNone(var14)) {
-                  boolean var19 = Objects.equals(var14, var8);
-                  int var20 = var19 ? pulsingGoldAlpha() : -10934;
-                  drawBorder(var1, var18 - 2, var17 - 2, var7 + 23, 20, var20);
-                  fill(var1, var18 - 2, var17, var18, var17 + 16, var19 ? var20 : -1326005437);
-                  if (var19) {
-                     fill(var1, var18 - 10, var17 + 7, var18 - 4, var17 + 9, -10934);
-                     fill(var1, var18 - 5, var17 + 5, var18 - 4, var17 + 11, -10934);
-                     fill(var1, var18 - 4, var17 + 6, var18 - 3, var17 + 10, -10934);
-                     fill(var1, var18 - 3, var17 + 7, var18 - 2, var17 + 9, -10934);
+         for (int i = 0; i < listField.size(); i++) {
+            int number3 = intField + i;
+            if (number3 >= 0 && number3 < list.size()) {
+               Object value4 = list.get(number3);
+               Object value5 = listField.get(i);
+               int widgetX = widgetX(value5);
+               int widgetY = widgetY(value5);
+               int number4 = widgetX - 20;
+               if (selectedSeasonings.contains(value4) && !isNone(value4)) {
+                  boolean same = Objects.equals(value4, field);
+                  int number5 = same ? pulsingGoldAlpha() : -10934;
+                  drawBorder(value2, number4 - 2, widgetY - 2, intField2 + 23, 20, number5);
+                  fill(value2, number4 - 2, widgetY, number4, widgetY + 16, same ? number5 : -1326005437);
+                  if (same) {
+                     fill(value2, number4 - 10, widgetY + 7, number4 - 4, widgetY + 9, -10934);
+                     fill(value2, number4 - 5, widgetY + 5, number4 - 4, widgetY + 11, -10934);
+                     fill(value2, number4 - 4, widgetY + 6, number4 - 3, widgetY + 10, -10934);
+                     fill(value2, number4 - 3, widgetY + 7, number4 - 2, widgetY + 9, -10934);
                   }
                }
 
-               if (var2 >= var18 && var2 < var18 + 16 && var3 >= var17 && var3 < var17 + 16) {
-                  var11 = seasoningStack(var0, var14);
+               if (number >= number4 && number < number4 + 16 && number2 >= widgetY && number2 < widgetY + 16) {
+                  value3 = seasoningStack(value, value4);
                }
             }
          }
 
-         if (var11 != null && !isEmptyStack(var11)) {
-            OverlayZ.push(var1);
+         if (value3 != null && !isEmptyStack(value3)) {
+            OverlayZ.push(value2);
 
             try {
-               drawItemTooltip(var0, var1, var11, var2, var3);
+               drawItemTooltip(value, value2, value3, number, number2);
             } finally {
-               OverlayZ.pop(var1);
+               OverlayZ.pop(value2);
             }
          }
-      } catch (Throwable var25) {
+      } catch (Throwable error) {
       }
    }
 
-   public static void afterCalculatorRender(Object var0, Object var1, int var2, int var3) {
+   public static void afterCalculatorRender(Object value, Object value2, int number, int number2) {
       try {
-         if (booleanFieldOrFalse(var0, "pokemonSortMenuOpen") || booleanFieldOrFalse(var0, "pokemonFormDropdownOpen")) {
+         if (booleanFieldOrFalse(value, "pokemonSortMenuOpen") || booleanFieldOrFalse(value, "pokemonFormDropdownOpen")) {
             return;
          }
 
-         if (!(field(var0, "selected") instanceof Object[] var5)) {
+         if (!(field(value, "selected") instanceof Object[] values)) {
             return;
          }
 
-         int var6 = intField(var0, "rightPanelX");
-         int var7 = intField(var0, "uiTop");
-         int var8 = var6 + 6;
-         int var9 = var7 + 36;
+         int intField = intField(value, "rightPanelX");
+         int intField2 = intField(value, "uiTop");
+         int number3 = intField + 6;
+         int value3 = intField2 + 36;
 
-         for (int var10 = 0; var10 < Math.min(3, var5.length); var10++) {
-            int var12 = var9 + var10 * 28;
-            boolean var13 = var2 >= var8 && var2 < var8 + 20 && var3 >= var12 && var3 < var12 + 20;
-            if (var13) {
-               Object var11 = seasoningStack(var0, var5[var10]);
-               if (var11 != null && !isEmptyStack(var11)) {
-                  OverlayZ.push(var1);
+         for (int i = 0; i < Math.min(3, values.length); i++) {
+            int number4 = value3 + i * 28;
+            boolean flag = number >= number3 && number < number3 + 20 && number2 >= number4 && number2 < number4 + 20;
+            if (flag) {
+               Object seasoningStack = seasoningStack(value, values[i]);
+               if (seasoningStack != null && !isEmptyStack(seasoningStack)) {
+                  OverlayZ.push(value2);
 
                   try {
-                     drawItemTooltip(var0, var1, var11, var2, var3);
+                     drawItemTooltip(value, value2, seasoningStack, number, number2);
                   } finally {
-                     OverlayZ.pop(var1);
+                     OverlayZ.pop(value2);
                   }
                }
 
                return;
             }
          }
-      } catch (Throwable var18) {
+      } catch (Throwable error) {
       }
    }
 
-   public static boolean afterMouseClicked(boolean var0, Object var1, int var2) {
-      if (var0 && var2 == 0 && var1 != null) {
+   public static boolean afterMouseClicked(boolean flag, Object value, int number) {
+      if (flag && number == 0 && value != null) {
          try {
-            clearButtonFocus(var1);
-         } catch (Throwable var4) {
+            clearButtonFocus(value);
+         } catch (Throwable error) {
          }
 
-         return var0;
+         return flag;
       } else {
-         return var0;
+         return flag;
       }
    }
 
-   private static void clearButtonFocus(Object var0) throws Exception {
-      Set var1 = Collections.newSetFromMap(new IdentityHashMap());
+   private static void clearButtonFocus(Object value) throws Exception {
+      Set newSetFromMap = Collections.newSetFromMap(new IdentityHashMap());
 
-      for (Class var2 = var0.getClass(); var2 != null; var2 = var2.getSuperclass()) {
-         for (Field var6 : var2.getDeclaredFields()) {
-            var6.setAccessible(true);
+      for (Class type = value.getClass(); type != null; type = type.getSuperclass()) {
+         for (Field field : type.getDeclaredFields()) {
+            field.setAccessible(true);
 
-            Object var7;
+            Object value2;
             try {
-               var7 = var6.get(var0);
-            } catch (Throwable var9) {
+               value2 = field.get(value);
+            } catch (Throwable error) {
                continue;
             }
 
-            clearButtonValue(var7, var1);
+            clearButtonValue(value2, newSetFromMap);
          }
       }
    }
 
-   private static void clearButtonValue(Object var0, Set<Object> var1) {
-      if (var0 != null && !var1.contains(var0)) {
-         var1.add(var0);
-         if (isButtonWidget(var0)) {
+   private static void clearButtonValue(Object value, Set<Object> values) {
+      if (value != null && !values.contains(value)) {
+         values.add(value);
+         if (isButtonWidget(value)) {
             try {
-               findMethod(var0.getClass(), new String[]{"method_25365", "setFocused"}, 1).invoke(var0, false);
-            } catch (Throwable var7) {
+               findMethod(value.getClass(), new String[]{"method_25365", "setFocused"}, 1).invoke(value, false);
+            } catch (Throwable error) {
             }
          } else {
-            if (var0 instanceof Iterable) {
-               Object[] var2 = (Object[])var0;
+            if (value instanceof Iterable) {
+               Object[] values2 = (Object[])value;
 
-               for (Object var6 : var2) {
-                  clearButtonValue(var6, var1);
+               for (Object value2 : values2) {
+                  clearButtonValue(value2, values);
                }
             }
 
-            if (var0 instanceof Object[]) {
-               Object[] var8;
-               for (Object var12 : var8 = (Object[])var0) {
-                  clearButtonValue(var12, var1);
+            if (value instanceof Object[]) {
+               Object[] values2;
+               for (Object value2 : values2 = (Object[])value) {
+                  clearButtonValue(value2, values);
                }
             }
          }
       }
    }
 
-   private static boolean isButtonWidget(Object var0) {
-      if (var0 == null) {
+   private static boolean isButtonWidget(Object value) {
+      if (value == null) {
          return false;
       }
 
-      for (Class var1 = var0.getClass(); var1 != null; var1 = var1.getSuperclass()) {
-         String var2 = var1.getName();
-         if (var2.equals("net.minecraft.class_4185") || var2.equals("net.minecraft.client.gui.widget.ButtonWidget")) {
+      for (Class type = value.getClass(); type != null; type = type.getSuperclass()) {
+         String name = type.getName();
+         if (name.equals("net.minecraft.class_4185") || name.equals("net.minecraft.client.gui.widget.ButtonWidget")) {
             return true;
          }
       }
@@ -178,108 +178,108 @@ public final class SeasoningUiHelper {
       return false;
    }
 
-   public static boolean handlePickerKey(Object var0, int var1, int var2, int var3) {
+   public static boolean handlePickerKey(Object value, int number, int number2, int value2) {
       try {
-         if (var1 == 256 || matchesInventoryKey(var1, var2) || matchesOpenCalculatorKeyBinding(var1, var2)) {
-            goParent(var0);
+         if (number == 256 || matchesInventoryKey(number, number2) || matchesOpenCalculatorKeyBinding(number, number2)) {
+            goParent(value);
             return true;
          }
-      } catch (Throwable var5) {
+      } catch (Throwable error) {
       }
 
       return false;
    }
 
-   private static Set<Object> selectedSeasonings(Object var0) {
-      Set var1 = Collections.newSetFromMap(new IdentityHashMap());
+   private static Set<Object> selectedSeasonings(Object value) {
+      Set newSetFromMap = Collections.newSetFromMap(new IdentityHashMap());
 
       try {
-         if (field(var0, "selected") instanceof Object[] var3) {
-            Collections.addAll(var1, var3);
+         if (field(value, "selected") instanceof Object[] values) {
+            Collections.addAll(newSetFromMap, values);
          }
-      } catch (Throwable var4) {
+      } catch (Throwable error) {
       }
 
-      return var1;
+      return newSetFromMap;
    }
 
-   private static boolean matchesOpenCalculatorKeyBinding(int var0, int var1) {
+   private static boolean matchesOpenCalculatorKeyBinding(int number, int value) {
       try {
-         Class var2 = Class.forName("dev.hayshin.pokesnackcalc.client.PokeSnackCalcClient");
-         Method var3 = var2.getMethod("matchesOpenCalculatorKey", int.class, int.class);
-         return Boolean.TRUE.equals(var3.invoke(null, var0, var1));
-      } catch (Throwable var4) {
+         Class type = Class.forName("dev.hayshin.pokesnackcalc.client.PokeSnackCalcClient");
+         Method method = type.getMethod("matchesOpenCalculatorKey", int.class, int.class);
+         return Boolean.TRUE.equals(method.invoke(null, number, value));
+      } catch (Throwable error) {
          return false;
       }
    }
 
-   private static boolean matchesInventoryKey(int var0, int var1) {
+   private static boolean matchesInventoryKey(int number, int value) {
       try {
-         Object var5 = minecraftClient();
-         if (var5 == null) {
+         Object minecraftClient = minecraftClient();
+         if (minecraftClient == null) {
             return false;
          }
 
-         Object var6 = null;
+         Object value2 = null;
 
-         for (Class var4 = var5.getClass(); var4 != null && var6 == null; var4 = var4.getSuperclass()) {
-            for (Field var10 : var4.getDeclaredFields()) {
-               var10.setAccessible(true);
+         for (Class type = minecraftClient.getClass(); type != null && value2 == null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+               field.setAccessible(true);
 
-               Object var3;
+               Object value3;
                try {
-                  var3 = var10.get(var5);
-               } catch (Throwable var15) {
+                  value3 = field.get(minecraftClient);
+               } catch (Throwable error) {
                   continue;
                }
 
-               String var2;
-               if (var3 != null
-                  && ((var2 = var3.getClass().getName()).equals("net.minecraft.class_315") || var2.equals("net.minecraft.client.option.GameOptions"))) {
-                  var6 = var3;
+               String text;
+               if (value3 != null
+                  && ((text = value3.getClass().getName()).equals("net.minecraft.class_315") || text.equals("net.minecraft.client.option.GameOptions"))) {
+                  value2 = value3;
                   break;
                }
             }
          }
 
-         if (var6 == null) {
+         if (value2 == null) {
             return false;
          }
 
-         for (Class var19 = var6.getClass(); var19 != null; var19 = var19.getSuperclass()) {
-            for (Field var23 : var19.getDeclaredFields()) {
-               var23.setAccessible(true);
+         for (Class type = value2.getClass(); type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+               field.setAccessible(true);
 
-               Object var18;
+               Object value3;
                try {
-                  var18 = var23.get(var6);
-               } catch (Throwable var14) {
+                  value3 = field.get(value2);
+               } catch (Throwable error) {
                   continue;
                }
 
-               String var17;
-               if (var18 != null
+               String text;
+               if (value3 != null
                   && (
-                     (var17 = var18.getClass().getName()).equals("net.minecraft.class_304")
-                        || var17.equals("net.minecraft.client.option.KeyBinding")
-                        || isSubclassNamed(var18.getClass(), "net.minecraft.class_304", "net.minecraft.client.option.KeyBinding")
+                     (text = value3.getClass().getName()).equals("net.minecraft.class_304")
+                        || text.equals("net.minecraft.client.option.KeyBinding")
+                        || isSubclassNamed(value3.getClass(), "net.minecraft.class_304", "net.minecraft.client.option.KeyBinding")
                   )
-                  && "key.inventory".equals(String.valueOf(findMethod(var18.getClass(), new String[]{"method_1431", "getTranslationKey"}, 0).invoke(var18)))) {
-                  Method var13 = findMethod(var18.getClass(), new String[]{"method_1417", "matchesKey"}, 2);
-                  return Boolean.TRUE.equals(var13.invoke(var18, var0, var1));
+                  && "key.inventory".equals(String.valueOf(findMethod(value3.getClass(), new String[]{"method_1431", "getTranslationKey"}, 0).invoke(value3)))) {
+                  Method method = findMethod(value3.getClass(), new String[]{"method_1417", "matchesKey"}, 2);
+                  return Boolean.TRUE.equals(method.invoke(value3, number, value));
                }
             }
          }
-      } catch (Throwable var16) {
+      } catch (Throwable error) {
       }
 
       return false;
    }
 
-   private static boolean isSubclassNamed(Class<?> var0, String... var1) {
-      for (Class var2 = var0; var2 != null; var2 = var2.getSuperclass()) {
-         for (String var6 : var1) {
-            if (var2.getName().equals(var6)) {
+   private static boolean isSubclassNamed(Class<?> type, String... text) {
+      for (Class value = type; value != null; value = value.getSuperclass()) {
+         for (String text2 : text) {
+            if (value.getName().equals(text2)) {
                return true;
             }
          }
@@ -288,36 +288,36 @@ public final class SeasoningUiHelper {
       return false;
    }
 
-   private static void goParent(Object var0) throws Exception {
-      Object var1 = field(var0, "parent");
-      Object var2 = minecraftClient();
-      if (var2 != null) {
-         Method var3 = findMethod(var2.getClass(), new String[]{"method_1507", "setScreen"}, 1);
-         var3.invoke(var2, var1);
+   private static void goParent(Object value) throws Exception {
+      Object field = field(value, "parent");
+      Object minecraftClient = minecraftClient();
+      if (minecraftClient != null) {
+         Method method = findMethod(minecraftClient.getClass(), new String[]{"method_1507", "setScreen"}, 1);
+         method.invoke(minecraftClient, field);
       }
    }
 
    private static Object minecraftClient() {
       try {
-         Class var0 = Class.forName("net.minecraft.class_310");
-         Method var4 = findMethod(var0, new String[]{"method_1551", "getInstance"}, 0);
-         return var4.invoke(null);
-      } catch (Throwable var3) {
+         Class type = Class.forName("net.minecraft.class_310");
+         Method method = findMethod(type, new String[]{"method_1551", "getInstance"}, 0);
+         return method.invoke(null);
+      } catch (Throwable error) {
          try {
-            Class var1 = Class.forName("net.minecraft.client.MinecraftClient");
-            return var1.getMethod("getInstance").invoke(null);
-         } catch (Throwable var2) {
+            Class type = Class.forName("net.minecraft.client.MinecraftClient");
+            return type.getMethod("getInstance").invoke(null);
+         } catch (Throwable value) {
             return null;
          }
       }
    }
 
-   private static Object seasoningStack(Object var0, Object var1) throws Exception {
-      for (Class var2 = var0.getClass(); var2 != null; var2 = var2.getSuperclass()) {
-         for (Method var6 : var2.getDeclaredMethods()) {
-            if (var6.getName().equals("seasoningStack") && var6.getParameterCount() == 1) {
-               var6.setAccessible(true);
-               return var6.invoke(var0, var1);
+   private static Object seasoningStack(Object value, Object value2) throws Exception {
+      for (Class type = value.getClass(); type != null; type = type.getSuperclass()) {
+         for (Method method : type.getDeclaredMethods()) {
+            if (method.getName().equals("seasoningStack") && method.getParameterCount() == 1) {
+               method.setAccessible(true);
+               return method.invoke(value, value2);
             }
          }
       }
@@ -325,141 +325,141 @@ public final class SeasoningUiHelper {
       return null;
    }
 
-   private static boolean isNone(Object var0) {
-      return var0 == null || "NONE".equals(String.valueOf(var0));
+   private static boolean isNone(Object value) {
+      return value == null || "NONE".equals(String.valueOf(value));
    }
 
-   private static boolean isEmptyStack(Object var0) {
-      if (var0 == null) {
+   private static boolean isEmptyStack(Object value) {
+      if (value == null) {
          return true;
       }
 
       try {
-         Method var1 = findMethod(var0.getClass(), new String[]{"method_7960", "isEmpty"}, 0);
-         return Boolean.TRUE.equals(var1.invoke(var0));
-      } catch (Throwable var2) {
+         Method method = findMethod(value.getClass(), new String[]{"method_7960", "isEmpty"}, 0);
+         return Boolean.TRUE.equals(method.invoke(value));
+      } catch (Throwable error) {
          return true;
       }
    }
 
-   private static void drawItemTooltip(Object var0, Object var1, Object var2, int var3, int var4) throws Exception {
-      Object var5 = fieldAny(var0, "field_22793", "textRenderer");
-      Method var6 = null;
+   private static void drawItemTooltip(Object value, Object value2, Object value3, int number, int number2) throws Exception {
+      Object fieldAny = fieldAny(value, "field_22793", "textRenderer");
+      Method method = null;
 
-      for (Method var10 : var1.getClass().getMethods()) {
-         if ((var10.getName().equals("method_51446") || var10.getName().equals("drawItemTooltip")) && var10.getParameterCount() == 4) {
-            var6 = var10;
+      for (Method method2 : value2.getClass().getMethods()) {
+         if ((method2.getName().equals("method_51446") || method2.getName().equals("drawItemTooltip")) && method2.getParameterCount() == 4) {
+            method = method2;
             break;
          }
       }
 
-      if (var6 == null) {
+      if (method == null) {
          throw new NoSuchMethodException("DrawContext.drawItemTooltip");
       }
 
-      var6.invoke(var1, var5, var2, var3, var4);
+      method.invoke(value2, fieldAny, value3, number, number2);
    }
 
    private static int pulsingGoldAlpha() {
-      double var0 = System.currentTimeMillis() % 1650L / 1650.0 * Math.PI * 2.0;
-      double var2 = (Math.sin(var0) + 1.0) * 0.5;
-      int var4 = lerp(0, 255, var2);
-      return withAlpha(-15315, var4);
+      double amount = System.currentTimeMillis() % 1650L / 1650.0 * Math.PI * 2.0;
+      double value = (Math.sin(amount) + 1.0) * 0.5;
+      int lerp = lerp(0, 255, value);
+      return withAlpha(-15315, lerp);
    }
 
-   private static int lerp(int var0, int var1, double var2) {
-      return (int)Math.round(var0 + (var1 - var0) * var2);
+   private static int lerp(int number, int value, double amount) {
+      return (int)Math.round(number + (value - number) * amount);
    }
 
-   private static int withAlpha(int var0, int var1) {
-      return (var1 & 0xFF) << 24 | var0 & 16777215;
+   private static int withAlpha(int number, int value) {
+      return (value & 0xFF) << 24 | number & 16777215;
    }
 
-   private static void drawBorder(Object var0, int var1, int var2, int var3, int var4, int var5) throws Exception {
-      fill(var0, var1, var2, var1 + var3, var2 + 1, var5);
-      fill(var0, var1, var2 + var4 - 1, var1 + var3, var2 + var4, var5);
-      fill(var0, var1, var2, var1 + 1, var2 + var4, var5);
-      fill(var0, var1 + var3 - 1, var2, var1 + var3, var2 + var4, var5);
+   private static void drawBorder(Object value, int number, int number2, int value2, int number3, int value3) throws Exception {
+      fill(value, number, number2, number + value2, number2 + 1, value3);
+      fill(value, number, number2 + number3 - 1, number + value2, number2 + number3, value3);
+      fill(value, number, number2, number + 1, number2 + number3, value3);
+      fill(value, number + value2 - 1, number2, number + value2, number2 + number3, value3);
    }
 
-   private static void fill(Object var0, int var1, int var2, int var3, int var4, int var5) throws Exception {
-      Method var6 = findMethod(var0.getClass(), new String[]{"method_25294", "fill"}, 5);
-      var6.invoke(var0, var1, var2, var3, var4, var5);
+   private static void fill(Object value, int number, int number2, int value2, int number3, int value3) throws Exception {
+      Method method = findMethod(value.getClass(), new String[]{"method_25294", "fill"}, 5);
+      method.invoke(value, number, number2, value2, number3, value3);
    }
 
-   private static int widgetX(Object var0) throws Exception {
-      return ((Number)findMethod(var0.getClass(), new String[]{"method_46426", "getX"}, 0).invoke(var0)).intValue();
+   private static int widgetX(Object value) throws Exception {
+      return ((Number)findMethod(value.getClass(), new String[]{"method_46426", "getX"}, 0).invoke(value)).intValue();
    }
 
-   private static int widgetY(Object var0) throws Exception {
-      return ((Number)findMethod(var0.getClass(), new String[]{"method_46427", "getY"}, 0).invoke(var0)).intValue();
+   private static int widgetY(Object value) throws Exception {
+      return ((Number)findMethod(value.getClass(), new String[]{"method_46427", "getY"}, 0).invoke(value)).intValue();
    }
 
-   private static int widgetWidth(Object var0) throws Exception {
-      return ((Number)findMethod(var0.getClass(), new String[]{"method_25368", "getWidth"}, 0).invoke(var0)).intValue();
+   private static int widgetWidth(Object value) throws Exception {
+      return ((Number)findMethod(value.getClass(), new String[]{"method_25368", "getWidth"}, 0).invoke(value)).intValue();
    }
 
-   private static int widgetHeight(Object var0) throws Exception {
-      return ((Number)findMethod(var0.getClass(), new String[]{"method_25364", "getHeight"}, 0).invoke(var0)).intValue();
+   private static int widgetHeight(Object value) throws Exception {
+      return ((Number)findMethod(value.getClass(), new String[]{"method_25364", "getHeight"}, 0).invoke(value)).intValue();
    }
 
-   private static List<?> listField(Object var0, String var1) throws Exception {
-      return (List<?>)field(var0, var1);
+   private static List<?> listField(Object value, String text) throws Exception {
+      return (List<?>)field(value, text);
    }
 
-   private static int intField(Object var0, String var1) throws Exception {
-      return ((Number)field(var0, var1)).intValue();
+   private static int intField(Object value, String text) throws Exception {
+      return ((Number)field(value, text)).intValue();
    }
 
-   private static boolean booleanField(Object var0, String var1) throws Exception {
-      return Boolean.TRUE.equals(field(var0, var1));
+   private static boolean booleanField(Object value, String text) throws Exception {
+      return Boolean.TRUE.equals(field(value, text));
    }
 
-   private static boolean booleanFieldOrFalse(Object var0, String var1) {
+   private static boolean booleanFieldOrFalse(Object value, String text) {
       try {
-         return booleanField(var0, var1);
-      } catch (Throwable var3) {
+         return booleanField(value, text);
+      } catch (Throwable error) {
          return false;
       }
    }
 
-   private static Object field(Object var0, String var1) throws Exception {
-      return fieldAny(var0, var1);
+   private static Object field(Object value, String text) throws Exception {
+      return fieldAny(value, text);
    }
 
-   private static Object fieldAny(Object var0, String... var1) throws Exception {
-      if (var0 == null) {
+   private static Object fieldAny(Object value, String... text) throws Exception {
+      if (value == null) {
          throw new NullPointerException("object");
       }
 
-      for (Class var2 = var0.getClass(); var2 != null; var2 = var2.getSuperclass()) {
-         for (String var6 : var1) {
+      for (Class type = value.getClass(); type != null; type = type.getSuperclass()) {
+         for (String text2 : text) {
             try {
-               Field var7 = var2.getDeclaredField(var6);
-               var7.setAccessible(true);
-               return var7.get(var0);
-            } catch (NoSuchFieldException var8) {
+               Field field = type.getDeclaredField(text2);
+               field.setAccessible(true);
+               return field.get(value);
+            } catch (NoSuchFieldException error) {
             }
          }
       }
 
-      throw new NoSuchFieldException(Arrays.toString(var1));
+      throw new NoSuchFieldException(Arrays.toString(text));
    }
 
-   private static Method findMethod(Class<?> var0, String[] var1, int var2) throws Exception {
-      for (Class var3 = var0; var3 != null; var3 = var3.getSuperclass()) {
-         for (Method var7 : var3.getDeclaredMethods()) {
-            if (var7.getParameterCount() == var2) {
-               for (String var11 : var1) {
-                  if (var7.getName().equals(var11)) {
-                     var7.setAccessible(true);
-                     return var7;
+   private static Method findMethod(Class<?> type, String[] texts, int number) throws Exception {
+      for (Class value = type; value != null; value = value.getSuperclass()) {
+         for (Method method : value.getDeclaredMethods()) {
+            if (method.getParameterCount() == number) {
+               for (String text : texts) {
+                  if (method.getName().equals(text)) {
+                     method.setAccessible(true);
+                     return method;
                   }
                }
             }
          }
       }
 
-      throw new NoSuchMethodException(Arrays.toString(var1));
+      throw new NoSuchMethodException(Arrays.toString(texts));
    }
 }

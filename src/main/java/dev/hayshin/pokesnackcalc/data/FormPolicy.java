@@ -4,12 +4,12 @@ public final class FormPolicy {
    private FormPolicy() {
    }
 
-   public static boolean collapseSpawnForms(DataIndex var0, String var1) {
-      if (var0 == null) {
+   public static boolean collapseSpawnForms(DataIndex index, String text) {
+      if (index == null) {
          return false;
       }
 
-      SpeciesInfo var2 = var0.findSpecies(var1);
-      return var2 != null && "unown".equals(var2.key());
+      SpeciesInfo species = index.findSpecies(text);
+      return species != null && "unown".equals(species.key());
    }
 }

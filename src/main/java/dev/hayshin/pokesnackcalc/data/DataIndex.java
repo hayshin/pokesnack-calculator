@@ -71,40 +71,40 @@ public final class DataIndex {
    );
 
    public static DataIndex get() {
-      DataIndex var0 = DiskCacheStore.currentIndex();
-      int var1 = System.identityHashCode(var0);
-      if (var1 != AUDIT_SOURCES_RESTORED_ID) {
-         DataAuditSourceStore.restore(var0);
-         AUDIT_SOURCES_RESTORED_ID = var1;
+      DataIndex index = DiskCacheStore.currentIndex();
+      int number = System.identityHashCode(index);
+      if (number != AUDIT_SOURCES_RESTORED_ID) {
+         DataAuditSourceStore.restore(index);
+         AUDIT_SOURCES_RESTORED_ID = number;
       }
 
       if (CONTEXT_CACHE_CHECKED) {
-         return var0;
+         return index;
       }
 
-      Class<DataIndex> var3 = DataIndex.class;
+      Class<DataIndex> type = DataIndex.class;
       synchronized (DataIndex.class) {
          if (CONTEXT_CACHE_CHECKED) {
-            return var0;
+            return index;
          }
 
          CONTEXT_CACHE_CHECKED = true;
-         boolean var4 = !var0.spawns.isEmpty() && var0.spawns.stream().allMatch(var0x -> "grounded".equals(var0x.context));
-         boolean var5 = var0.spawns.stream().anyMatch(var0x -> !Double.isFinite(var0x.weight) || var0x.weight <= 0.0);
-         if (!var4 && !var5) {
-            return var0;
+         boolean flag = !index.spawns.isEmpty() && index.spawns.stream().allMatch(entry -> "grounded".equals(entry.context));
+         boolean value = index.spawns.stream().anyMatch(entry -> !Double.isFinite(entry.weight) || entry.weight <= 0.0);
+         if (!flag && !value) {
+            return index;
          }
 
          SessionDiagnostics.event(
             "legacy-context-cache",
-            var4
+            flag
                ? "All cached routes were grounded; rebuilding for Cobblemon spawnablePositionType."
                : "Cached inactive/zero-weight routes were found; rebuilding the active spawn index."
          );
          DiskCacheStore.reloadIndex();
-         DataIndex var6 = DiskCacheStore.currentIndex();
-         AUDIT_SOURCES_RESTORED_ID = System.identityHashCode(var6);
-         return var6;
+         DataIndex index2 = DiskCacheStore.currentIndex();
+         AUDIT_SOURCES_RESTORED_ID = System.identityHashCode(index2);
+         return index2;
       }
    }
 
@@ -140,97 +140,97 @@ public final class DataIndex {
       return Collections.unmodifiableList(this.excludedSpawnRoutes);
    }
 
-   public void restoreAuditCounts(int var1, int var2, Collection<String> var3) {
-      this.inactiveSpawnRuleFileCount = Math.max(0, var1);
-      this.excludedSpawnRouteCount = Math.max(0, var2);
+   public void restoreAuditCounts(int number, int value, Collection<String> texts) {
+      this.inactiveSpawnRuleFileCount = Math.max(0, number);
+      this.excludedSpawnRouteCount = Math.max(0, value);
       this.excludedSpawnRoutes.clear();
-      if (var3 != null) {
-         this.excludedSpawnRoutes.addAll(var3);
+      if (texts != null) {
+         this.excludedSpawnRoutes.addAll(texts);
       }
    }
 
    public List<SpeciesInfo> uniqueSpecies() {
-      Map<String, SpeciesInfo> var1 = new LinkedHashMap<>();
+      Map<String, SpeciesInfo> speciesByKey = new LinkedHashMap<>();
 
-      for (SpeciesInfo var3 : this.species.values()) {
-         var1.putIfAbsent(var3.key(), var3);
+      for (SpeciesInfo value : this.species.values()) {
+         speciesByKey.putIfAbsent(value.key(), value);
       }
 
-      return var1.values().stream().sorted(Comparator.comparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER)).toList();
+      return speciesByKey.values().stream().sorted(Comparator.comparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER)).toList();
    }
 
    public List<SpeciesInfo> browserSpecies() {
-      List<SpeciesInfo> var1 = this.browserSpecies;
-      if (var1 != null) {
-         return var1;
+      List<SpeciesInfo> value = this.browserSpecies;
+      if (value != null) {
+         return value;
       }
 
       synchronized (this) {
-         var1 = this.browserSpecies;
-         if (var1 == null) {
-            Map<String, SpeciesInfo> var3 = new LinkedHashMap<>();
+         value = this.browserSpecies;
+         if (value == null) {
+            Map<String, SpeciesInfo> speciesByKey = new LinkedHashMap<>();
 
-            for (SpawnEntry var5 : this.spawns) {
-               SpeciesInfo var6 = this.findSpecies(var5.speciesKey);
-               if (var6 != null) {
-                  var3.putIfAbsent(var6.key(), var6);
+            for (SpawnEntry entry : this.spawns) {
+               SpeciesInfo species2 = this.findSpecies(entry.speciesKey);
+               if (species2 != null) {
+                  speciesByKey.putIfAbsent(species2.key(), species2);
                }
             }
 
-            var1 = var3.values().stream().sorted(Comparator.comparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER)).toList();
-            this.browserSpecies = var1;
+            value = speciesByKey.values().stream().sorted(Comparator.comparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER)).toList();
+            this.browserSpecies = value;
          }
 
-         return var1;
+         return value;
       }
    }
 
-   public SpeciesInfo findSpecies(String var1) {
-      String var2 = SpeciesInfo.normalize(var1);
-      SpeciesInfo var3 = this.species.get(var2);
-      if (var3 != null) {
-         return var3;
+   public SpeciesInfo findSpecies(String text) {
+      String normalize = SpeciesInfo.normalize(text);
+      SpeciesInfo value = this.species.get(normalize);
+      if (value != null) {
+         return value;
       }
 
-      for (SpeciesInfo var5 : this.species.values()) {
-         if (SpeciesInfo.normalize(var5.displayName()).equals(var2)) {
-            return var5;
+      for (SpeciesInfo species2 : this.species.values()) {
+         if (SpeciesInfo.normalize(species2.displayName()).equals(normalize)) {
+            return species2;
          }
       }
 
       return null;
    }
 
-   public List<SpawnEntry> spawnsForSpecies(String var1) {
-      SpeciesInfo var2 = this.findSpecies(var1);
-      return var2 == null ? List.of() : this.spawns.stream().filter(var2x -> {
-         if (var2x.speciesKey.equals(var2.key())) {
+   public List<SpawnEntry> spawnsForSpecies(String text) {
+      SpeciesInfo value = this.findSpecies(text);
+      return value == null ? List.of() : this.spawns.stream().filter(entry -> {
+         if (entry.speciesKey.equals(value.key())) {
             return true;
          }
 
-         SpeciesInfo var3 = this.findSpecies(var2x.speciesKey);
-         return var3 != null && var3.key().equals(var2.key());
+         SpeciesInfo species2 = this.findSpecies(entry.speciesKey);
+         return species2 != null && species2.key().equals(value.key());
       }).toList();
    }
 
-   public List<SpawnEntry> spawnsForSpecies(String var1, String var2) {
-      if (FormPolicy.collapseSpawnForms(this, var1)) {
-         return this.spawnsForSpecies(var1);
+   public List<SpawnEntry> spawnsForSpecies(String text, String value) {
+      if (FormPolicy.collapseSpawnForms(this, text)) {
+         return this.spawnsForSpecies(text);
       } else {
-         List<SpawnEntry> var3 = this.spawnsForSpecies(var1);
-         if (var2 != null && !var2.isBlank()) {
-            SpeciesInfo var4 = this.findSpecies(var1);
-            String var5 = var2.trim().toLowerCase(Locale.ROOT);
-            return var3.stream().filter(var2x -> var5.equals(spawnVariant(var4, var2x.pokemonExpression).key())).toList();
+         List<SpawnEntry> spawnsForSpecies = this.spawnsForSpecies(text);
+         if (value != null && !value.isBlank()) {
+            SpeciesInfo species2 = this.findSpecies(text);
+            String lower = value.trim().toLowerCase(Locale.ROOT);
+            return spawnsForSpecies.stream().filter(entry -> lower.equals(spawnVariant(species2, entry.pokemonExpression).key())).toList();
          } else {
-            return var3;
+            return spawnsForSpecies;
          }
       }
    }
 
-   public List<DataIndex.FormSpawnOption> spawnFormOptions(String var1) {
-      SpeciesInfo var2 = this.findSpecies(var1);
-      return var2 != null && !FormPolicy.collapseSpawnForms(this, var2.key()) ? this.cachedSpawnFormOptions().getOrDefault(var2.key(), List.of()) : List.of();
+   public List<DataIndex.FormSpawnOption> spawnFormOptions(String text) {
+      SpeciesInfo value = this.findSpecies(text);
+      return value != null && !FormPolicy.collapseSpawnForms(this, value.key()) ? this.cachedSpawnFormOptions().getOrDefault(value.key(), List.of()) : List.of();
    }
 
    public Set<String> selectableSpawnFormSpeciesKeys() {
@@ -238,86 +238,86 @@ public final class DataIndex {
    }
 
    private Map<String, List<DataIndex.FormSpawnOption>> cachedSpawnFormOptions() {
-      Map<String, List<DataIndex.FormSpawnOption>> var1 = this.spawnFormOptionsBySpecies;
-      if (var1 != null) {
-         return var1;
+      Map<String, List<DataIndex.FormSpawnOption>> formSpawnOptionsByKey = this.spawnFormOptionsBySpecies;
+      if (formSpawnOptionsByKey != null) {
+         return formSpawnOptionsByKey;
       }
 
       synchronized (this) {
-         var1 = this.spawnFormOptionsBySpecies;
-         if (var1 != null) {
-            return var1;
+         formSpawnOptionsByKey = this.spawnFormOptionsBySpecies;
+         if (formSpawnOptionsByKey != null) {
+            return formSpawnOptionsByKey;
          }
 
-         Map<String, LinkedHashMap<String, String>> var5 = new LinkedHashMap<>();
+         Map<String, LinkedHashMap<String, String>> textByKeyByKey = new LinkedHashMap<>();
 
-         for (SpawnEntry var7 : this.spawns) {
-            SpeciesInfo var8 = this.findSpecies(var7.speciesKey);
-            if (var8 != null && !FormPolicy.collapseSpawnForms(this, var8.key())) {
-               DataIndex.SpawnVariant var4 = spawnVariant(var8, var7.pokemonExpression);
-               var5.computeIfAbsent(var8.key(), var0 -> new LinkedHashMap<>()).putIfAbsent(var4.key(), var4.label());
+         for (SpawnEntry entry : this.spawns) {
+            SpeciesInfo species2 = this.findSpecies(entry.speciesKey);
+            if (species2 != null && !FormPolicy.collapseSpawnForms(this, species2.key())) {
+               DataIndex.SpawnVariant spawnVariant = spawnVariant(species2, entry.pokemonExpression);
+               textByKeyByKey.computeIfAbsent(species2.key(), item -> new LinkedHashMap<>()).putIfAbsent(spawnVariant.key(), spawnVariant.label());
             }
          }
 
-         Map<String, List<DataIndex.FormSpawnOption>> var16 = new LinkedHashMap<>();
+         Map<String, List<DataIndex.FormSpawnOption>> value = new LinkedHashMap<>();
 
-         for (Entry<String, LinkedHashMap<String, String>> var18 : var5.entrySet()) {
-            LinkedHashMap<String, String> var15 = var18.getValue();
-            if (var15.size() != 1 || !var15.containsKey("__base__")) {
-               Map<String, String> var9 = var15;
-               List<DataIndex.FormSpawnOption> var10 = var9.entrySet()
+         for (Entry<String, LinkedHashMap<String, String>> entry : textByKeyByKey.entrySet()) {
+            LinkedHashMap<String, String> textByKey = entry.getValue();
+            if (textByKey.size() != 1 || !textByKey.containsKey("__base__")) {
+               Map<String, String> textByKey2 = textByKey;
+               List<DataIndex.FormSpawnOption> formSpawnOptions = textByKey2.entrySet()
                   .stream()
-                  .map(var0 -> new DataIndex.FormSpawnOption(var0.getKey(), var0.getValue()))
+                  .map(item -> new DataIndex.FormSpawnOption(item.getKey(), item.getValue()))
                   .sorted(
-                     Comparator.<DataIndex.FormSpawnOption, Boolean>comparing(var0 -> !"__base__".equals(var0.key()))
+                     Comparator.<DataIndex.FormSpawnOption, Boolean>comparing(item -> !"__base__".equals(item.key()))
                         .thenComparing(DataIndex.FormSpawnOption::label, String.CASE_INSENSITIVE_ORDER)
                   )
                   .toList();
-               var16.put(var18.getKey(), var10);
+               value.put(entry.getKey(), formSpawnOptions);
             }
          }
 
-         this.spawnFormOptionsBySpecies = var1 = Collections.unmodifiableMap(var16);
-         return var1;
+         this.spawnFormOptionsBySpecies = formSpawnOptionsByKey = Collections.unmodifiableMap(value);
+         return formSpawnOptionsByKey;
       }
    }
 
-   private static DataIndex.SpawnVariant spawnVariant(SpeciesInfo var0, String var1) {
-      if (var1 != null && !var1.isBlank()) {
-         String[] var6 = var1.trim().split("\\s+");
-         if (var6.length <= 1) {
+   private static DataIndex.SpawnVariant spawnVariant(SpeciesInfo value, String text) {
+      if (text != null && !text.isBlank()) {
+         String[] parts = text.trim().split("\\s+");
+         if (parts.length <= 1) {
             return new DataIndex.SpawnVariant("__base__", "Base form");
          }
 
-         List<String> var7 = new ArrayList<>();
-         List<String> var8 = new ArrayList<>();
+         List<String> texts = new ArrayList<>();
+         List<String> texts2 = new ArrayList<>();
 
-         for (int var9 = 1; var9 < var6.length; var9++) {
-            String var5 = cleanPropertyToken(var6[var9]);
-            if (!var5.isBlank()) {
-               int var10 = var5.indexOf(61);
-               if (var10 < 0) {
-                  if (!NON_FORM_POKEMON_PROPERTIES.contains(SpeciesInfo.normalize(var5))) {
-                     String var19 = simplifyVariantAtom(var5);
-                     if (!var19.isBlank() && !var7.contains(var19)) {
-                        var7.add(var19);
+         for (int i = 1; i < parts.length; i++) {
+            String cleanPropertyToken = cleanPropertyToken(parts[i]);
+            if (!cleanPropertyToken.isBlank()) {
+               int index = cleanPropertyToken.indexOf(61);
+               if (index < 0) {
+                  if (!NON_FORM_POKEMON_PROPERTIES.contains(SpeciesInfo.normalize(cleanPropertyToken))) {
+                     String simplifyVariantAtom = simplifyVariantAtom(cleanPropertyToken);
+                     if (!simplifyVariantAtom.isBlank() && !texts.contains(simplifyVariantAtom)) {
+                        texts.add(simplifyVariantAtom);
                      }
 
-                     String var17;
-                     if (!(var17 = prettyVariantWord(var5)).isBlank() && !var8.contains(var17)) {
-                        var8.add(var17);
+                     String value3;
+                     if (!(value3 = prettyVariantWord(cleanPropertyToken)).isBlank() && !texts2.contains(value3)) {
+                        texts2.add(value3);
                      }
                   }
                } else {
-                  String var4 = var5.substring(0, var10);
-                  String var3 = var5.substring(var10 + 1);
-                  String var11 = SpeciesInfo.normalize(var4);
-                  if (!var11.isBlank() && !NON_FORM_POKEMON_PROPERTIES.contains(var11)) {
-                     for (String var15 : var3.split("[,;|]+")) {
-                        addPropertyAtoms(var7, var4, var15);
-                        String var16 = friendlyPropertyLabel(var4, var15);
-                        if (!var16.isBlank() && !var8.contains(var16)) {
-                           var8.add(var16);
+                  String part = cleanPropertyToken.substring(0, index);
+                  String part2 = cleanPropertyToken.substring(index + 1);
+                  String normalize = SpeciesInfo.normalize(part);
+                  if (!normalize.isBlank() && !NON_FORM_POKEMON_PROPERTIES.contains(normalize)) {
+                     for (String value3 : part2.split("[,;|]+")) {
+                        addPropertyAtoms(texts, part, value3);
+                        String friendlyPropertyLabel = friendlyPropertyLabel(part, value3);
+                        if (!friendlyPropertyLabel.isBlank() && !texts2.contains(friendlyPropertyLabel)) {
+                           texts2.add(friendlyPropertyLabel);
                         }
                      }
                   }
@@ -325,89 +325,89 @@ public final class DataIndex {
             }
          }
 
-         if (var7.isEmpty()) {
+         if (texts.isEmpty()) {
             return new DataIndex.SpawnVariant("__base__", "Base form");
          }
 
-         List<String> var22 = var7.stream().filter(var0x -> !var0x.isBlank()).distinct().sorted().toList();
-         String var21 = "route:" + String.join("+", var22);
-         if (var0 != null && "minior".equals(var0.key())) {
-            if (var8.size() >= 2 && "Core".equalsIgnoreCase((String)var8.get(0))) {
-               return new DataIndex.SpawnVariant(var21, (String)var8.get(1) + " Core");
+         List<String> value2 = texts.stream().filter(item -> !item.isBlank()).distinct().sorted().toList();
+         String text2 = "route:" + String.join("+", value2);
+         if (value != null && "minior".equals(value.key())) {
+            if (texts2.size() >= 2 && "Core".equalsIgnoreCase((String)texts2.get(0))) {
+               return new DataIndex.SpawnVariant(text2, (String)texts2.get(1) + " Core");
             }
 
-            if (!var8.isEmpty()) {
-               return new DataIndex.SpawnVariant(var21, String.join(" • ", var8));
+            if (!texts2.isEmpty()) {
+               return new DataIndex.SpawnVariant(text2, String.join(" • ", texts2));
             }
          }
 
-         SpeciesInfo.FormInfo var2;
-         String var20;
-         if ((var2 = bestMatchingForm(var0, var22, var1)) != null) {
-            String var18 = var2.name() == null ? "" : var2.name().trim();
-            var20 = var18.isBlank() ? friendlyAtomsLabel(var2.aspects()) : var18;
+         SpeciesInfo.FormInfo formInfo;
+         String text3;
+         if ((formInfo = bestMatchingForm(value, value2, text)) != null) {
+            String value3 = formInfo.name() == null ? "" : formInfo.name().trim();
+            text3 = value3.isBlank() ? friendlyAtomsLabel(formInfo.aspects()) : value3;
          } else {
-            var20 = var8.isEmpty() ? friendlyAtomsLabel(var22) : String.join(" • ", var8);
+            text3 = texts2.isEmpty() ? friendlyAtomsLabel(value2) : String.join(" • ", texts2);
          }
 
-         return new DataIndex.SpawnVariant(var21, var20);
+         return new DataIndex.SpawnVariant(text2, text3);
       } else {
          return new DataIndex.SpawnVariant("__base__", "Base form");
       }
    }
 
-   private static SpeciesInfo.FormInfo bestMatchingForm(SpeciesInfo var0, List<String> var1, String var2) {
-      if (var0 != null && !var0.forms().isEmpty()) {
-         SpeciesInfo.FormInfo var3 = null;
-         int var4 = -1;
-         String var5 = simplifyVariantAtom(var2);
+   private static SpeciesInfo.FormInfo bestMatchingForm(SpeciesInfo value, List<String> texts, String text) {
+      if (value != null && !value.forms().isEmpty()) {
+         SpeciesInfo.FormInfo formInfo = null;
+         int number = -1;
+         String simplifyVariantAtom = simplifyVariantAtom(text);
 
-         for (SpeciesInfo.FormInfo var7 : var0.forms()) {
-            List<String> var10 = var7.aspects();
-            int var8;
-            boolean var9;
-            if (!var10.isEmpty()) {
-               var9 = true;
-               var8 = 0;
+         for (SpeciesInfo.FormInfo formInfo2 : value.forms()) {
+            List<String> aspects = formInfo2.aspects();
+            int number2;
+            boolean flag;
+            if (!aspects.isEmpty()) {
+               flag = true;
+               number2 = 0;
 
-               for (String var12 : var10) {
-                  if (!variantAspectMatches(var12, var1, var5)) {
-                     var9 = false;
+               for (String text2 : aspects) {
+                  if (!variantAspectMatches(text2, texts, simplifyVariantAtom)) {
+                     flag = false;
                      break;
                   }
 
-                  var8++;
+                  number2++;
                }
             } else {
-               String var11 = simplifyVariantAtom(var7.name());
-               var9 = !var11.isBlank() && (var5.contains(var11) || var1.stream().anyMatch(var1x -> variantsEquivalent(var1x, var11)));
-               var8 = var9 ? 1 : 0;
+               String simplifyVariantAtom2 = simplifyVariantAtom(formInfo2.name());
+               flag = !simplifyVariantAtom2.isBlank() && (simplifyVariantAtom.contains(simplifyVariantAtom2) || texts.stream().anyMatch(item -> variantsEquivalent(item, simplifyVariantAtom2)));
+               number2 = flag ? 1 : 0;
             }
 
-            if (var9 && var8 > var4) {
-               var3 = var7;
-               var4 = var8;
+            if (flag && number2 > number) {
+               formInfo = formInfo2;
+               number = number2;
             }
          }
 
-         return var3;
+         return formInfo;
       } else {
          return null;
       }
    }
 
-   private static boolean variantAspectMatches(String var0, List<String> var1, String var2) {
-      String var3 = simplifyVariantAtom(var0);
-      if (var3.isBlank()) {
+   private static boolean variantAspectMatches(String text, List<String> texts, String value) {
+      String simplifyVariantAtom = simplifyVariantAtom(text);
+      if (simplifyVariantAtom.isBlank()) {
          return false;
       }
 
-      if (var2.contains(var3)) {
+      if (value.contains(simplifyVariantAtom)) {
          return true;
       }
 
-      for (String var5 : var1) {
-         if (variantsEquivalent(var5, var3)) {
+      for (String text2 : texts) {
+         if (variantsEquivalent(text2, simplifyVariantAtom)) {
             return true;
          }
       }
@@ -415,163 +415,163 @@ public final class DataIndex {
       return false;
    }
 
-   private static boolean variantsEquivalent(String var0, String var1) {
-      String var2 = simplifyVariantAtom(var0);
-      String var3 = simplifyVariantAtom(var1);
-      return !var2.isBlank() && !var3.isBlank() && (var2.equals(var3) || var2.contains(var3) || var3.contains(var2));
+   private static boolean variantsEquivalent(String text, String value) {
+      String simplifyVariantAtom = simplifyVariantAtom(text);
+      String simplifyVariantAtom2 = simplifyVariantAtom(value);
+      return !simplifyVariantAtom.isBlank() && !simplifyVariantAtom2.isBlank() && (simplifyVariantAtom.equals(simplifyVariantAtom2) || simplifyVariantAtom.contains(simplifyVariantAtom2) || simplifyVariantAtom2.contains(simplifyVariantAtom));
    }
 
-   private static void addPropertyAtoms(List<String> var0, String var1, String var2) {
-      String var3 = var1 == null ? "" : var1.toLowerCase(Locale.ROOT).replace('-', '_');
-      String var4 = var2 == null ? "" : var2.toLowerCase(Locale.ROOT).replaceAll("[\\[\\]{}()\"']", "");
-      String var5 = simplifyVariantAtom(var4);
-      if (!var5.isBlank()) {
-         addAtom(var0, var5);
-         String[] var6 = var3.split("[_-]+");
+   private static void addPropertyAtoms(List<String> texts, String text, String value) {
+      String text2 = text == null ? "" : text.toLowerCase(Locale.ROOT).replace('-', '_');
+      String value2 = value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[\\[\\]{}()\"']", "");
+      String simplifyVariantAtom = simplifyVariantAtom(value2);
+      if (!simplifyVariantAtom.isBlank()) {
+         addAtom(texts, simplifyVariantAtom);
+         String[] parts = text2.split("[_-]+");
 
-         for (String var10 : var6) {
-            String var11 = singularize(SpeciesInfo.normalize(var10));
-            if (!var11.isBlank()) {
-               addAtom(var0, simplifyVariantAtom(var4 + var11));
-               addAtom(var0, simplifyVariantAtom(var11 + var4));
+         for (String text3 : parts) {
+            String singularize2 = singularize(SpeciesInfo.normalize(text3));
+            if (!singularize2.isBlank()) {
+               addAtom(texts, simplifyVariantAtom(value2 + singularize2));
+               addAtom(texts, simplifyVariantAtom(singularize2 + value2));
             }
          }
 
-         String var12 = singularize(SpeciesInfo.normalize(var3));
-         if (!var12.isBlank()) {
-            addAtom(var0, simplifyVariantAtom(var12 + var4));
+         String singularize = singularize(SpeciesInfo.normalize(text2));
+         if (!singularize.isBlank()) {
+            addAtom(texts, simplifyVariantAtom(singularize + value2));
          }
 
-         if (var3.contains("breed")) {
-            addAtom(var0, simplifyVariantAtom(var4 + "breed"));
+         if (text2.contains("breed")) {
+            addAtom(texts, simplifyVariantAtom(value2 + "breed"));
          }
 
-         if (var3.contains("flower")) {
-            addAtom(var0, simplifyVariantAtom(var4 + "flower"));
+         if (text2.contains("flower")) {
+            addAtom(texts, simplifyVariantAtom(value2 + "flower"));
          }
 
-         if (var3.contains("sea")) {
-            addAtom(var0, simplifyVariantAtom(var4 + "sea"));
+         if (text2.contains("sea")) {
+            addAtom(texts, simplifyVariantAtom(value2 + "sea"));
          }
 
-         if (var3.contains("season")) {
-            addAtom(var0, simplifyVariantAtom(var4 + "season"));
+         if (text2.contains("season")) {
+            addAtom(texts, simplifyVariantAtom(value2 + "season"));
          }
 
-         if (var3.contains("segment")) {
-            addAtom(var0, simplifyVariantAtom(var4 + "segment"));
+         if (text2.contains("segment")) {
+            addAtom(texts, simplifyVariantAtom(value2 + "segment"));
          }
 
-         if (var3.contains("family")) {
-            addAtom(var0, simplifyVariantAtom("family" + var4));
+         if (text2.contains("family")) {
+            addAtom(texts, simplifyVariantAtom("family" + value2));
          }
       }
    }
 
-   private static void addAtom(List<String> var0, String var1) {
-      if (var1 != null && !var1.isBlank() && !var0.contains(var1)) {
-         var0.add(var1);
+   private static void addAtom(List<String> texts, String text) {
+      if (text != null && !text.isBlank() && !texts.contains(text)) {
+         texts.add(text);
       }
    }
 
-   private static String cleanPropertyToken(String var0) {
-      return var0 == null ? "" : var0.trim().replaceAll("^[,;]+|[,;]+$", "");
+   private static String cleanPropertyToken(String text) {
+      return text == null ? "" : text.trim().replaceAll("^[,;]+|[,;]+$", "");
    }
 
-   private static String singularize(String var0) {
-      if (var0 == null) {
+   private static String singularize(String text) {
+      if (text == null) {
          return "";
-      } else if (var0.endsWith("ies") && var0.length() > 3) {
-         return var0.substring(0, var0.length() - 3) + "y";
+      } else if (text.endsWith("ies") && text.length() > 3) {
+         return text.substring(0, text.length() - 3) + "y";
       } else {
-         return var0.endsWith("s") && var0.length() > 3 ? var0.substring(0, var0.length() - 1) : var0;
+         return text.endsWith("s") && text.length() > 3 ? text.substring(0, text.length() - 1) : text;
       }
    }
 
-   private static String simplifyVariantAtom(String var0) {
-      String var1 = SpeciesInfo.normalize(var0);
-      var1 = var1.replace("hisuian", "hisui").replace("alolan", "alola").replace("galarian", "galar").replace("paldean", "paldea");
-      var1 = var1.replace("flowercolour", "flowercolor");
+   private static String simplifyVariantAtom(String text) {
+      String normalize = SpeciesInfo.normalize(text);
+      normalize = normalize.replace("hisuian", "hisui").replace("alolan", "alola").replace("galarian", "galar").replace("paldean", "paldea");
+      normalize = normalize.replace("flowercolour", "flowercolor");
 
-      for (String var3 : List.of("form", "variant", "aspect", "mode", "style", "pattern", "colour", "color", "of")) {
-         var1 = var1.replace(var3, "");
+      for (String value : List.of("form", "variant", "aspect", "mode", "style", "pattern", "colour", "color", "of")) {
+         normalize = normalize.replace(value, "");
       }
 
-      return var1;
+      return normalize;
    }
 
-   private static String friendlyPropertyLabel(String var0, String var1) {
-      String var2 = var0 == null ? "" : var0.toLowerCase(Locale.ROOT).replace('-', '_');
-      String var3 = var1 == null ? "" : var1.replaceAll("[\\[\\]{}()\"']", "");
-      if (var3.isBlank()) {
+   private static String friendlyPropertyLabel(String text, String value) {
+      String text2 = text == null ? "" : text.toLowerCase(Locale.ROOT).replace('-', '_');
+      String value2 = value == null ? "" : value.replaceAll("[\\[\\]{}()\"']", "");
+      if (value2.isBlank()) {
          return "";
       }
 
-      String var5 = SpeciesInfo.normalize(var2);
-      if ("true".equalsIgnoreCase(var3)) {
-         if (var5.contains("whiscashnero")) {
+      String normalize = SpeciesInfo.normalize(text2);
+      if ("true".equalsIgnoreCase(value2)) {
+         if (normalize.contains("whiscashnero")) {
             return "Nero";
          }
 
-         if (var5.contains("wooperheart")) {
+         if (normalize.contains("wooperheart")) {
             return "Heart";
          }
       }
 
-      if (var2.contains("breed")) {
-         return prettyForm(var3) + " Breed";
-      } else if (var2.contains("flower")) {
-         return prettyForm(var3) + " Flower";
-      } else if (var2.contains("sea")) {
-         return prettyForm(var3) + " Sea";
-      } else if (var2.contains("season")) {
-         return prettyForm(var3);
-      } else if (var2.contains("gender")) {
-         return prettyForm(var3);
-      } else if (var2.contains("segment")) {
-         return prettyForm(var3) + " Segment";
+      if (text2.contains("breed")) {
+         return prettyForm(value2) + " Breed";
+      } else if (text2.contains("flower")) {
+         return prettyForm(value2) + " Flower";
+      } else if (text2.contains("sea")) {
+         return prettyForm(value2) + " Sea";
+      } else if (text2.contains("season")) {
+         return prettyForm(value2);
+      } else if (text2.contains("gender")) {
+         return prettyForm(value2);
+      } else if (text2.contains("segment")) {
+         return prettyForm(value2) + " Segment";
       } else {
-         return var2.contains("family") ? "Family " + prettyForm(var3) : prettyForm(var3);
+         return text2.contains("family") ? "Family " + prettyForm(value2) : prettyForm(value2);
       }
    }
 
-   private static String prettyVariantWord(String var0) {
-      String var1 = var0 == null ? "" : var0.trim();
-      if (var1.equalsIgnoreCase("hisuian") || var1.equalsIgnoreCase("hisui")) {
+   private static String prettyVariantWord(String text) {
+      String value = text == null ? "" : text.trim();
+      if (value.equalsIgnoreCase("hisuian") || value.equalsIgnoreCase("hisui")) {
          return "Hisuian";
-      } else if (var1.equalsIgnoreCase("alolan") || var1.equalsIgnoreCase("alola")) {
+      } else if (value.equalsIgnoreCase("alolan") || value.equalsIgnoreCase("alola")) {
          return "Alolan";
-      } else if (var1.equalsIgnoreCase("galarian") || var1.equalsIgnoreCase("galar")) {
+      } else if (value.equalsIgnoreCase("galarian") || value.equalsIgnoreCase("galar")) {
          return "Galarian";
       } else {
-         return !var1.equalsIgnoreCase("paldean") && !var1.equalsIgnoreCase("paldea") ? prettyForm(var1) : "Paldean";
+         return !value.equalsIgnoreCase("paldean") && !value.equalsIgnoreCase("paldea") ? prettyForm(value) : "Paldean";
       }
    }
 
-   private static String friendlyAtomsLabel(Collection<String> var0) {
-      return var0 != null && !var0.isEmpty() ? var0.stream().map(DataIndex::prettyVariantWord).distinct().collect(Collectors.joining(" • ")) : "Form";
+   private static String friendlyAtomsLabel(Collection<String> texts) {
+      return texts != null && !texts.isEmpty() ? texts.stream().map(DataIndex::prettyVariantWord).distinct().collect(Collectors.joining(" • ")) : "Form";
    }
 
-   private static String prettyForm(String var0) {
-      if (var0 != null && !var0.isBlank()) {
-         String var1 = var0.replace('_', ' ').replace('-', ' ');
-         StringBuilder var2 = new StringBuilder();
-         boolean var3 = true;
+   private static String prettyForm(String text) {
+      if (text != null && !text.isBlank()) {
+         String value = text.replace('_', ' ').replace('-', ' ');
+         StringBuilder builder = new StringBuilder();
+         boolean flag = true;
 
-         for (char var7 : var1.toCharArray()) {
-            if (var3 && Character.isLetter(var7)) {
-               var2.append(Character.toUpperCase(var7));
-               var3 = false;
+         for (char character : value.toCharArray()) {
+            if (flag && Character.isLetter(character)) {
+               builder.append(Character.toUpperCase(character));
+               flag = false;
             } else {
-               var2.append(var7);
+               builder.append(character);
             }
 
-            if (var7 == ' ') {
-               var3 = true;
+            if (character == ' ') {
+               flag = true;
             }
          }
 
-         return var2.toString();
+         return builder.toString();
       } else {
          return "Form";
       }
@@ -594,329 +594,329 @@ public final class DataIndex {
    }
 
    private static DataIndex load() {
-      DataIndex var0 = new DataIndex();
-      LinkedHashMap<String, DataIndex.ResourceJson> var1 = new LinkedHashMap<>();
+      DataIndex index = new DataIndex();
+      LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey = new LinkedHashMap<>();
 
-      for (ModContainer var3 : FabricLoader.getInstance().getAllMods()) {
-         Optional<Path> var4 = var3.findPath("data");
-         if (!var4.isEmpty()) {
-            scanDataRoot((Path)var4.get(), var1, var0.warnings, "mod " + var3.getMetadata().getId());
+      for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+         Optional<Path> optionalPath = mod.findPath("data");
+         if (!optionalPath.isEmpty()) {
+            scanDataRoot((Path)optionalPath.get(), resourceByKey, index.warnings, "mod " + mod.getMetadata().getId());
          }
       }
 
-      Path var13 = FabricLoader.getInstance().getGameDir();
-      Set<Path> var14 = new LinkedHashSet<>();
-      int var15 = var1.size();
-      int var5 = scanEnabledResourcePacks(var13, var1, var0.warnings, var14);
-      int var6 = Math.max(0, var1.size() - var15);
-      var0.warnings
+      Path gameDir = FabricLoader.getInstance().getGameDir();
+      Set<Path> paths = new LinkedHashSet<>();
+      int size = resourceByKey.size();
+      int scanEnabledResourcePacks = scanEnabledResourcePacks(gameDir, resourceByKey, index.warnings, paths);
+      int max = Math.max(0, resourceByKey.size() - size);
+      index.warnings
          .add(
-            var5 > 0
-               ? "Loaded active combined pack data from " + var5 + " enabled resource pack(s) (" + var6 + " effective resource(s))."
+            scanEnabledResourcePacks > 0
+               ? "Loaded active combined pack data from " + scanEnabledResourcePacks + " enabled resource pack(s) (" + max + " effective resource(s))."
                : "No enabled combined resource-pack data source was found; using mod/datapack data only."
          );
-      scanConfiguredDatapackLocation(var13.resolve("datapacks"), var1, var0.warnings, var14);
-      scanConfiguredDatapackLocation(var13.resolve("global_packs").resolve("required_data"), var1, var0.warnings, var14);
-      scanConfiguredDatapackLocation(var13.resolve("global_packs").resolve("optional_data"), var1, var0.warnings, var14);
-      scanGlobalPacksConfig(var13, var1, var0.warnings, var14);
-      var0.parseResources(var1);
-      DataAuditSourceStore.save(var0);
-      return var0;
+      scanConfiguredDatapackLocation(gameDir.resolve("datapacks"), resourceByKey, index.warnings, paths);
+      scanConfiguredDatapackLocation(gameDir.resolve("global_packs").resolve("required_data"), resourceByKey, index.warnings, paths);
+      scanConfiguredDatapackLocation(gameDir.resolve("global_packs").resolve("optional_data"), resourceByKey, index.warnings, paths);
+      scanGlobalPacksConfig(gameDir, resourceByKey, index.warnings, paths);
+      index.parseResources(resourceByKey);
+      DataAuditSourceStore.save(index);
+      return index;
    }
 
-   private void parseResources(LinkedHashMap<String, DataIndex.ResourceJson> var1) {
-      DataIndex var0 = this;
-      Map<String, DataIndex.SpawnPreset> var7 = new HashMap<>();
+   private void parseResources(LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey) {
+      DataIndex index = this;
+      Map<String, DataIndex.SpawnPreset> spawnPresetByKey = new HashMap<>();
 
-      for (Entry<String, DataIndex.ResourceJson> var9 : var1.entrySet()) {
-         DataIndex.ResourceJson var10 = var9.getValue();
-         switch (var10.category) {
+      for (Entry<String, DataIndex.ResourceJson> entry : resourceByKey.entrySet()) {
+         DataIndex.ResourceJson value = entry.getValue();
+         switch (value.category) {
             case "species":
-               var0.parseSpecies(var10);
+               index.parseSpecies(value);
                break;
             case "spawn_detail_presets":
-               var0.parsePreset(var9.getKey(), var10, var7);
+               index.parsePreset(entry.getKey(), value, spawnPresetByKey);
                break;
             case "spawn_rules":
-               if (isEnabled(var10.json) && var0.modsSatisfied(var10.json)) {
-                  var0.spawnRuleFileCount++;
+               if (isEnabled(value.json) && index.modsSatisfied(value.json)) {
+                  index.spawnRuleFileCount++;
                } else {
-                  var0.inactiveSpawnRuleFileCount++;
+                  index.inactiveSpawnRuleFileCount++;
                }
          }
       }
 
-      for (DataIndex.ResourceJson var18 : var1.values()) {
-         if (var18.category.equals("species_additions")) {
-            var0.parseSpeciesAddition(var18);
+      for (DataIndex.ResourceJson resource : resourceByKey.values()) {
+         if (resource.category.equals("species_additions")) {
+            index.parseSpeciesAddition(resource);
          }
       }
 
-      for (DataIndex.ResourceJson var19 : var1.values()) {
-         if (var19.category.equals("spawn_pool_world")) {
-            var0.parseSpawnPool(var19, var7);
+      for (DataIndex.ResourceJson resource : resourceByKey.values()) {
+         if (resource.category.equals("spawn_pool_world")) {
+            index.parseSpawnPool(resource, spawnPresetByKey);
          }
       }
 
-      var0.warnings.add("Loaded " + var0.uniqueSpecies().size() + " Pokémon and " + var0.spawns.size() + " world spawn entries.");
-      if (var0.spawnRuleFileCount > 0) {
-         var0.warnings.add(var0.spawnRuleFileCount + " spawn-rule file(s) detected; arbitrary MoLang spawn-rule effects are still not evaluated.");
+      index.warnings.add("Loaded " + index.uniqueSpecies().size() + " Pokémon and " + index.spawns.size() + " world spawn entries.");
+      if (index.spawnRuleFileCount > 0) {
+         index.warnings.add(index.spawnRuleFileCount + " spawn-rule file(s) detected; arbitrary MoLang spawn-rule effects are still not evaluated.");
       }
 
-      if (var0.excludedSpawnRouteCount > 0) {
-         var0.warnings.add("Ignored " + var0.excludedSpawnRouteCount + " inactive spawn route(s), including disabled pools and non-positive weights.");
+      if (index.excludedSpawnRouteCount > 0) {
+         index.warnings.add("Ignored " + index.excludedSpawnRouteCount + " inactive spawn route(s), including disabled pools and non-positive weights.");
       }
    }
 
-   private static int scanEnabledResourcePacks(Path var0, LinkedHashMap<String, DataIndex.ResourceJson> var1, List<String> var2, Set<Path> var3) {
-      Path var4 = var0.resolve("resourcepacks");
-      Path var5 = var0.resolve("options.txt");
-      if (!Files.isDirectory(var4)) {
+   private static int scanEnabledResourcePacks(Path value, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> texts, Set<Path> paths) {
+      Path path2 = value.resolve("resourcepacks");
+      Path value2 = value.resolve("options.txt");
+      if (!Files.isDirectory(path2)) {
          return 0;
       }
 
-      if (!Files.isRegularFile(var5)) {
-         var2.add("Could not find options.txt; local resource-pack data was not scanned to avoid using disabled/stale packs.");
+      if (!Files.isRegularFile(value2)) {
+         texts.add("Could not find options.txt; local resource-pack data was not scanned to avoid using disabled/stale packs.");
          return 0;
       }
 
-      String var6 = null;
+      String text = null;
 
       try {
-         for (String var8 : Files.readAllLines(var5, StandardCharsets.UTF_8)) {
-            if (var8.startsWith("resourcePacks:")) {
-               var6 = var8.substring("resourcePacks:".length()).trim();
+         for (String text2 : Files.readAllLines(value2, StandardCharsets.UTF_8)) {
+            if (text2.startsWith("resourcePacks:")) {
+               text = text2.substring("resourcePacks:".length()).trim();
                break;
             }
          }
-      } catch (IOException var19) {
-         var2.add("Could not read enabled resource packs from options.txt: " + var19.getMessage());
+      } catch (IOException error) {
+         texts.add("Could not read enabled resource packs from options.txt: " + error.getMessage());
          return 0;
       }
 
-      if (var6 != null && !var6.isBlank()) {
-         Matcher var20 = Pattern.compile("\"([^\"]*)\"").matcher(var6);
-         List<String> var21 = new ArrayList<>();
+      if (text != null && !text.isBlank()) {
+         Matcher matcher = Pattern.compile("\"([^\"]*)\"").matcher(text);
+         List<String> texts2 = new ArrayList<>();
 
-         while (var20.find()) {
-            String var9 = unescapeOptionsString(var20.group(1));
-            if (var9 != null && !var9.isBlank()) {
-               var21.add(var9);
+         while (matcher.find()) {
+            String unescapeOptionsString = unescapeOptionsString(matcher.group(1));
+            if (unescapeOptionsString != null && !unescapeOptionsString.isBlank()) {
+               texts2.add(unescapeOptionsString);
             }
          }
 
-         int var22 = 0;
-         Set<String> var10 = new LinkedHashSet<>();
+         int number = 0;
+         Set<String> texts3 = new LinkedHashSet<>();
 
-         for (String var12 : var21) {
-            String var14 = null;
-            if (var12.startsWith("file/")) {
-               var14 = var12.substring("file/".length());
-            } else if (var12.startsWith("file:")) {
-               var14 = var12.substring("file:".length());
+         for (String text2 : texts2) {
+            String text3 = null;
+            if (text2.startsWith("file/")) {
+               text3 = text2.substring("file/".length());
+            } else if (text2.startsWith("file:")) {
+               text3 = text2.substring("file:".length());
             }
 
-            if (var14 != null && !var14.isBlank()) {
-               Path var15 = var4.resolve(var14).normalize();
-               Path var16 = var4.toAbsolutePath().normalize();
+            if (text3 != null && !text3.isBlank()) {
+               Path normalize = path2.resolve(text3).normalize();
+               Path normalize2 = path2.toAbsolutePath().normalize();
 
-               Path var13;
+               Path path3;
                try {
-                  var13 = var15.toAbsolutePath().normalize();
-               } catch (Exception var18) {
-                  var13 = var15;
+                  path3 = normalize.toAbsolutePath().normalize();
+               } catch (Exception error) {
+                  path3 = normalize;
                }
 
-               if (!var13.startsWith(var16)) {
-                  var2.add("Ignored resource pack path outside resourcepacks/: " + var14);
+               if (!path3.startsWith(normalize2)) {
+                  texts.add("Ignored resource pack path outside resourcepacks/: " + text3);
                } else {
-                  var10.add(var13.getFileName().toString());
-                  if (!Files.exists(var13)) {
-                     var2.add("Enabled resource pack was not found on disk: " + var14);
+                  texts3.add(path3.getFileName().toString());
+                  if (!Files.exists(path3)) {
+                     texts.add("Enabled resource pack was not found on disk: " + text3);
                   } else {
-                     int var17 = var1.size();
-                     scanConfiguredDatapackLocation(var13, var1, var2, var3);
-                     if (var1.size() != var17 || packContainsDataTree(var13)) {
-                        var22++;
+                     int size = resourceByKey.size();
+                     scanConfiguredDatapackLocation(path3, resourceByKey, texts, paths);
+                     if (resourceByKey.size() != size || packContainsDataTree(path3)) {
+                        number++;
                      }
                   }
                }
             }
          }
 
-         int var23 = countDisabledCombinedPacks(var4, var10);
-         if (var23 > 0) {
-            var2.add("Ignored " + var23 + " disabled resource pack(s) containing data/ so they cannot override active spawn routes.");
+         int countDisabledCombinedPacks = countDisabledCombinedPacks(path2, texts3);
+         if (countDisabledCombinedPacks > 0) {
+            texts.add("Ignored " + countDisabledCombinedPacks + " disabled resource pack(s) containing data/ so they cannot override active spawn routes.");
          }
 
-         return var22;
+         return number;
       } else {
          return 0;
       }
    }
 
-   private static String unescapeOptionsString(String var0) {
-      if (var0 == null) {
+   private static String unescapeOptionsString(String text) {
+      if (text == null) {
          return null;
       }
 
-      StringBuilder var1 = new StringBuilder(var0.length());
-      boolean var2 = false;
+      StringBuilder builder = new StringBuilder(text.length());
+      boolean flag = false;
 
-      for (int var3 = 0; var3 < var0.length(); var3++) {
-         char var4 = var0.charAt(var3);
-         if (var2) {
-            var1.append(switch (var4) {
+      for (int i = 0; i < text.length(); i++) {
+         char character = text.charAt(i);
+         if (flag) {
+            builder.append(switch (character) {
                case '"' -> '"';
                case '\\' -> '\\';
                case 'n' -> '\n';
                case 'r' -> '\r';
                case 't' -> '\t';
-               default -> var4;
+               default -> character;
             });
-            var2 = false;
-         } else if (var4 == '\\') {
-            var2 = true;
+            flag = false;
+         } else if (character == '\\') {
+            flag = true;
          } else {
-            var1.append(var4);
+            builder.append(character);
          }
       }
 
-      if (var2) {
-         var1.append('\\');
+      if (flag) {
+         builder.append('\\');
       }
 
-      return var1.toString();
+      return builder.toString();
    }
 
-   private static boolean packContainsDataTree(Path var0) {
+   private static boolean packContainsDataTree(Path value) {
       try {
-         if (Files.isDirectory(var0)) {
-            return Files.isDirectory(var0.resolve("data"));
+         if (Files.isDirectory(value)) {
+            return Files.isDirectory(value.resolve("data"));
          }
 
-         if (!var0.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) {
+         if (!value.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) {
             return false;
          }
 
-         try (FileSystem var1 = FileSystems.newFileSystem(var0)) {
-            if (Files.isDirectory(var1.getPath("/data"))) {
-               boolean var14 = true;
+         try (FileSystem newFileSystem = FileSystems.newFileSystem(value)) {
+            if (Files.isDirectory(newFileSystem.getPath("/data"))) {
+               boolean flag2 = true;
                return true;
             }
 
-            Stream<Path> var3 = Files.walk(var1.getPath("/"), 3);
+            Stream<Path> walk = Files.walk(newFileSystem.getPath("/"), 3);
 
-            boolean var2;
+            boolean flag;
             try {
-               var2 = var3.filter(var0x -> Files.isRegularFile(var0x))
-                  .filter(var0x -> var0x.getFileName().toString().equals("pack.mcmeta"))
-                  .anyMatch(var0x -> Files.isDirectory(var0x.getParent().resolve("data")));
-               if (var3 == null) {
-                  return var2;
+               flag = walk.filter(item -> Files.isRegularFile(item))
+                  .filter(item -> item.getFileName().toString().equals("pack.mcmeta"))
+                  .anyMatch(item -> Files.isDirectory(item.getParent().resolve("data")));
+               if (walk == null) {
+                  return flag;
                }
-            } catch (Throwable var9) {
-               Throwable var4 = var9;
-               if (var3 == null) {
-                  throw var9;
+            } catch (Throwable error) {
+               Throwable error2 = error;
+               if (walk == null) {
+                  throw error;
                }
 
                try {
-                  var3.close();
-                  throw var4;
-               } catch (Throwable var8) {
-                  var9.addSuppressed(var8);
-                  throw var9;
+                  walk.close();
+                  throw error2;
+               } catch (Throwable value2) {
+                  error.addSuppressed(value2);
+                  throw error;
                }
             }
 
-            var3.close();
-            return var2;
+            walk.close();
+            return flag;
          }
-      } catch (Exception var11) {
+      } catch (Exception error) {
          return false;
       }
    }
 
-   private static int countDisabledCombinedPacks(Path var0, Set<String> var1) {
-      int var2 = 0;
+   private static int countDisabledCombinedPacks(Path value, Set<String> texts) {
+      int number = 0;
 
-      try (Stream<Path> var3 = Files.list(var0)) {
-         for (Path var5 : var3.toList()) {
-            if (!var1.contains(var5.getFileName().toString()) && packContainsDataTree(var5)) {
-               var2++;
+      try (Stream<Path> paths = Files.list(value)) {
+         for (Path path2 : paths.toList()) {
+            if (!texts.contains(path2.getFileName().toString()) && packContainsDataTree(path2)) {
+               number++;
             }
          }
-      } catch (IOException var8) {
+      } catch (IOException error) {
       }
 
-      return var2;
+      return number;
    }
 
-   private static void scanConfiguredDatapackLocation(Path var0, LinkedHashMap<String, DataIndex.ResourceJson> var1, List<String> var2, Set<Path> var3) {
-      if (var0 != null) {
-         Path var4;
+   private static void scanConfiguredDatapackLocation(Path value, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> texts, Set<Path> paths) {
+      if (value != null) {
+         Path path2;
          try {
-            var4 = var0.toAbsolutePath().normalize();
-         } catch (Exception var6) {
-            var4 = var0.normalize();
+            path2 = value.toAbsolutePath().normalize();
+         } catch (Exception error) {
+            path2 = value.normalize();
          }
 
-         if (var3.add(var4) && Files.exists(var4)) {
-            if (Files.isRegularFile(var4)) {
-               if (var4.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) {
-                  scanDatapackZip(var4, var1, var2);
+         if (paths.add(path2) && Files.exists(path2)) {
+            if (Files.isRegularFile(path2)) {
+               if (path2.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                  scanDatapackZip(path2, resourceByKey, texts);
                }
             } else {
-               Path var5 = var4.resolve("data");
-               if (Files.isDirectory(var5) && Files.isRegularFile(var4.resolve("pack.mcmeta"))) {
-                  scanDataRoot(var5, var1, var2, "datapack " + var4.getFileName());
+               Path value2 = path2.resolve("data");
+               if (Files.isDirectory(value2) && Files.isRegularFile(path2.resolve("pack.mcmeta"))) {
+                  scanDataRoot(value2, resourceByKey, texts, "datapack " + path2.getFileName());
                } else {
-                  scanInstanceDatapacks(var4, var1, var2);
+                  scanInstanceDatapacks(path2, resourceByKey, texts);
                }
             }
          }
       }
    }
 
-   private static void scanGlobalPacksConfig(Path var0, LinkedHashMap<String, DataIndex.ResourceJson> var1, List<String> var2, Set<Path> var3) {
-      Path var4 = var0.resolve("config").resolve("global_packs.toml");
-      if (Files.isRegularFile(var4)) {
+   private static void scanGlobalPacksConfig(Path value, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> texts, Set<Path> paths) {
+      Path path2 = value.resolve("config").resolve("global_packs.toml");
+      if (Files.isRegularFile(path2)) {
          try {
-            List<String> var5 = Files.readAllLines(var4, StandardCharsets.UTF_8);
-            boolean var6 = false;
-            StringBuilder var7 = new StringBuilder();
+            List<String> allLines = Files.readAllLines(path2, StandardCharsets.UTF_8);
+            boolean flag = false;
+            StringBuilder builder = new StringBuilder();
 
-            for (String var9 : var5) {
-               String var11 = var9.replaceFirst("#.*$", "").trim();
-               if (!var11.isBlank()) {
-                  if (var11.startsWith("[") && var11.endsWith("]")) {
-                     var6 = var11.equalsIgnoreCase("[datapacks]");
-                     var7.setLength(0);
-                  } else if (var6) {
-                     if (var7.length() > 0) {
-                        var7.append(' ');
+            for (String text : allLines) {
+               String trimmed = text.replaceFirst("#.*$", "").trim();
+               if (!trimmed.isBlank()) {
+                  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                     flag = trimmed.equalsIgnoreCase("[datapacks]");
+                     builder.setLength(0);
+                  } else if (flag) {
+                     if (builder.length() > 0) {
+                        builder.append(' ');
                      }
 
-                     var7.append(var11);
-                     if (var7.indexOf("[") < 0 || var7.indexOf("]") >= 0) {
-                        String var12 = var7.toString();
-                        var7.setLength(0);
-                        int var13 = var12.indexOf(61);
-                        String var10;
-                        if (var13 >= 0 && ((var10 = var12.substring(0, var13).trim().toLowerCase(Locale.ROOT)).equals("required") || var10.equals("optional"))) {
-                           String var14 = var12.substring(var13 + 1);
-                           Matcher var15 = Pattern.compile("[\\\"']([^\\\"']+)[\\\"']").matcher(var14);
+                     builder.append(trimmed);
+                     if (builder.indexOf("[") < 0 || builder.indexOf("]") >= 0) {
+                        String text2 = builder.toString();
+                        builder.setLength(0);
+                        int index = text2.indexOf(61);
+                        String value2;
+                        if (index >= 0 && ((value2 = text2.substring(0, index).trim().toLowerCase(Locale.ROOT)).equals("required") || value2.equals("optional"))) {
+                           String part = text2.substring(index + 1);
+                           Matcher matcher = Pattern.compile("[\\\"']([^\\\"']+)[\\\"']").matcher(part);
 
-                           while (var15.find()) {
-                              String var16 = var15.group(1).trim();
-                              if (!var16.isBlank()) {
-                                 Path var17 = Paths.get(var16);
-                                 if (!var17.isAbsolute()) {
-                                    var17 = var0.resolve(var17);
+                           while (matcher.find()) {
+                              String trimmed2 = matcher.group(1).trim();
+                              if (!trimmed2.isBlank()) {
+                                 Path path3 = Paths.get(trimmed2);
+                                 if (!path3.isAbsolute()) {
+                                    path3 = value.resolve(path3);
                                  }
 
-                                 scanConfiguredDatapackLocation(var17, var1, var2, var3);
+                                 scanConfiguredDatapackLocation(path3, resourceByKey, texts, paths);
                               }
                            }
                         }
@@ -924,229 +924,229 @@ public final class DataIndex {
                   }
                }
             }
-         } catch (Exception var18) {
-            var2.add("Could not read Global Packs datapack paths: " + var18.getMessage());
+         } catch (Exception error) {
+            texts.add("Could not read Global Packs datapack paths: " + error.getMessage());
          }
       }
    }
 
-   private static void scanDatapackZip(Path var0, LinkedHashMap<String, DataIndex.ResourceJson> var1, List<String> var2) {
-      try (FileSystem var3 = FileSystems.newFileSystem(var0)) {
-         Set<Path> var4 = new LinkedHashSet<>();
-         Path var5 = var3.getPath("/data");
-         if (Files.isDirectory(var5)) {
-            var4.add(var5);
+   private static void scanDatapackZip(Path value, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> texts) {
+      try (FileSystem newFileSystem = FileSystems.newFileSystem(value)) {
+         Set<Path> paths = new LinkedHashSet<>();
+         Path path2 = newFileSystem.getPath("/data");
+         if (Files.isDirectory(path2)) {
+            paths.add(path2);
          }
 
-         if (var4.isEmpty()) {
-            try (Stream<Path> var6 = Files.walk(var3.getPath("/"), 3)) {
-               for (Path var8 : var6.filter(var0x -> Files.isRegularFile(var0x)).filter(var0x -> var0x.getFileName().toString().equals("pack.mcmeta")).toList()) {
-                  Path var9 = var8.getParent().resolve("data");
-                  if (Files.isDirectory(var9)) {
-                     var4.add(var9);
+         if (paths.isEmpty()) {
+            try (Stream<Path> walk = Files.walk(newFileSystem.getPath("/"), 3)) {
+               for (Path value2 : walk.filter(item -> Files.isRegularFile(item)).filter(item -> item.getFileName().toString().equals("pack.mcmeta")).toList()) {
+                  Path path3 = value2.getParent().resolve("data");
+                  if (Files.isDirectory(path3)) {
+                     paths.add(path3);
                   }
                }
             }
          }
 
-         for (Path var16 : var4) {
-            scanDataRoot(var16, var1, var2, "pack " + var0.getFileName());
+         for (Path value2 : paths) {
+            scanDataRoot(value2, resourceByKey, texts, "pack " + value.getFileName());
          }
-      } catch (Exception var14) {
-         var2.add("Could not scan pack " + var0.getFileName() + ": " + var14.getMessage());
+      } catch (Exception error) {
+         texts.add("Could not scan pack " + value.getFileName() + ": " + error.getMessage());
       }
    }
 
-   private static void scanInstanceDatapacks(Path var0, LinkedHashMap<String, DataIndex.ResourceJson> var1, List<String> var2) {
-      if (Files.isDirectory(var0)) {
+   private static void scanInstanceDatapacks(Path value, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> texts) {
+      if (Files.isDirectory(value)) {
          try {
-            Stream<Path> var3 = Files.walk(var0, 4);
+            Stream<Path> walk = Files.walk(value, 4);
 
             try {
-               for (Path var6 : var3.filter(var0x -> Files.isRegularFile(var0x))
-                  .filter(var0x -> var0x.getFileName().toString().equals("pack.mcmeta"))
+               for (Path path2 : walk.filter(item -> Files.isRegularFile(item))
+                  .filter(item -> item.getFileName().toString().equals("pack.mcmeta"))
                   .map(Path::getParent)
                   .distinct()
                   .toList()) {
-                  Path var7 = var6.resolve("data");
-                  if (Files.isDirectory(var7)) {
-                     scanDataRoot(var7, var1, var2, "datapack " + var6.getFileName());
+                  Path value2 = path2.resolve("data");
+                  if (Files.isDirectory(value2)) {
+                     scanDataRoot(value2, resourceByKey, texts, "datapack " + path2.getFileName());
                   }
                }
             } finally {
-               if (var3 != null) {
-                  var3.close();
+               if (walk != null) {
+                  walk.close();
                }
             }
-         } catch (IOException var21) {
-            var2.add("Could not discover folder datapacks: " + var21.getMessage());
+         } catch (IOException error) {
+            texts.add("Could not discover folder datapacks: " + error.getMessage());
          }
 
          try {
-            Stream<Path> var22 = Files.walk(var0, 3);
+            Stream<Path> walk = Files.walk(value, 3);
 
             try {
-               for (Path var24 : var22.filter(var0x -> Files.isRegularFile(var0x))
-                  .filter(var0x -> var0x.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip"))
+               for (Path path2 : walk.filter(item -> Files.isRegularFile(item))
+                  .filter(item -> item.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip"))
                   .toList()) {
-                  scanDatapackZip(var24, var1, var2);
+                  scanDatapackZip(path2, resourceByKey, texts);
                }
             } finally {
-               if (var22 != null) {
-                  var22.close();
+               if (walk != null) {
+                  walk.close();
                }
             }
-         } catch (IOException var19) {
-            var2.add("Could not discover ZIP datapacks: " + var19.getMessage());
+         } catch (IOException error) {
+            texts.add("Could not discover ZIP datapacks: " + error.getMessage());
          }
       }
    }
 
-   private static void scanDataRoot(Path var0, LinkedHashMap<String, DataIndex.ResourceJson> var1, List<String> var2, String var3) {
-      try (Stream<Path> var4 = Files.walk(var0)) {
-         for (Path var6 : var4.filter(var0x -> Files.isRegularFile(var0x)).filter(var0x -> var0x.getFileName().toString().endsWith(".json")).toList()) {
-            Path var7 = var0.relativize(var6);
-            if (var7.getNameCount() >= 3) {
-               String var8 = var7.getName(0).toString();
-               String var9 = var7.getName(1).toString();
-               if (isInterestingCategory(var9)) {
-                  String var10 = var8 + ":" + var7.subpath(1, var7.getNameCount()).toString().replace('\\', '/');
+   private static void scanDataRoot(Path value, LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey, List<String> texts, String text) {
+      try (Stream<Path> walk = Files.walk(value)) {
+         for (Path path2 : walk.filter(item -> Files.isRegularFile(item)).filter(item -> item.getFileName().toString().endsWith(".json")).toList()) {
+            Path relativePath = value.relativize(path2);
+            if (relativePath.getNameCount() >= 3) {
+               String text2 = relativePath.getName(0).toString();
+               String value2 = relativePath.getName(1).toString();
+               if (isInterestingCategory(value2)) {
+                  String text3 = text2 + ":" + relativePath.subpath(1, relativePath.getNameCount()).toString().replace('\\', '/');
 
                   try {
-                     BufferedReader var11 = Files.newBufferedReader(var6, StandardCharsets.UTF_8);
+                     BufferedReader newBufferedReader = Files.newBufferedReader(path2, StandardCharsets.UTF_8);
 
                      try {
-                        JsonElement var12 = JsonParser.parseReader(var11);
-                        if (var12.isJsonObject()) {
-                           DataIndex.ResourceJson var13 = new DataIndex.ResourceJson(var8, var9, var6, var12.getAsJsonObject(), var3);
-                           DataIndex.ResourceJson var14 = var1.put(var10, var13);
-                           if (var14 != null && !var14.source.equals(var13.source)) {
-                              var2.add("Resource override " + var10 + ": " + var14.source + " -> " + var13.source);
+                        JsonElement element = JsonParser.parseReader(newBufferedReader);
+                        if (element.isJsonObject()) {
+                           DataIndex.ResourceJson resource = new DataIndex.ResourceJson(text2, value2, path2, element.getAsJsonObject(), text);
+                           DataIndex.ResourceJson resource2 = resourceByKey.put(text3, resource);
+                           if (resource2 != null && !resource2.source.equals(resource.source)) {
+                              texts.add("Resource override " + text3 + ": " + resource2.source + " -> " + resource.source);
                            }
                         }
                      } finally {
-                        if (var11 != null) {
-                           var11.close();
+                        if (newBufferedReader != null) {
+                           newBufferedReader.close();
                         }
                         continue;
                      }
-                  } catch (Exception var23) {
-                     var2.add("Could not parse " + var10 + " from " + var3 + ": " + var23.getMessage());
+                  } catch (Exception error) {
+                     texts.add("Could not parse " + text3 + " from " + text + ": " + error.getMessage());
                   }
                }
             }
          }
-      } catch (IOException var25) {
-         var2.add("Could not scan " + var3 + ": " + var25.getMessage());
+      } catch (IOException error) {
+         texts.add("Could not scan " + text + ": " + error.getMessage());
       }
    }
 
-   private static boolean isInterestingCategory(String var0) {
-      return var0.equals("species")
-         || var0.equals("species_additions")
-         || var0.equals("spawn_pool_world")
-         || var0.equals("spawn_detail_presets")
-         || var0.equals("spawn_rules");
+   private static boolean isInterestingCategory(String text) {
+      return text.equals("species")
+         || text.equals("species_additions")
+         || text.equals("spawn_pool_world")
+         || text.equals("spawn_detail_presets")
+         || text.equals("spawn_rules");
    }
 
-   private void parseSpecies(DataIndex.ResourceJson var1) {
-      JsonObject var2 = var1.json;
-      String var3 = getString(var2, "name", null);
-      String var4 = var1.path.getFileName().toString().replaceFirst("\\.json$", "");
-      String var5 = var4.replaceFirst("^\\d+[_-]*", "");
-      String var6 = var3 != null ? SpeciesInfo.normalize(var3) : SpeciesInfo.normalize(var5);
-      if (!var6.isBlank()) {
-         SpeciesInfo var8 = this.species.computeIfAbsent(var6, var2x -> new SpeciesInfo(var2x, var3 != null ? var3 : var5));
-         var8.addSource(var1.source);
-         var8.setDisplayName(var3);
-         var8.setResourceId(var1.namespace + ":" + var5.toLowerCase(Locale.ROOT));
-         if (var2.has("nationalPokedexNumber")) {
+   private void parseSpecies(DataIndex.ResourceJson resource) {
+      JsonObject value = resource.json;
+      String text = getString(value, "name", null);
+      String text2 = resource.path.getFileName().toString().replaceFirst("\\.json$", "");
+      String value2 = text2.replaceFirst("^\\d+[_-]*", "");
+      String text3 = text != null ? SpeciesInfo.normalize(text) : SpeciesInfo.normalize(value2);
+      if (!text3.isBlank()) {
+         SpeciesInfo species2 = this.species.computeIfAbsent(text3, item -> new SpeciesInfo(item, text != null ? text : value2));
+         species2.addSource(resource.source);
+         species2.setDisplayName(text);
+         species2.setResourceId(resource.namespace + ":" + value2.toLowerCase(Locale.ROOT));
+         if (value.has("nationalPokedexNumber")) {
             try {
-               var8.setNationalPokedexNumber(var2.get("nationalPokedexNumber").getAsInt());
-            } catch (Exception var10) {
+               species2.setNationalPokedexNumber(value.get("nationalPokedexNumber").getAsInt());
+            } catch (Exception error) {
             }
          }
 
-         if (var2.has("primaryType")) {
-            var8.setPrimaryType(getString(var2, "primaryType", null));
+         if (value.has("primaryType")) {
+            species2.setPrimaryType(getString(value, "primaryType", null));
          }
 
-         if (var2.has("secondaryType")) {
-            var8.setSecondaryType(getString(var2, "secondaryType", null));
+         if (value.has("secondaryType")) {
+            species2.setSecondaryType(getString(value, "secondaryType", null));
          }
 
-         if (var2.has("eggGroups")) {
-            var8.setEggGroups(stringList(var2.get("eggGroups")));
+         if (value.has("eggGroups")) {
+            species2.setEggGroups(stringList(value.get("eggGroups")));
          }
 
-         if (var2.has("evYield")) {
-            var8.setEvYield(intMap(var2.get("evYield")));
+         if (value.has("evYield")) {
+            species2.setEvYield(intMap(value.get("evYield")));
          }
 
-         if (var2.has("aspects")) {
-            var8.setBaseAspects(stringList(var2.get("aspects")));
+         if (value.has("aspects")) {
+            species2.setBaseAspects(stringList(value.get("aspects")));
          }
 
-         parseFormsInto(var8, var2.get("forms"));
-         String var9 = SpeciesInfo.normalize(var5);
-         if (!var9.isBlank() && !var9.equals(var6)) {
-            this.species.putIfAbsent(var9, var8);
+         parseFormsInto(species2, value.get("forms"));
+         String normalize = SpeciesInfo.normalize(value2);
+         if (!normalize.isBlank() && !normalize.equals(text3)) {
+            this.species.putIfAbsent(normalize, species2);
          }
       }
    }
 
-   private void parseSpeciesAddition(DataIndex.ResourceJson var1) {
-      JsonObject var2 = var1.json;
-      String var3 = getString(var2, "target", null);
-      if (var3 != null) {
-         SpeciesInfo var4 = this.findSpecies(var3);
-         if (var4 != null) {
-            var4.addSource(var1.source);
-            if (var2.has("nationalPokedexNumber")) {
+   private void parseSpeciesAddition(DataIndex.ResourceJson resource) {
+      JsonObject value = resource.json;
+      String text = getString(value, "target", null);
+      if (text != null) {
+         SpeciesInfo species2 = this.findSpecies(text);
+         if (species2 != null) {
+            species2.addSource(resource.source);
+            if (value.has("nationalPokedexNumber")) {
                try {
-                  var4.setNationalPokedexNumber(var2.get("nationalPokedexNumber").getAsInt());
-               } catch (Exception var6) {
+                  species2.setNationalPokedexNumber(value.get("nationalPokedexNumber").getAsInt());
+               } catch (Exception error) {
                }
             }
 
-            if (var2.has("primaryType")) {
-               var4.setPrimaryType(getString(var2, "primaryType", null));
+            if (value.has("primaryType")) {
+               species2.setPrimaryType(getString(value, "primaryType", null));
             }
 
-            if (var2.has("secondaryType")) {
-               var4.setSecondaryType(getString(var2, "secondaryType", null));
+            if (value.has("secondaryType")) {
+               species2.setSecondaryType(getString(value, "secondaryType", null));
             }
 
-            if (var2.has("eggGroups")) {
-               var4.setEggGroups(stringList(var2.get("eggGroups")));
+            if (value.has("eggGroups")) {
+               species2.setEggGroups(stringList(value.get("eggGroups")));
             }
 
-            if (var2.has("evYield")) {
-               var4.setEvYield(intMap(var2.get("evYield")));
+            if (value.has("evYield")) {
+               species2.setEvYield(intMap(value.get("evYield")));
             }
 
-            if (var2.has("aspects")) {
-               var4.setBaseAspects(stringList(var2.get("aspects")));
+            if (value.has("aspects")) {
+               species2.setBaseAspects(stringList(value.get("aspects")));
             }
 
-            parseFormsInto(var4, var2.get("forms"));
+            parseFormsInto(species2, value.get("forms"));
          }
       }
    }
 
-   private static void parseFormsInto(SpeciesInfo var0, JsonElement var1) {
-      if (var1 != null && var1.isJsonArray()) {
-         for (JsonElement var3 : var1.getAsJsonArray()) {
-            if (var3.isJsonObject()) {
-               JsonObject var4 = var3.getAsJsonObject();
-               var0.addForm(
+   private static void parseFormsInto(SpeciesInfo value, JsonElement element) {
+      if (element != null && element.isJsonArray()) {
+         for (JsonElement element2 : element.getAsJsonArray()) {
+            if (element2.isJsonObject()) {
+               JsonObject json2 = element2.getAsJsonObject();
+               value.addForm(
                   new SpeciesInfo.FormInfo(
-                     getString(var4, "name", ""),
-                     stringList(var4.get("aspects")),
-                     getString(var4, "primaryType", null),
-                     getString(var4, "secondaryType", null),
-                     stringList(var4.get("eggGroups")),
-                     intMap(var4.get("evYield"))
+                     getString(json2, "name", ""),
+                     stringList(json2.get("aspects")),
+                     getString(json2, "primaryType", null),
+                     getString(json2, "secondaryType", null),
+                     stringList(json2.get("eggGroups")),
+                     intMap(json2.get("evYield"))
                   )
                );
             }
@@ -1154,92 +1154,92 @@ public final class DataIndex {
       }
    }
 
-   private void parsePreset(String var1, DataIndex.ResourceJson var2, Map<String, DataIndex.SpawnPreset> var3) {
-      JsonObject var4 = var2.json;
-      String var5 = var1.substring(var1.indexOf(58) + 1);
-      var5 = var5.substring("spawn_detail_presets/".length()).replaceFirst("\\.json$", "");
-      String var6 = var2.namespace + ":" + var5;
-      DataIndex.SpawnPreset var7 = new DataIndex.SpawnPreset(
-         getString(var4, "context", null), conditionList(var4, "condition", "conditions"), conditionList(var4, "anticondition", "antiConditions")
+   private void parsePreset(String text, DataIndex.ResourceJson resource, Map<String, DataIndex.SpawnPreset> spawnPresetByKey) {
+      JsonObject value = resource.json;
+      String part = text.substring(text.indexOf(58) + 1);
+      part = part.substring("spawn_detail_presets/".length()).replaceFirst("\\.json$", "");
+      String text2 = resource.namespace + ":" + part;
+      DataIndex.SpawnPreset spawnPreset = new DataIndex.SpawnPreset(
+         getString(value, "context", null), conditionList(value, "condition", "conditions"), conditionList(value, "anticondition", "antiConditions")
       );
-      var3.put(var6, var7);
-      if (var2.namespace.equals("cobblemon")) {
-         var3.putIfAbsent(var5, var7);
+      spawnPresetByKey.put(text2, spawnPreset);
+      if (resource.namespace.equals("cobblemon")) {
+         spawnPresetByKey.putIfAbsent(part, spawnPreset);
       }
    }
 
-   private void parseSpawnPool(DataIndex.ResourceJson var1, Map<String, DataIndex.SpawnPreset> var2) {
-      JsonObject var3 = var1.json;
-      if (isEnabled(var3) && this.modsSatisfied(var3)) {
-         JsonElement var22 = var3.get("spawns");
-         if (var22 != null && var22.isJsonArray()) {
-            for (JsonElement var6 : var22.getAsJsonArray()) {
-               String var7;
-               JsonObject var8;
-               if (var6.isJsonObject()
-                  && "pokemon".equalsIgnoreCase(getString(var8 = var6.getAsJsonObject(), "type", "pokemon"))
-                  && (var7 = getString(var8, "pokemon", null)) != null
-                  && !var7.isBlank()) {
-                  String var9 = var7.trim().split("\\s+", 2)[0];
-                  String var10 = SpeciesInfo.normalize(var9);
-                  String var11 = getString(var8, "bucket", "common");
-                  double var12 = getDouble(var8, "weight", 1.0);
-                  String var14 = getString(var8, "id", var1.path.getFileName().toString());
-                  if (Double.isFinite(var12) && !(var12 <= 0.0)) {
-                     String var15 = getString(var8, "spawnablePositionType", getString(var8, "context", null));
-                     ArrayList var16 = new ArrayList();
-                     ArrayList var17 = new ArrayList();
+   private void parseSpawnPool(DataIndex.ResourceJson resource, Map<String, DataIndex.SpawnPreset> spawnPresetByKey) {
+      JsonObject value = resource.json;
+      if (isEnabled(value) && this.modsSatisfied(value)) {
+         JsonElement element = value.get("spawns");
+         if (element != null && element.isJsonArray()) {
+            for (JsonElement element2 : element.getAsJsonArray()) {
+               String text;
+               JsonObject json2;
+               if (element2.isJsonObject()
+                  && "pokemon".equalsIgnoreCase(getString(json2 = element2.getAsJsonObject(), "type", "pokemon"))
+                  && (text = getString(json2, "pokemon", null)) != null
+                  && !text.isBlank()) {
+                  String text2 = text.trim().split("\\s+", 2)[0];
+                  String normalize = SpeciesInfo.normalize(text2);
+                  String value2 = getString(json2, "bucket", "common");
+                  double amount = getDouble(json2, "weight", 1.0);
+                  String text3 = getString(json2, "id", resource.path.getFileName().toString());
+                  if (Double.isFinite(amount) && !(amount <= 0.0)) {
+                     String value3 = getString(json2, "spawnablePositionType", getString(json2, "context", null));
+                     ArrayList arrayList = new ArrayList();
+                     ArrayList arrayList2 = new ArrayList();
 
-                     for (String var19 : stringList(var8.get("presets"))) {
-                        String var20 = var19.contains(":") ? var19 : "cobblemon:" + var19;
-                        DataIndex.SpawnPreset var21 = (DataIndex.SpawnPreset)var2.getOrDefault(var20, (DataIndex.SpawnPreset)var2.get(var19));
-                        if (var21 != null) {
-                           if ((var15 == null || var15.isBlank()) && var21.context != null) {
-                              var15 = var21.context;
+                     for (String text4 : stringList(json2.get("presets"))) {
+                        String value4 = text4.contains(":") ? text4 : "cobblemon:" + text4;
+                        DataIndex.SpawnPreset spawnPreset = (DataIndex.SpawnPreset)spawnPresetByKey.getOrDefault(value4, (DataIndex.SpawnPreset)spawnPresetByKey.get(text4));
+                        if (spawnPreset != null) {
+                           if ((value3 == null || value3.isBlank()) && spawnPreset.context != null) {
+                              value3 = spawnPreset.context;
                            }
 
-                           var16.addAll(var21.conditions);
-                           var17.addAll(var21.antiConditions);
+                           arrayList.addAll(spawnPreset.conditions);
+                           arrayList2.addAll(spawnPreset.antiConditions);
                         }
                      }
 
-                     var16.addAll(conditionList(var8, "condition", "conditions"));
-                     var17.addAll(conditionList(var8, "anticondition", "antiConditions"));
-                     var16.addAll(directConditions(var8));
-                     List var24 = parseWeightMultipliers(var8);
-                     this.spawns.add(new SpawnEntry(var14, var7, var10, var15, var11, var12, var16, var17, var24, var1.resourceName()));
+                     arrayList.addAll(conditionList(json2, "condition", "conditions"));
+                     arrayList2.addAll(conditionList(json2, "anticondition", "antiConditions"));
+                     arrayList.addAll(directConditions(json2));
+                     List weightMultipliers = parseWeightMultipliers(json2);
+                     this.spawns.add(new SpawnEntry(text3, text, normalize, value3, value2, amount, arrayList, arrayList2, weightMultipliers, resource.resourceName()));
                   } else {
                      this.excludedSpawnRouteCount++;
                      this.recordExcludedRoute(
-                        "pokemon=" + var10 + " id=" + var14 + " reason=non-positive-weight weight=" + var12 + " source=" + var1.resourceName()
+                        "pokemon=" + normalize + " id=" + text3 + " reason=non-positive-weight weight=" + amount + " source=" + resource.resourceName()
                      );
                   }
                }
             }
          }
       } else {
-         JsonElement var4 = var3.get("spawns");
-         int var5 = var4 != null && var4.isJsonArray() ? var4.getAsJsonArray().size() : 0;
-         this.excludedSpawnRouteCount += var5;
-         this.recordExcludedRoute("pool=" + var1.resourceName() + " reason=disabled-or-mod-requirements routes=" + var5);
+         JsonElement element = value.get("spawns");
+         int number = element != null && element.isJsonArray() ? element.getAsJsonArray().size() : 0;
+         this.excludedSpawnRouteCount += number;
+         this.recordExcludedRoute("pool=" + resource.resourceName() + " reason=disabled-or-mod-requirements routes=" + number);
       }
    }
 
-   private void recordExcludedRoute(String var1) {
-      if (var1 != null && !var1.isBlank() && this.excludedSpawnRoutes.size() < 1024) {
-         this.excludedSpawnRoutes.add(var1);
+   private void recordExcludedRoute(String text) {
+      if (text != null && !text.isBlank() && this.excludedSpawnRoutes.size() < 1024) {
+         this.excludedSpawnRoutes.add(text);
       }
    }
 
-   private boolean modsSatisfied(JsonObject var1) {
-      for (String var4 : stringList(var1.get("neededInstalledMods"))) {
-         if (!this.isModLoaded.test(var4)) {
+   private boolean modsSatisfied(JsonObject value) {
+      for (String text : stringList(value.get("neededInstalledMods"))) {
+         if (!this.isModLoaded.test(text)) {
             return false;
          }
       }
 
-      for (String var6 : stringList(var1.get("neededUninstalledMods"))) {
-         if (this.isModLoaded.test(var6)) {
+      for (String text : stringList(value.get("neededUninstalledMods"))) {
+         if (this.isModLoaded.test(text)) {
             return false;
          }
       }
@@ -1247,186 +1247,186 @@ public final class DataIndex {
       return true;
    }
 
-   static boolean isEnabled(JsonObject var0) {
-      if (var0 != null && var0.has("enabled")) {
-         return getBoolean(var0, "enabled", true);
+   static boolean isEnabled(JsonObject value) {
+      if (value != null && value.has("enabled")) {
+         return getBoolean(value, "enabled", true);
       } else {
-         return var0 == null || !var0.has("enable") || getBoolean(var0, "enable", true);
+         return value == null || !value.has("enable") || getBoolean(value, "enable", true);
       }
    }
 
-   static List<SpawnEntry.WeightMultiplier> parseWeightMultipliers(JsonObject var0) {
-      if (var0 == null) {
+   static List<SpawnEntry.WeightMultiplier> parseWeightMultipliers(JsonObject value) {
+      if (value == null) {
          return List.of();
       }
 
-      ArrayList<SpawnEntry.WeightMultiplier> var1 = new ArrayList<>();
-      appendWeightMultipliers(var0.get("weightMultiplier"), var1);
-      appendWeightMultipliers(var0.get("weightMultipliers"), var1);
-      return List.copyOf(var1);
+      ArrayList<SpawnEntry.WeightMultiplier> multipliers = new ArrayList<>();
+      appendWeightMultipliers(value.get("weightMultiplier"), multipliers);
+      appendWeightMultipliers(value.get("weightMultipliers"), multipliers);
+      return List.copyOf(multipliers);
    }
 
-   private static void appendWeightMultipliers(JsonElement var0, List<SpawnEntry.WeightMultiplier> var1) {
-      if (var0 != null && !var0.isJsonNull()) {
-         if (var0.isJsonArray()) {
-            for (JsonElement var3 : var0.getAsJsonArray()) {
-               parseOneMultiplier(var3, var1);
+   private static void appendWeightMultipliers(JsonElement element, List<SpawnEntry.WeightMultiplier> multipliers) {
+      if (element != null && !element.isJsonNull()) {
+         if (element.isJsonArray()) {
+            for (JsonElement value : element.getAsJsonArray()) {
+               parseOneMultiplier(value, multipliers);
             }
          } else {
-            parseOneMultiplier(var0, var1);
+            parseOneMultiplier(element, multipliers);
          }
 
       }
    }
 
-   private static void parseOneMultiplier(JsonElement var0, List<SpawnEntry.WeightMultiplier> var1) {
-      if (var0.isJsonObject()) {
-         JsonObject var2 = var0.getAsJsonObject();
-         ArrayList<SpawnCondition> var3 = new ArrayList<>(conditionList(var2, "condition", "conditions"));
-         var3.addAll(directConditions(var2));
-         var1.add(
-            new SpawnEntry.WeightMultiplier(getDouble(var2, "multiplier", 1.0), var3, conditionList(var2, "anticondition", "antiConditions"))
+   private static void parseOneMultiplier(JsonElement element, List<SpawnEntry.WeightMultiplier> multipliers) {
+      if (element.isJsonObject()) {
+         JsonObject value = element.getAsJsonObject();
+         ArrayList<SpawnCondition> conditions2 = new ArrayList<>(conditionList(value, "condition", "conditions"));
+         conditions2.addAll(directConditions(value));
+         multipliers.add(
+            new SpawnEntry.WeightMultiplier(getDouble(value, "multiplier", 1.0), conditions2, conditionList(value, "anticondition", "antiConditions"))
          );
       }
    }
 
-   static List<SpawnCondition> directConditions(JsonObject var0) {
-      if (var0 == null) {
+   static List<SpawnCondition> directConditions(JsonObject value) {
+      if (value == null) {
          return List.of();
       }
 
-      JsonObject var1 = new JsonObject();
-      for (String var3 : var0.keySet()) {
-         if (SpawnCondition.isKnownKey(var3)) {
-            var1.add(var3, var0.get(var3));
+      JsonObject json2 = new JsonObject();
+      for (String text : value.keySet()) {
+         if (SpawnCondition.isKnownKey(text)) {
+            json2.add(text, value.get(text));
          }
       }
 
-      return var1.isEmpty() ? List.of() : conditionList(var1);
+      return json2.isEmpty() ? List.of() : conditionList(json2);
    }
 
-   private static List<SpawnCondition> conditionList(JsonObject var0, String var1, String var2) {
-      if (var0 == null) {
+   private static List<SpawnCondition> conditionList(JsonObject value, String text, String text2) {
+      if (value == null) {
          return List.of();
       }
 
-      ArrayList<SpawnCondition> var3 = new ArrayList<>();
-      var3.addAll(conditionList(var0.get(var1)));
-      var3.addAll(conditionList(var0.get(var2)));
-      return List.copyOf(var3);
+      ArrayList<SpawnCondition> conditions2 = new ArrayList<>();
+      conditions2.addAll(conditionList(value.get(text)));
+      conditions2.addAll(conditionList(value.get(text2)));
+      return List.copyOf(conditions2);
    }
 
-   private static List<SpawnCondition> conditionList(JsonElement var0) {
-      if (var0 != null && !var0.isJsonNull()) {
-         ArrayList var1 = new ArrayList();
-         if (var0.isJsonArray()) {
-            for (JsonElement var3 : var0.getAsJsonArray()) {
-               if (var3.isJsonObject()) {
-                  var1.add(SpawnCondition.from(var3.getAsJsonObject()));
+   private static List<SpawnCondition> conditionList(JsonElement element) {
+      if (element != null && !element.isJsonNull()) {
+         ArrayList arrayList = new ArrayList();
+         if (element.isJsonArray()) {
+            for (JsonElement value : element.getAsJsonArray()) {
+               if (value.isJsonObject()) {
+                  arrayList.add(SpawnCondition.from(value.getAsJsonObject()));
                }
             }
-         } else if (var0.isJsonObject()) {
-            var1.add(SpawnCondition.from(var0.getAsJsonObject()));
+         } else if (element.isJsonObject()) {
+            arrayList.add(SpawnCondition.from(element.getAsJsonObject()));
          }
 
-         var1.removeIf(Objects::isNull);
-         return List.copyOf(var1);
+         arrayList.removeIf(Objects::isNull);
+         return List.copyOf(arrayList);
       } else {
          return List.of();
       }
    }
 
-   private static List<String> stringList(JsonElement var0) {
-      if (var0 != null && !var0.isJsonNull()) {
-         ArrayList var1 = new ArrayList();
-         if (!var0.isJsonArray()) {
-            if (var0.isJsonPrimitive()) {
+   private static List<String> stringList(JsonElement element) {
+      if (element != null && !element.isJsonNull()) {
+         ArrayList arrayList = new ArrayList();
+         if (!element.isJsonArray()) {
+            if (element.isJsonPrimitive()) {
                try {
-                  var1.add(var0.getAsString());
-               } catch (Exception var5) {
+                  arrayList.add(element.getAsString());
+               } catch (Exception error) {
                }
             }
          } else {
-            for (JsonElement var3 : var0.getAsJsonArray()) {
-               if (var3.isJsonPrimitive()) {
+            for (JsonElement value : element.getAsJsonArray()) {
+               if (value.isJsonPrimitive()) {
                   try {
-                     var1.add(var3.getAsString());
-                  } catch (Exception var6) {
+                     arrayList.add(value.getAsString());
+                  } catch (Exception error) {
                   }
                }
             }
          }
 
-         return var1;
+         return arrayList;
       } else {
          return List.of();
       }
    }
 
-   private static Map<String, Integer> intMap(JsonElement var0) {
-      if (var0 != null && var0.isJsonObject()) {
-         LinkedHashMap var1 = new LinkedHashMap();
+   private static Map<String, Integer> intMap(JsonElement element) {
+      if (element != null && element.isJsonObject()) {
+         LinkedHashMap map = new LinkedHashMap();
 
-         for (Entry var3 : var0.getAsJsonObject().entrySet()) {
+         for (Entry entry : element.getAsJsonObject().entrySet()) {
             try {
-               var1.put((String)var3.getKey(), ((JsonElement)var3.getValue()).getAsInt());
-            } catch (Exception var5) {
+               map.put((String)entry.getKey(), ((JsonElement)entry.getValue()).getAsInt());
+            } catch (Exception error) {
             }
          }
 
-         return var1;
+         return map;
       } else {
          return Map.of();
       }
    }
 
-   private static String getString(JsonObject var0, String var1, String var2) {
-      if (var0 != null && var0.has(var1) && !var0.get(var1).isJsonNull()) {
+   private static String getString(JsonObject value, String text, String text2) {
+      if (value != null && value.has(text) && !value.get(text).isJsonNull()) {
          try {
-            return var0.get(var1).getAsString();
-         } catch (Exception var4) {
-            return var2;
+            return value.get(text).getAsString();
+         } catch (Exception error) {
+            return text2;
          }
       } else {
-         return var2;
+         return text2;
       }
    }
 
-   private static boolean getBoolean(JsonObject var0, String var1, boolean var2) {
-      if (var0 != null && var0.has(var1) && !var0.get(var1).isJsonNull()) {
+   private static boolean getBoolean(JsonObject value, String text, boolean flag) {
+      if (value != null && value.has(text) && !value.get(text).isJsonNull()) {
          try {
-            return var0.get(var1).getAsBoolean();
-         } catch (Exception var4) {
-            return var2;
+            return value.get(text).getAsBoolean();
+         } catch (Exception error) {
+            return flag;
          }
       } else {
-         return var2;
+         return flag;
       }
    }
 
-   private static double getDouble(JsonObject var0, String var1, double var2) {
-      if (var0 != null && var0.has(var1) && !var0.get(var1).isJsonNull()) {
+   private static double getDouble(JsonObject value, String text, double amount) {
+      if (value != null && value.has(text) && !value.get(text).isJsonNull()) {
          try {
-            return var0.get(var1).getAsDouble();
-         } catch (Exception var5) {
-            return var2;
+            return value.get(text).getAsDouble();
+         } catch (Exception error) {
+            return amount;
          }
       } else {
-         return var2;
+         return amount;
       }
    }
 
    public record FormSpawnOption(String key, String label) {
       public String label() {
          if (this.label != null && this.key != null && "Meteor".equalsIgnoreCase(this.label)) {
-            String var1 = this.key.toLowerCase(Locale.ROOT);
-            if (!var1.contains("core")) {
+            String lower = this.key.toLowerCase(Locale.ROOT);
+            if (!lower.contains("core")) {
                return this.label;
             }
 
-            for (String var3 : List.of("red", "orange", "yellow", "green", "blue", "indigo", "violet")) {
-               if (var1.contains(var3)) {
-                  return Character.toUpperCase(var3.charAt(0)) + var3.substring(1) + " Core";
+            for (String text : List.of("red", "orange", "yellow", "green", "blue", "indigo", "violet")) {
+               if (lower.contains(text)) {
+                  return Character.toUpperCase(text.charAt(0)) + text.substring(1) + " Core";
                }
             }
 

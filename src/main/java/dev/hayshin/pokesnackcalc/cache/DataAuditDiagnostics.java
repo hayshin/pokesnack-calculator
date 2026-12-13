@@ -21,234 +21,234 @@ public final class DataAuditDiagnostics {
    private DataAuditDiagnostics() {
    }
 
-   public static void emit(DataIndex var0) {
-      List<String> var1 = new ArrayList<>();
-      List<SpeciesInfo> var2 = var0.uniqueSpecies()
+   public static void emit(DataIndex index) {
+      List<String> texts = new ArrayList<>();
+      List<SpeciesInfo> species = index.uniqueSpecies()
          .stream()
          .sorted(Comparator.comparingInt(SpeciesInfo::nationalPokedexNumber).thenComparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER))
          .toList();
-      Set<String> var3 = var0.browserSpecies().stream().map(SpeciesInfo::key).collect(Collectors.toCollection(LinkedHashSet::new));
-      Map<String, List<SpawnEntry>> var4 = new LinkedHashMap<>();
-      int var5 = 0;
-      int var6 = 0;
-      DataAuditDiagnostics.MetadataCoverage var7 = new DataAuditDiagnostics.MetadataCoverage();
+      Set<String> value = index.browserSpecies().stream().map(SpeciesInfo::key).collect(Collectors.toCollection(LinkedHashSet::new));
+      Map<String, List<SpawnEntry>> entriesByKey = new LinkedHashMap<>();
+      int number = 0;
+      int number2 = 0;
+      DataAuditDiagnostics.MetadataCoverage metadataCoverage = new DataAuditDiagnostics.MetadataCoverage();
 
-      for (SpawnEntry var8 : var0.spawns()) {
-         SpeciesInfo var9 = var0.findSpecies(var8.speciesKey);
-         String var10 = var9 == null ? var8.speciesKey : var9.key();
-         var4.computeIfAbsent(var10, var0x -> new ArrayList<>()).add(var8);
-         if (var8.hasUnknownConditions) {
-            var5++;
+      for (SpawnEntry entry : index.spawns()) {
+         SpeciesInfo species2 = index.findSpecies(entry.speciesKey);
+         String text = species2 == null ? entry.speciesKey : species2.key();
+         entriesByKey.computeIfAbsent(text, item -> new ArrayList<>()).add(entry);
+         if (entry.hasUnknownConditions) {
+            number++;
          }
 
-         if (var9 == null) {
-            var6++;
+         if (species2 == null) {
+            number2++;
          }
 
-         var7.accept(var8.conditions);
-         var7.accept(var8.antiConditions);
-         if (!var8.weightMultipliers.isEmpty()) {
-            var7.routesWithMultipliers++;
+         metadataCoverage.accept(entry.conditions);
+         metadataCoverage.accept(entry.antiConditions);
+         if (!entry.weightMultipliers.isEmpty()) {
+            metadataCoverage.routesWithMultipliers++;
          }
 
-         for (SpawnEntry.WeightMultiplier var12 : var8.weightMultipliers) {
-            var7.multiplierRules++;
-            var7.accept(var12.conditions());
-            var7.accept(var12.antiConditions());
+         for (SpawnEntry.WeightMultiplier multiplier : entry.weightMultipliers) {
+            metadataCoverage.multiplierRules++;
+            metadataCoverage.accept(multiplier.conditions());
+            metadataCoverage.accept(multiplier.antiConditions());
          }
       }
 
-      var1.add("BEGIN schema=4 meaning=installed-Pokemon-forms-and-world-spawn-routes");
-      var1.add(
+      texts.add("BEGIN schema=4 meaning=installed-Pokemon-forms-and-world-spawn-routes");
+      texts.add(
          "SUMMARY species="
-            + var2.size()
+            + species.size()
             + " browserSpecies="
-            + var3.size()
+            + value.size()
             + " activeRoutes="
-            + var0.spawns().size()
+            + index.spawns().size()
             + " excludedRoutes="
-            + var0.excludedSpawnRouteCount()
+            + index.excludedSpawnRouteCount()
             + " activeSpawnRules="
-            + var0.spawnRuleFileCount()
+            + index.spawnRuleFileCount()
             + " inactiveSpawnRules="
-            + var0.inactiveSpawnRuleFileCount()
+            + index.inactiveSpawnRuleFileCount()
             + " unknownConditionRoutes="
-            + var5
+            + number
             + " routesMissingSpecies="
-            + var6
+            + number2
       );
-      var1.add(
+      texts.add(
          "FIELD-COVERAGE conditionObjects="
-            + var7.conditionObjects
+            + metadataCoverage.conditionObjects
             + " routesWithMultipliers="
-            + var7.routesWithMultipliers
+            + metadataCoverage.routesWithMultipliers
             + " multiplierRules="
-            + var7.multiplierRules
+            + metadataCoverage.multiplierRules
             + " moonPhase="
-            + var7.moonPhase
+            + metadataCoverage.moonPhase
             + " slimeChunk="
-            + var7.slimeChunk
+            + metadataCoverage.slimeChunk
             + " coordinateRange="
-            + var7.coordinateRange
+            + metadataCoverage.coordinateRange
             + " labels="
-            + var7.labels
+            + metadataCoverage.labels
             + " fishingMetadata="
-            + var7.fishingMetadata
+            + metadataCoverage.fishingMetadata
       );
-      var1.add(
+      texts.add(
          "FIELD-STATUS parsed=all listed route requirements; cautious=labels/dimensions/structures/blocks require a real location; unsupported means only unknown field names, not recognized fields."
       );
-      var1.add(
+      texts.add(
          "CHANCE-MODEL route weights below are source data; the percentage shown in results is conditional on the chosen biome, conditions, rarity bucket and seasonings. It is not a guarantee that any Pokemon spawns."
       );
-      var1.add(
+      texts.add(
          "BUCKET-ODDS tier0={common=86.20%,uncommon=10.28%,rare=2.51%,ultra-rare=1.01%} tier1={77.10%,15.01%,5.38%,2.51%} tier2={67.84%,18.73%,8.84%,4.59%} tier3={59.37%,21.31%,12.35%,6.97%} tier10={28.48%,24.08%,27.32%,20.13%} tier11={26.51%,23.83%,28.36%,21.30%} tier12={24.30%,23.56%,29.26%,22.35%} tier20={17.29%,21.62%,33.34%,27.76%} tier21={16.75%,21.42%,33.63%,28.20%} tier30={13.58%,20.09%,35.33%,31.00%}"
       );
 
-      for (String var19 : var0.excludedSpawnRoutes()) {
-         var1.add("EXCLUDED " + clean(var19));
+      for (String text : index.excludedSpawnRoutes()) {
+         texts.add("EXCLUDED " + clean(text));
       }
 
-      for (SpeciesInfo var20 : var2) {
-         List<SpawnEntry> var22 = var4.getOrDefault(var20.key(), List.of());
-         List<DataIndex.FormSpawnOption> var23 = var0.spawnFormOptions(var20.key());
-         String var11 = var22.stream().map(var0x -> var0x.bucket).distinct().sorted().collect(Collectors.joining(","));
-         String var12 = var22.stream().map(var0x -> var0x.context).distinct().sorted().collect(Collectors.joining(","));
-         String var13 = var20.sources().isEmpty() ? "unknown" : String.join(",", var20.sources());
-         var1.add(
+      for (SpeciesInfo species2 : species) {
+         List<SpawnEntry> entries = entriesByKey.getOrDefault(species2.key(), List.of());
+         List<DataIndex.FormSpawnOption> spawnFormOptions = index.spawnFormOptions(species2.key());
+         String text = entries.stream().map(entry -> entry.bucket).distinct().sorted().collect(Collectors.joining(","));
+         String text2 = entries.stream().map(entry -> entry.context).distinct().sorted().collect(Collectors.joining(","));
+         String value2 = species2.sources().isEmpty() ? "unknown" : String.join(",", species2.sources());
+         texts.add(
             "SPECIES key="
-               + var20.key()
+               + species2.key()
                + " dex="
-               + dex(var20.nationalPokedexNumber())
+               + dex(species2.nationalPokedexNumber())
                + " name="
-               + clean(var20.displayName())
+               + clean(species2.displayName())
                + " resource="
-               + clean(var20.resourceId())
+               + clean(species2.resourceId())
                + " browser="
-               + var3.contains(var20.key())
+               + value.contains(species2.key())
                + " routes="
-               + var22.size()
+               + entries.size()
                + " declaredForms="
-               + var20.forms().size()
+               + species2.forms().size()
                + " selectableForms="
-               + formOptions(var23)
+               + formOptions(spawnFormOptions)
                + " types="
-               + clean(var20.primaryType())
+               + clean(species2.primaryType())
                + "/"
-               + clean(var20.secondaryType())
+               + clean(species2.secondaryType())
                + " eggGroups="
-               + clean(var20.eggGroups())
+               + clean(species2.eggGroups())
                + " evYield="
-               + clean(var20.evYield())
+               + clean(species2.evYield())
                + " contexts="
-               + clean(var12)
+               + clean(text2)
                + " buckets="
-               + clean(var11)
+               + clean(text)
                + " sources="
-               + clean(var13)
+               + clean(value2)
          );
 
-         for (SpeciesInfo.FormInfo var15 : var20.forms()) {
-            var1.add(
+         for (SpeciesInfo.FormInfo formInfo : species2.forms()) {
+            texts.add(
                "FORM species="
-                  + var20.key()
+                  + species2.key()
                   + " name="
-                  + clean(var15.name())
+                  + clean(formInfo.name())
                   + " aspects="
-                  + clean(var15.aspects())
+                  + clean(formInfo.aspects())
                   + " types="
-                  + clean(var15.primaryType())
+                  + clean(formInfo.primaryType())
                   + "/"
-                  + clean(var15.secondaryType())
+                  + clean(formInfo.secondaryType())
                   + " eggGroups="
-                  + clean(var15.eggGroups())
+                  + clean(formInfo.eggGroups())
                   + " evYield="
-                  + clean(var15.evYield())
+                  + clean(formInfo.evYield())
             );
          }
       }
 
-      for (SpawnEntry var21 : var0.spawns()) {
-         var1.add(
+      for (SpawnEntry entry : index.spawns()) {
+         texts.add(
             "ROUTE species="
-               + clean(var21.speciesKey)
+               + clean(entry.speciesKey)
                + " id="
-               + clean(var21.id)
+               + clean(entry.id)
                + " pokemon="
-               + clean(var21.pokemonExpression)
+               + clean(entry.pokemonExpression)
                + " context="
-               + clean(var21.context)
+               + clean(entry.context)
                + " bucket="
-               + clean(var21.bucket)
+               + clean(entry.bucket)
                + " weight="
-               + format(var21.weight)
+               + format(entry.weight)
                + " conditions="
-               + conditionList(var21.conditions)
+               + conditionList(entry.conditions)
                + " antiConditions="
-               + conditionList(var21.antiConditions)
+               + conditionList(entry.antiConditions)
                + " multipliers="
-               + multiplierList(var21.weightMultipliers)
+               + multiplierList(entry.weightMultipliers)
                + " unknown="
-               + var21.hasUnknownConditions
+               + entry.hasUnknownConditions
                + " source="
-               + clean(var21.source)
+               + clean(entry.source)
          );
       }
 
-      var1.add("END species=" + var2.size() + " activeRoutes=" + var0.spawns().size());
-      SessionDiagnostics.auditLines(var1);
+      texts.add("END species=" + species.size() + " activeRoutes=" + index.spawns().size());
+      SessionDiagnostics.auditLines(texts);
    }
 
-   private static String formOptions(List<DataIndex.FormSpawnOption> var0) {
-      return var0.stream().map(var0x -> clean(var0x.key()) + ":" + clean(var0x.label())).collect(Collectors.joining(",", "[", "]"));
+   private static String formOptions(List<DataIndex.FormSpawnOption> formSpawnOptions) {
+      return formSpawnOptions.stream().map(item -> clean(item.key()) + ":" + clean(item.label())).collect(Collectors.joining(",", "[", "]"));
    }
 
-   private static String conditionList(List<SpawnCondition> var0) {
-      return var0.stream().map(DataAuditDiagnostics::condition).collect(Collectors.joining(",", "[", "]"));
+   private static String conditionList(List<SpawnCondition> conditions) {
+      return conditions.stream().map(DataAuditDiagnostics::condition).collect(Collectors.joining(",", "[", "]"));
    }
 
-   private static String multiplierList(List<SpawnEntry.WeightMultiplier> var0) {
-      return var0.stream()
+   private static String multiplierList(List<SpawnEntry.WeightMultiplier> multipliers) {
+      return multipliers.stream()
          .map(
-            var0x -> "{" + format(var0x.multiplier()) + ":when=" + conditionList(var0x.conditions()) + ":unless=" + conditionList(var0x.antiConditions()) + "}"
+            item -> "{" + format(item.multiplier()) + ":when=" + conditionList(item.conditions()) + ":unless=" + conditionList(item.antiConditions()) + "}"
          )
          .collect(Collectors.joining(",", "[", "]"));
    }
 
-   private static String condition(SpawnCondition var0) {
-      if (var0 == null) {
+   private static String condition(SpawnCondition condition) {
+      if (condition == null) {
          return "{}";
       }
 
-      List<String> var1 = new ArrayList<>();
+      List<String> texts = new ArrayList<>();
 
-      for (Field var5 : SpawnCondition.class.getFields()) {
-         if (!Modifier.isStatic(var5.getModifiers())) {
+      for (Field field : SpawnCondition.class.getFields()) {
+         if (!Modifier.isStatic(field.getModifiers())) {
             try {
-               Object var6 = var5.get(var0);
-               if (var6 != null && !(var6 instanceof Collection var7 && var7.isEmpty())) {
-                  var1.add(var5.getName() + "=" + clean(var6));
+               Object value = field.get(condition);
+               if (value != null && !(value instanceof Collection collection && collection.isEmpty())) {
+                  texts.add(field.getName() + "=" + clean(value));
                }
-            } catch (IllegalAccessException var8) {
-               var1.add(var5.getName() + "=<unreadable>");
+            } catch (IllegalAccessException error) {
+               texts.add(field.getName() + "=<unreadable>");
             }
          }
       }
 
-      var1.sort(String.CASE_INSENSITIVE_ORDER);
-      return var1.stream().collect(Collectors.joining(",", "{", "}"));
+      texts.sort(String.CASE_INSENSITIVE_ORDER);
+      return texts.stream().collect(Collectors.joining(",", "{", "}"));
    }
 
-   private static String dex(int var0) {
-      return var0 == Integer.MAX_VALUE ? "none" : Integer.toString(var0);
+   private static String dex(int number) {
+      return number == Integer.MAX_VALUE ? "none" : Integer.toString(number);
    }
 
-   private static String format(double var0) {
-      return String.format(Locale.ROOT, "%.6f", var0).replaceAll("0+$", "").replaceAll("\\.$", "");
+   private static String format(double amount) {
+      return String.format(Locale.ROOT, "%.6f", amount).replaceAll("0+$", "").replaceAll("\\.$", "");
    }
 
-   private static String clean(Object var0) {
-      return var0 == null ? "none" : String.valueOf(var0).replace('\n', ' ').replace('\r', ' ').replace('|', '/');
+   private static String clean(Object value) {
+      return value == null ? "none" : String.valueOf(value).replace('\n', ' ').replace('\r', ' ').replace('|', '/');
    }
 
    private static final class MetadataCoverage {
@@ -261,27 +261,27 @@ public final class DataAuditDiagnostics {
       int labels;
       int fishingMetadata;
 
-      void accept(List<SpawnCondition> var1) {
-         for (SpawnCondition var3 : var1) {
-            if (var3 != null) {
+      void accept(List<SpawnCondition> conditions) {
+         for (SpawnCondition condition : conditions) {
+            if (condition != null) {
                this.conditionObjects++;
-               if (var3.moonPhase != null) {
+               if (condition.moonPhase != null) {
                   this.moonPhase++;
                }
 
-               if (var3.isSlimeChunk != null) {
+               if (condition.isSlimeChunk != null) {
                   this.slimeChunk++;
                }
 
-               if (var3.minX != null || var3.maxX != null || var3.minZ != null || var3.maxZ != null) {
+               if (condition.minX != null || condition.maxX != null || condition.minZ != null || condition.maxZ != null) {
                   this.coordinateRange++;
                }
 
-               if (!var3.labels.isEmpty() || var3.labelMode != null) {
+               if (!condition.labels.isEmpty() || condition.labelMode != null) {
                   this.labels++;
                }
 
-               if (var3.hasFishingRequirement()) {
+               if (condition.hasFishingRequirement()) {
                   this.fishingMetadata++;
                }
             }

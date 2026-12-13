@@ -8,27 +8,27 @@ public final class HabitatPolicy {
    private HabitatPolicy() {
    }
 
-   public static boolean allows(BiomeMatcher var0, SpawnEntry var1, boolean var2) {
-      if (!var2 || var0 == null || var1 == null) {
+   public static boolean allows(BiomeMatcher biome, SpawnEntry entry, boolean flag) {
+      if (!flag || biome == null || entry == null) {
          return true;
       }
 
-      return rank(var0, var1) < 3
-         && !hasGroundedOceanConflict(var0.isOceanBiome(), var1.context)
-         && !hasCaveSkyConflict(var0.isCaveLike(), var1);
+      return rank(biome, entry) < 3
+         && !hasGroundedOceanConflict(biome.isOceanBiome(), entry.context)
+         && !hasCaveSkyConflict(biome.isCaveLike(), entry);
    }
 
-   static boolean hasGroundedOceanConflict(boolean var0, String var1) {
-      return var0 && "grounded".equals(normalizeContext(var1));
+   static boolean hasGroundedOceanConflict(boolean flag, String text) {
+      return flag && "grounded".equals(normalizeContext(text));
    }
 
-   static boolean hasCaveSkyConflict(boolean var0, SpawnEntry var1) {
-      if (!var0 || var1 == null) {
+   static boolean hasCaveSkyConflict(boolean flag, SpawnEntry entry) {
+      if (!flag || entry == null) {
          return false;
       }
 
-      for (SpawnCondition var3 : var1.conditions) {
-         if (Boolean.TRUE.equals(var3.canSeeSky) || var3.minSkyLight != null && var3.minSkyLight > 7) {
+      for (SpawnCondition condition : entry.conditions) {
+         if (Boolean.TRUE.equals(condition.canSeeSky) || condition.minSkyLight != null && condition.minSkyLight > 7) {
             return true;
          }
       }
@@ -36,53 +36,53 @@ public final class HabitatPolicy {
       return false;
    }
 
-   public static int rank(BiomeMatcher var0, SpawnEntry var1) {
-      return var0 != null && var1 != null
+   public static int rank(BiomeMatcher biome, SpawnEntry entry) {
+      return biome != null && entry != null
          ? rankForSignals(
-            var0.isAquaticDominant(),
-            var0.isAquaticFriendly(),
-            var0.isLavaFriendly(),
-            hasMatchedSpecificBiomeSelector(var0, var1),
-            hasMatchedAquaticSelector(var0, var1),
-            var1.context,
-            requiresFluid(var1, "water"),
-            requiresFluid(var1, "lava")
+            biome.isAquaticDominant(),
+            biome.isAquaticFriendly(),
+            biome.isLavaFriendly(),
+            hasMatchedSpecificBiomeSelector(biome, entry),
+            hasMatchedAquaticSelector(biome, entry),
+            entry.context,
+            requiresFluid(entry, "water"),
+            requiresFluid(entry, "lava")
          )
          : 1;
    }
 
-   static boolean allows(boolean var0, String var1, boolean var2) {
-      return !var0 || !"grounded".equals(normalizeContext(var1)) || var2;
+   static boolean allows(boolean flag, String text, boolean value) {
+      return !flag || !"grounded".equals(normalizeContext(text)) || value;
    }
 
-   static int rankForSignals(boolean var0, boolean var1, boolean var2, boolean var3, boolean var4, String var5, boolean var6, boolean var7) {
-      String var8 = normalizeContext(var5);
-      if ("grounded".equals(var8)) {
-         if (var0) {
-            return var4 ? 0 : 3;
+   static int rankForSignals(boolean flag, boolean value, boolean flag2, boolean value2, boolean flag3, String text, boolean value3, boolean flag4) {
+      String normalizeContext = normalizeContext(text);
+      if ("grounded".equals(normalizeContext)) {
+         if (flag) {
+            return flag3 ? 0 : 3;
          } else {
-            return var4 ? 0 : 1;
+            return flag3 ? 0 : 1;
          }
-      } else if (!isAquaticContext(var8)) {
+      } else if (!isAquaticContext(normalizeContext)) {
          return 1;
-      } else if (var7) {
-         return !var2 && !var3 ? 2 : 0;
+      } else if (flag4) {
+         return !flag2 && !value2 ? 2 : 0;
       } else {
-         return !var1 && !var3 ? 2 : 0;
+         return !value && !value2 ? 2 : 0;
       }
    }
 
-   static boolean isAquaticContext(String var0) {
-      return switch (normalizeContext(var0)) {
+   static boolean isAquaticContext(String text) {
+      return switch (normalizeContext(text)) {
          case "submerged", "surface", "seafloor" -> true;
          default -> false;
       };
    }
 
-   private static boolean hasMatchedSpecificBiomeSelector(BiomeMatcher var0, SpawnEntry var1) {
-      for (SpawnCondition var3 : var1.conditions) {
-         for (String var5 : var3.biomes) {
-            if (!isBroadBiomeSelector(var5) && var0.matchesSelector(var5)) {
+   private static boolean hasMatchedSpecificBiomeSelector(BiomeMatcher biome, SpawnEntry entry) {
+      for (SpawnCondition condition : entry.conditions) {
+         for (String text : condition.biomes) {
+            if (!isBroadBiomeSelector(text) && biome.matchesSelector(text)) {
                return true;
             }
          }
@@ -91,13 +91,13 @@ public final class HabitatPolicy {
       return false;
    }
 
-   private static boolean hasMatchedAquaticSelector(BiomeMatcher var0, SpawnEntry var1) {
-      for (SpawnCondition var3 : var1.conditions) {
-         for (String var5 : var3.biomes) {
-            String var6 = var5 == null ? "" : var5.trim().toLowerCase(Locale.ROOT);
-            if (var0.matchesSelector(var5)
+   private static boolean hasMatchedAquaticSelector(BiomeMatcher biome, SpawnEntry entry) {
+      for (SpawnCondition condition : entry.conditions) {
+         for (String text : condition.biomes) {
+            String value = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+            if (biome.matchesSelector(text)
                && containsAny(
-                  var6,
+                  value,
                   "ocean",
                   "river",
                   "water",
@@ -122,19 +122,19 @@ public final class HabitatPolicy {
       return false;
    }
 
-   private static boolean isBroadBiomeSelector(String var0) {
-      if (var0 == null) {
+   private static boolean isBroadBiomeSelector(String text) {
+      if (text == null) {
          return true;
       }
 
-      String var1 = var0.trim().toLowerCase(Locale.ROOT);
-      return var1.isBlank() || var1.equals("#is_overworld") || var1.endsWith(":is_overworld");
+      String lower = text.trim().toLowerCase(Locale.ROOT);
+      return lower.isBlank() || lower.equals("#is_overworld") || lower.endsWith(":is_overworld");
    }
 
-   private static boolean requiresFluid(SpawnEntry var0, String var1) {
-      for (SpawnCondition var3 : var0.conditions) {
-         for (String var5 : var3.fluid) {
-            if (var5 != null && var5.toLowerCase(Locale.ROOT).contains(var1)) {
+   private static boolean requiresFluid(SpawnEntry entry, String text) {
+      for (SpawnCondition condition : entry.conditions) {
+         for (String value : condition.fluid) {
+            if (value != null && value.toLowerCase(Locale.ROOT).contains(text)) {
                return true;
             }
          }
@@ -143,9 +143,9 @@ public final class HabitatPolicy {
       return false;
    }
 
-   private static boolean containsAny(String var0, String... var1) {
-      for (String var5 : var1) {
-         if (var0.contains(var5)) {
+   private static boolean containsAny(String text, String... value) {
+      for (String text2 : value) {
+         if (text.contains(text2)) {
             return true;
          }
       }
@@ -153,7 +153,7 @@ public final class HabitatPolicy {
       return false;
    }
 
-   private static String normalizeContext(String var0) {
-      return var0 == null ? "grounded" : var0.trim().toLowerCase(Locale.ROOT);
+   private static String normalizeContext(String text) {
+      return text == null ? "grounded" : text.trim().toLowerCase(Locale.ROOT);
    }
 }

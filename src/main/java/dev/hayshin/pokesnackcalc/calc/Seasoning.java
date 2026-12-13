@@ -91,34 +91,34 @@ public enum Seasoning {
    public final int rarityTierBoost;
    public final double biteTimeReduction;
 
-   Seasoning(String nullxx, Seasoning.Kind nullxxx, List<String> nullxxxx, String nullxxxxx, int nullxxxxxx, double nullxxxxxxx) {
-      this.displayName = nullxx;
-      this.kind = nullxxx;
-      this.targets = nullxxxx;
-      this.evStat = nullxxxxx;
-      this.rarityTierBoost = nullxxxxxx;
-      this.biteTimeReduction = nullxxxxxxx;
+   Seasoning(String displayName, Seasoning.Kind kind, List<String> targets, String evStat, int rarityTierBoost, double biteTimeReduction) {
+      this.displayName = displayName;
+      this.kind = kind;
+      this.targets = targets;
+      this.evStat = evStat;
+      this.rarityTierBoost = rarityTierBoost;
+      this.biteTimeReduction = biteTimeReduction;
    }
 
-   public boolean matches(SpeciesInfo.ResolvedTraits var1) {
-      if (var1 == null) {
+   public boolean matches(SpeciesInfo.ResolvedTraits traits) {
+      if (traits == null) {
          return false;
       }
 
       if (this.kind == Seasoning.Kind.TYPE) {
-         for (String var3 : this.targets) {
-            if (var1.hasType(var3)) {
+         for (String text : this.targets) {
+            if (traits.hasType(text)) {
                return true;
             }
          }
       } else if (this.kind == Seasoning.Kind.EGG_GROUP) {
-         for (String var5 : this.targets) {
-            if (var1.hasEggGroup(var5)) {
+         for (String text : this.targets) {
+            if (traits.hasEggGroup(text)) {
                return true;
             }
          }
       } else if (this.kind == Seasoning.Kind.EV_FILTER) {
-         return this.evStat != null && var1.evYieldFor(this.evStat) > 0;
+         return this.evStat != null && traits.evYieldFor(this.evStat) > 0;
       }
 
       return false;
@@ -137,16 +137,16 @@ public enum Seasoning {
    }
 
    public String searchText() {
-      StringBuilder var1 = new StringBuilder(this.displayName).append(' ').append(this.kind.name());
+      StringBuilder builder = new StringBuilder(this.displayName).append(' ').append(this.kind.name());
       if (this.evStat != null) {
-         var1.append(' ').append(this.evStat);
+         builder.append(' ').append(this.evStat);
       }
 
-      for (String var3 : this.targets) {
-         var1.append(' ').append(var3);
+      for (String text : this.targets) {
+         builder.append(' ').append(text);
       }
 
-      return var1.toString().toLowerCase(Locale.ROOT).replace('_', ' ');
+      return builder.toString().toLowerCase(Locale.ROOT).replace('_', ' ');
    }
 
    public String itemId() {
@@ -180,35 +180,35 @@ public enum Seasoning {
       return Math.max(0, this.shinyBoost() - 1);
    }
 
-   public static int totalShinyMultiplier(List<Seasoning> var0) {
-      if (var0 != null && !var0.isEmpty()) {
-         int var1 = 1;
+   public static int totalShinyMultiplier(List<Seasoning> seasonings) {
+      if (seasonings != null && !seasonings.isEmpty()) {
+         int number = 1;
 
-         for (Seasoning var3 : var0) {
-            if (var3 != null) {
-               var1 += var3.shinyRerolls();
+         for (Seasoning seasoning : seasonings) {
+            if (seasoning != null) {
+               number += seasoning.shinyRerolls();
             }
          }
 
-         return var1;
+         return number;
       } else {
          return 1;
       }
    }
 
-   public static double expectedBiteTimeReduction(List<Seasoning> var0) {
-      if (var0 != null && !var0.isEmpty()) {
-         double var1 = 0.0;
-         int var3 = 0;
+   public static double expectedBiteTimeReduction(List<Seasoning> seasonings) {
+      if (seasonings != null && !seasonings.isEmpty()) {
+         double amount = 0.0;
+         int number = 0;
 
-         for (Seasoning var5 : var0) {
-            if (var5 != null && var5.reducesBiteTime()) {
-               var1 += var5.biteTimeReduction;
-               var3++;
+         for (Seasoning seasoning : seasonings) {
+            if (seasoning != null && seasoning.reducesBiteTime()) {
+               amount += seasoning.biteTimeReduction;
+               number++;
             }
          }
 
-         return var3 == 0 ? 0.0 : var1 / var3;
+         return number == 0 ? 0.0 : amount / number;
       } else {
          return 0.0;
       }

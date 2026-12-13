@@ -20,47 +20,47 @@ public final class PerformanceWarmup {
       SessionDiagnostics.start();
       if (!dataReady && !loading) {
          loading = true;
-         long var0 = generation;
-         Thread var2 = new Thread(() -> {
-            List var2x = null;
+         long number = generation;
+         Thread thread = new Thread(() -> {
+            List list = null;
 
             try {
                DiskCacheStore.ensureDiskCache();
-               var2x = DataIndex.get().browserSpecies();
-            } catch (Throwable var7) {
-               SessionDiagnostics.error("startup-cache", var7);
+               list = DataIndex.get().browserSpecies();
+            } catch (Throwable error) {
+               SessionDiagnostics.error("startup-cache", error);
             }
 
-            Class<PerformanceWarmup> var4 = PerformanceWarmup.class;
+            Class<PerformanceWarmup> type = PerformanceWarmup.class;
             synchronized (PerformanceWarmup.class) {
-               if (var0 == generation && var2x != null) {
-                  species = var2x;
+               if (number == generation && list != null) {
+                  species = list;
                   dataReady = true;
                   spriteCursor = 0;
                }
 
-               if (var0 == generation) {
+               if (number == generation) {
                   loading = false;
                }
 
                PerformanceWarmup.class.notifyAll();
             }
          }, "PokeSnack Calculator Hybrid Cache Warmup");
-         var2.setDaemon(true);
-         var2.setPriority(1);
-         var2.start();
+         thread.setDaemon(true);
+         thread.setPriority(1);
+         thread.start();
       }
    }
 
    public static List<SpeciesInfo> species() {
       if (!dataReady) {
          start();
-         Class<PerformanceWarmup> var0 = PerformanceWarmup.class;
+         Class<PerformanceWarmup> type = PerformanceWarmup.class;
 
          while (loading && !dataReady) {
             try {
                PerformanceWarmup.class.wait();
-            } catch (InterruptedException var2) {
+            } catch (InterruptedException error) {
                Thread.currentThread().interrupt();
                break;
             }
@@ -74,24 +74,24 @@ public final class PerformanceWarmup {
          }
       }
 
-      DataIndex var3 = DataIndex.get();
-      SessionDiagnostics.uiOpen(var3);
+      DataIndex index = DataIndex.get();
+      SessionDiagnostics.uiOpen(index);
       return species;
    }
 
    public static void tick() {
       SessionDiagnostics.tick();
       if (dataReady) {
-         List var0 = species;
-         int var1 = spriteCursor;
-         int var2 = Math.min(var0.size(), 64);
-         if (var1 >= 0 && var1 < var2) {
+         List list = species;
+         int number = spriteCursor;
+         int min = Math.min(list.size(), 64);
+         if (number >= 0 && number < min) {
             try {
-               MinimapSpriteResolver.spriteFor((SpeciesInfo)var0.get(var1));
-            } catch (Throwable var7) {
-               SessionDiagnostics.error("sprite-prewarm", var7);
+               MinimapSpriteResolver.spriteFor((SpeciesInfo)list.get(number));
+            } catch (Throwable error) {
+               SessionDiagnostics.error("sprite-prewarm", error);
             } finally {
-               spriteCursor = var1 + 1;
+               spriteCursor = number + 1;
             }
          }
       }

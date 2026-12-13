@@ -10,120 +10,120 @@ public final class StructureSnackAdvisor {
    private StructureSnackAdvisor() {
    }
 
-   public static List<Seasoning> recommend(SpeciesInfo var0, List<SpawnEntry> var1, boolean var2, boolean var3, boolean var4) {
-      if (var0 != null && var1 != null && !var1.isEmpty()) {
-         SpeciesInfo.ResolvedTraits var5 = var0.resolveForSpawnString(((SpawnEntry)var1.get(0)).pokemonExpression);
-         List<Seasoning> var6 = new ArrayList<>(3);
-         Seasoning var7 = primaryTypeMatch(var5);
-         if (var7 == null) {
-            var7 = firstMatching(var5, Seasoning.Kind.EGG_GROUP);
+   public static List<Seasoning> recommend(SpeciesInfo species, List<SpawnEntry> entries, boolean flag, boolean value, boolean flag2) {
+      if (species != null && entries != null && !entries.isEmpty()) {
+         SpeciesInfo.ResolvedTraits forSpawnString = species.resolveForSpawnString(((SpawnEntry)entries.get(0)).pokemonExpression);
+         List<Seasoning> seasonings = new ArrayList<>(3);
+         Seasoning primaryTypeMatch = primaryTypeMatch(forSpawnString);
+         if (primaryTypeMatch == null) {
+            primaryTypeMatch = firstMatching(forSpawnString, Seasoning.Kind.EGG_GROUP);
          }
 
-         if (var7 == null) {
-            var7 = bestEvMatch(var5);
+         if (primaryTypeMatch == null) {
+            primaryTypeMatch = bestEvMatch(forSpawnString);
          }
 
-         if (var4) {
-            add(var6, var7);
-            if (!var3) {
-               add(var6, Seasoning.ENCHANTED_GOLDEN_APPLE);
+         if (flag2) {
+            add(seasonings, primaryTypeMatch);
+            if (!value) {
+               add(seasonings, Seasoning.ENCHANTED_GOLDEN_APPLE);
             }
 
-            add(var6, Seasoning.STARF);
-            if (var6.size() < 3) {
-               add(var6, Seasoning.GOLDEN_APPLE);
+            add(seasonings, Seasoning.STARF);
+            if (seasonings.size() < 3) {
+               add(seasonings, Seasoning.GOLDEN_APPLE);
             }
          } else {
-            if (var2) {
-               add(var6, Seasoning.APPLE);
+            if (flag) {
+               add(seasonings, Seasoning.APPLE);
             }
 
-            add(var6, bestEvMatch(var5));
-            add(var6, var7);
-            add(var6, firstMatching(var5, Seasoning.Kind.EGG_GROUP));
+            add(seasonings, bestEvMatch(forSpawnString));
+            add(seasonings, primaryTypeMatch);
+            add(seasonings, firstMatching(forSpawnString, Seasoning.Kind.EGG_GROUP));
          }
 
-         if (var2 && var6.stream().noneMatch(Seasoning::reducesBiteTime)) {
-            if (var6.size() == 3) {
-               var6.remove(var6.size() - 1);
+         if (flag && seasonings.stream().noneMatch(Seasoning::reducesBiteTime)) {
+            if (seasonings.size() == 3) {
+               seasonings.remove(seasonings.size() - 1);
             }
 
-            add(var6, Seasoning.APPLE);
+            add(seasonings, Seasoning.APPLE);
          }
 
-         if (var6.stream().noneMatch(var1x -> var1x.matches(var5))) {
-            if (var6.size() == 3) {
-               var6.remove(var6.size() - 1);
+         if (seasonings.stream().noneMatch(seasoning -> seasoning.matches(forSpawnString))) {
+            if (seasonings.size() == 3) {
+               seasonings.remove(seasonings.size() - 1);
             }
 
-            add(var6, var7);
+            add(seasonings, primaryTypeMatch);
          }
 
-         if (var6.size() < 3) {
-            boolean var8 = var1.stream().map(var0x -> BucketOdds.normalizeBucket(var0x.bucket)).anyMatch(var0x -> !"common".equals(var0x));
-            add(var6, var8 ? (var3 ? Seasoning.GOLDEN_APPLE : Seasoning.ENCHANTED_GOLDEN_APPLE) : Seasoning.APPLE);
+         if (seasonings.size() < 3) {
+            boolean value2 = entries.stream().map(entry -> BucketOdds.normalizeBucket(entry.bucket)).anyMatch(text -> !"common".equals(text));
+            add(seasonings, value2 ? (value ? Seasoning.GOLDEN_APPLE : Seasoning.ENCHANTED_GOLDEN_APPLE) : Seasoning.APPLE);
          }
 
-         add(var6, Seasoning.STARF);
-         add(var6, Seasoning.HOPO);
-         var6.sort(Comparator.comparingInt(StructureSnackAdvisor::sortRank).thenComparing(Enum::name));
-         return List.copyOf(var6);
+         add(seasonings, Seasoning.STARF);
+         add(seasonings, Seasoning.HOPO);
+         seasonings.sort(Comparator.comparingInt(StructureSnackAdvisor::sortRank).thenComparing(Enum::name));
+         return List.copyOf(seasonings);
       } else {
          return List.of();
       }
    }
 
-   private static void add(List<Seasoning> var0, Seasoning var1) {
-      if (var1 != null && var1 != Seasoning.NONE && var0.size() < 3 && !var0.contains(var1)) {
-         var0.add(var1);
+   private static void add(List<Seasoning> seasonings, Seasoning seasoning) {
+      if (seasoning != null && seasoning != Seasoning.NONE && seasonings.size() < 3 && !seasonings.contains(seasoning)) {
+         seasonings.add(seasoning);
       }
    }
 
-   private static Seasoning primaryTypeMatch(SpeciesInfo.ResolvedTraits var0) {
-      if (var0 == null) {
+   private static Seasoning primaryTypeMatch(SpeciesInfo.ResolvedTraits traits) {
+      if (traits == null) {
          return null;
       }
 
-      String var1 = var0.primaryType();
+      String primaryType = traits.primaryType();
 
-      for (Seasoning var5 : Seasoning.values()) {
-         if (var5.kind == Seasoning.Kind.TYPE && var5.targets.contains(var1)) {
-            return var5;
+      for (Seasoning seasoning : Seasoning.values()) {
+         if (seasoning.kind == Seasoning.Kind.TYPE && seasoning.targets.contains(primaryType)) {
+            return seasoning;
          }
       }
 
-      return firstMatching(var0, Seasoning.Kind.TYPE);
+      return firstMatching(traits, Seasoning.Kind.TYPE);
    }
 
-   private static Seasoning firstMatching(SpeciesInfo.ResolvedTraits var0, Seasoning.Kind var1) {
-      for (Seasoning var5 : Seasoning.values()) {
-         if (var5.kind == var1 && var5.matches(var0)) {
-            return var5;
+   private static Seasoning firstMatching(SpeciesInfo.ResolvedTraits traits, Seasoning.Kind kind) {
+      for (Seasoning seasoning : Seasoning.values()) {
+         if (seasoning.kind == kind && seasoning.matches(traits)) {
+            return seasoning;
          }
       }
 
       return null;
    }
 
-   private static Seasoning bestEvMatch(SpeciesInfo.ResolvedTraits var0) {
-      Seasoning var1 = null;
-      int var2 = 0;
+   private static Seasoning bestEvMatch(SpeciesInfo.ResolvedTraits traits) {
+      Seasoning seasoning = null;
+      int number = 0;
 
-      for (Seasoning var6 : Seasoning.values()) {
-         if (var6.kind == Seasoning.Kind.EV_FILTER && var6.matches(var0)) {
-            int var7 = var0.evYieldFor(var6.evStat);
-            if (var7 > var2) {
-               var1 = var6;
-               var2 = var7;
+      for (Seasoning value : Seasoning.values()) {
+         if (value.kind == Seasoning.Kind.EV_FILTER && value.matches(traits)) {
+            int evYieldFor = traits.evYieldFor(value.evStat);
+            if (evYieldFor > number) {
+               seasoning = value;
+               number = evYieldFor;
             }
          }
       }
 
-      return var1;
+      return seasoning;
    }
 
-   private static int sortRank(Seasoning var0) {
-      return switch (var0.kind) {
+   private static int sortRank(Seasoning seasoning) {
+      return switch (seasoning.kind) {
          case EV_FILTER -> 0;
          case TYPE -> 1;
          case EGG_GROUP -> 2;

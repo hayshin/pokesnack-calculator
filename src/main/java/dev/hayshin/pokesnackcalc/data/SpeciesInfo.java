@@ -21,9 +21,9 @@ public final class SpeciesInfo {
    private final List<String> baseAspects = new ArrayList<>();
    private final List<String> sources = new ArrayList<>();
 
-   public SpeciesInfo(String var1, String var2) {
-      this.key = normalize(var1);
-      this.displayName = var2 != null && !var2.isBlank() ? var2 : var1;
+   public SpeciesInfo(String text, String value) {
+      this.key = normalize(text);
+      this.displayName = value != null && !value.isBlank() ? value : text;
    }
 
    public String key() {
@@ -70,136 +70,136 @@ public final class SpeciesInfo {
       return Collections.unmodifiableList(this.sources);
    }
 
-   public void setDisplayName(String var1) {
-      if (var1 != null && !var1.isBlank()) {
-         this.displayName = var1;
+   public void setDisplayName(String text) {
+      if (text != null && !text.isBlank()) {
+         this.displayName = text;
       }
    }
 
-   public void setNationalPokedexNumber(int var1) {
-      if (var1 > 0) {
-         this.nationalPokedexNumber = var1;
+   public void setNationalPokedexNumber(int number) {
+      if (number > 0) {
+         this.nationalPokedexNumber = number;
       }
    }
 
-   public void setResourceId(String var1) {
-      if (var1 != null && !var1.isBlank()) {
-         this.resourceId = var1.toLowerCase(Locale.ROOT);
+   public void setResourceId(String text) {
+      if (text != null && !text.isBlank()) {
+         this.resourceId = text.toLowerCase(Locale.ROOT);
       }
    }
 
-   public void setPrimaryType(String var1) {
-      this.primaryType = normalizeNullable(var1);
+   public void setPrimaryType(String text) {
+      this.primaryType = normalizeNullable(text);
    }
 
-   public void setSecondaryType(String var1) {
-      this.secondaryType = normalizeNullable(var1);
+   public void setSecondaryType(String text) {
+      this.secondaryType = normalizeNullable(text);
    }
 
-   public void setEggGroups(List<String> var1) {
+   public void setEggGroups(List<String> texts) {
       this.eggGroups.clear();
-      if (var1 != null) {
-         for (String var3 : var1) {
-            String var4 = normalizeNullable(var3);
-            if (var4 != null && !this.eggGroups.contains(var4)) {
-               this.eggGroups.add(var4);
+      if (texts != null) {
+         for (String text : texts) {
+            String normalizeNullable = normalizeNullable(text);
+            if (normalizeNullable != null && !this.eggGroups.contains(normalizeNullable)) {
+               this.eggGroups.add(normalizeNullable);
             }
          }
       }
    }
 
-   public void setEvYield(Map<String, Integer> var1) {
+   public void setEvYield(Map<String, Integer> numberByKey) {
       this.evYield.clear();
-      if (var1 != null) {
-         var1.forEach((var1x, var2) -> {
-            String var3 = normalizeStat(var1x);
-            if (var3 != null && var2 != null) {
-               this.evYield.put(var3, var2);
+      if (numberByKey != null) {
+         numberByKey.forEach((item, item2) -> {
+            String normalizeStat = normalizeStat(item);
+            if (normalizeStat != null && item2 != null) {
+               this.evYield.put(normalizeStat, item2);
             }
          });
       }
    }
 
-   public void setBaseAspects(List<String> var1) {
+   public void setBaseAspects(List<String> texts) {
       this.baseAspects.clear();
-      if (var1 != null) {
-         for (String var3 : var1) {
-            if (var3 != null && !var3.isBlank()) {
-               this.baseAspects.add(var3.toLowerCase(Locale.ROOT));
+      if (texts != null) {
+         for (String text : texts) {
+            if (text != null && !text.isBlank()) {
+               this.baseAspects.add(text.toLowerCase(Locale.ROOT));
             }
          }
       }
    }
 
-   public void addForm(SpeciesInfo.FormInfo var1) {
-      if (var1 != null && this.forms.stream().noneMatch(var1x -> var1x.sameDefinition(var1))) {
-         this.forms.add(var1);
+   public void addForm(SpeciesInfo.FormInfo formInfo) {
+      if (formInfo != null && this.forms.stream().noneMatch(item -> item.sameDefinition(formInfo))) {
+         this.forms.add(formInfo);
       }
    }
 
-   public void addSource(String var1) {
-      if (var1 != null && !var1.isBlank() && !this.sources.contains(var1)) {
-         this.sources.add(var1);
+   public void addSource(String text) {
+      if (text != null && !text.isBlank() && !this.sources.contains(text)) {
+         this.sources.add(text);
       }
    }
 
-   public SpeciesInfo.ResolvedTraits resolveForSpawnString(String var1) {
-      String var2 = var1 == null ? "" : var1.toLowerCase(Locale.ROOT);
-      SpeciesInfo.FormInfo var3 = null;
-      int var4 = 0;
+   public SpeciesInfo.ResolvedTraits resolveForSpawnString(String text) {
+      String value = text == null ? "" : text.toLowerCase(Locale.ROOT);
+      SpeciesInfo.FormInfo formInfo = null;
+      int number = 0;
 
-      for (SpeciesInfo.FormInfo var6 : this.forms) {
-         int var7 = var6.matchScore(var2);
-         if (var7 > var4) {
-            var3 = var6;
-            var4 = var7;
+      for (SpeciesInfo.FormInfo formInfo2 : this.forms) {
+         int matchScore = formInfo2.matchScore(value);
+         if (matchScore > number) {
+            formInfo = formInfo2;
+            number = matchScore;
          }
       }
 
-      return var3 != null
+      return formInfo != null
          ? new SpeciesInfo.ResolvedTraits(
-            var3.primaryType != null ? var3.primaryType : this.primaryType,
-            var3.secondaryType != null ? var3.secondaryType : this.secondaryType,
-            var3.eggGroups.isEmpty() ? this.eggGroups : var3.eggGroups,
-            var3.evYield.isEmpty() ? this.evYield : var3.evYield
+            formInfo.primaryType != null ? formInfo.primaryType : this.primaryType,
+            formInfo.secondaryType != null ? formInfo.secondaryType : this.secondaryType,
+            formInfo.eggGroups.isEmpty() ? this.eggGroups : formInfo.eggGroups,
+            formInfo.evYield.isEmpty() ? this.evYield : formInfo.evYield
          )
          : new SpeciesInfo.ResolvedTraits(this.primaryType, this.secondaryType, this.eggGroups, this.evYield);
    }
 
-   public static String normalize(String var0) {
-      if (var0 == null) {
+   public static String normalize(String text) {
+      if (text == null) {
          return "";
       }
 
-      String var1 = var0.toLowerCase(Locale.ROOT).trim();
-      int var2 = var1.indexOf(58);
-      if (var2 >= 0 && var1.chars().noneMatch(Character::isWhitespace)) {
-         var1 = var1.substring(var2 + 1);
+      String trimmed = text.toLowerCase(Locale.ROOT).trim();
+      int index = trimmed.indexOf(58);
+      if (index >= 0 && trimmed.chars().noneMatch(Character::isWhitespace)) {
+         trimmed = trimmed.substring(index + 1);
       }
 
-      return var1.replaceAll("[^a-z0-9]", "");
+      return trimmed.replaceAll("[^a-z0-9]", "");
    }
 
-   private static String normalizeFormText(String var0) {
-      String var1 = normalize(var0);
-      return var1.replace("hisuian", "hisui").replace("alolan", "alola").replace("galarian", "galar").replace("paldean", "paldea");
+   private static String normalizeFormText(String text) {
+      String normalize = normalize(text);
+      return normalize.replace("hisuian", "hisui").replace("alolan", "alola").replace("galarian", "galar").replace("paldean", "paldea");
    }
 
-   private static String normalizeNullable(String var0) {
-      return var0 != null && !var0.isBlank() ? var0.toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_') : null;
+   private static String normalizeNullable(String text) {
+      return text != null && !text.isBlank() ? text.toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_') : null;
    }
 
-   private static String normalizeStat(String var0) {
-      String var1 = normalizeNullable(var0);
-      if (var1 == null) {
+   private static String normalizeStat(String text) {
+      String normalizeNullable = normalizeNullable(text);
+      if (normalizeNullable == null) {
          return null;
       }
 
-      return switch (var1) {
+      return switch (normalizeNullable) {
          case "defense" -> "defence";
          case "special_defense", "sp_def", "spdef" -> "special_defence";
          case "special_attack", "sp_atk", "spatk" -> "special_attack";
-         default -> var1;
+         default -> normalizeNullable;
       };
    }
 
@@ -211,25 +211,25 @@ public final class SpeciesInfo {
       private final List<String> eggGroups;
       private final Map<String, Integer> evYield;
 
-      public FormInfo(String var1, List<String> var2, String var3, String var4, List<String> var5, Map<String, Integer> var6) {
-         this.name = var1 == null ? "" : var1.trim();
-         this.aspects = var2 == null
+      public FormInfo(String text, List<String> texts, String value, String text2, List<String> texts2, Map<String, Integer> numberByKey) {
+         this.name = text == null ? "" : text.trim();
+         this.aspects = texts == null
             ? List.of()
-            : var2.stream().filter(var0 -> var0 != null && !var0.isBlank()).map(var0 -> var0.toLowerCase(Locale.ROOT)).toList();
-         this.primaryType = SpeciesInfo.normalizeNullable(var3);
-         this.secondaryType = SpeciesInfo.normalizeNullable(var4);
-         this.eggGroups = var5 == null ? List.of() : var5.stream().filter(var0 -> var0 != null && !var0.isBlank()).map(SpeciesInfo::normalizeNullable).toList();
-         LinkedHashMap var7 = new LinkedHashMap();
-         if (var6 != null) {
-            var6.forEach((var1x, var2x) -> {
-               String var3x = SpeciesInfo.normalizeStat(var1x);
-               if (var3x != null && var2x != null) {
-                  var7.put(var3x, var2x);
+            : texts.stream().filter(item -> item != null && !item.isBlank()).map(item -> item.toLowerCase(Locale.ROOT)).toList();
+         this.primaryType = SpeciesInfo.normalizeNullable(value);
+         this.secondaryType = SpeciesInfo.normalizeNullable(text2);
+         this.eggGroups = texts2 == null ? List.of() : texts2.stream().filter(item -> item != null && !item.isBlank()).map(SpeciesInfo::normalizeNullable).toList();
+         LinkedHashMap map = new LinkedHashMap();
+         if (numberByKey != null) {
+            numberByKey.forEach((item, item2) -> {
+               String normalizeStat = SpeciesInfo.normalizeStat(item);
+               if (normalizeStat != null && item2 != null) {
+                  map.put(normalizeStat, item2);
                }
             });
          }
 
-         this.evYield = Collections.unmodifiableMap(var7);
+         this.evYield = Collections.unmodifiableMap(map);
       }
 
       public String name() {
@@ -256,56 +256,56 @@ public final class SpeciesInfo {
          return this.evYield;
       }
 
-      private boolean sameDefinition(SpeciesInfo.FormInfo var1) {
-         return var1 != null
-            && this.name.equals(var1.name)
-            && this.aspects.equals(var1.aspects)
-            && Objects.equals(this.primaryType, var1.primaryType)
-            && Objects.equals(this.secondaryType, var1.secondaryType)
-            && this.eggGroups.equals(var1.eggGroups)
-            && this.evYield.equals(var1.evYield);
+      private boolean sameDefinition(SpeciesInfo.FormInfo formInfo) {
+         return formInfo != null
+            && this.name.equals(formInfo.name)
+            && this.aspects.equals(formInfo.aspects)
+            && Objects.equals(this.primaryType, formInfo.primaryType)
+            && Objects.equals(this.secondaryType, formInfo.secondaryType)
+            && this.eggGroups.equals(formInfo.eggGroups)
+            && this.evYield.equals(formInfo.evYield);
       }
 
-      public boolean matches(String var1) {
-         return this.matchScore(var1) > 0;
+      public boolean matches(String text) {
+         return this.matchScore(text) > 0;
       }
 
-      public int matchScore(String var1) {
-         if (var1 != null && !var1.isBlank()) {
-            String var2 = SpeciesInfo.normalizeFormText(var1);
-            byte var3 = 0;
-            String var4 = SpeciesInfo.normalizeFormText(this.name);
-            if (!var4.isBlank() && var2.contains(var4)) {
-               var3 += 4;
+      public int matchScore(String text) {
+         if (text != null && !text.isBlank()) {
+            String normalizeFormText = SpeciesInfo.normalizeFormText(text);
+            byte number = 0;
+            String value = SpeciesInfo.normalizeFormText(this.name);
+            if (!value.isBlank() && normalizeFormText.contains(value)) {
+               number += 4;
             }
 
-            for (String var6 : this.aspects) {
-               String var8 = SpeciesInfo.normalizeFormText(var6);
-               boolean var7 = !var8.isBlank() && var2.contains(var8);
-               if (!var7) {
-                  for (String var13 : var6.split("[-_ ]+")) {
-                     String var14 = SpeciesInfo.normalizeFormText(var13);
-                     if (var14.length() >= 3
-                        && !var14.equals("form")
-                        && !var14.equals("breed")
-                        && !var14.equals("mode")
-                        && !var14.equals("style")
-                        && !var14.equals("color")
-                        && !var14.equals("colour")
-                        && !var14.equals("pattern")
-                        && var2.contains(var14)) {
-                        var7 = true;
+            for (String text2 : this.aspects) {
+               String normalizeFormText2 = SpeciesInfo.normalizeFormText(text2);
+               boolean flag = !normalizeFormText2.isBlank() && normalizeFormText.contains(normalizeFormText2);
+               if (!flag) {
+                  for (String value2 : text2.split("[-_ ]+")) {
+                     String normalizeFormText3 = SpeciesInfo.normalizeFormText(value2);
+                     if (normalizeFormText3.length() >= 3
+                        && !normalizeFormText3.equals("form")
+                        && !normalizeFormText3.equals("breed")
+                        && !normalizeFormText3.equals("mode")
+                        && !normalizeFormText3.equals("style")
+                        && !normalizeFormText3.equals("color")
+                        && !normalizeFormText3.equals("colour")
+                        && !normalizeFormText3.equals("pattern")
+                        && normalizeFormText.contains(normalizeFormText3)) {
+                        flag = true;
                         break;
                      }
                   }
                }
 
-               if (var7) {
-                  var3 += 2;
+               if (flag) {
+                  number += 2;
                }
             }
 
-            return var3;
+            return number;
          } else {
             return 0;
          }
@@ -313,18 +313,18 @@ public final class SpeciesInfo {
    }
 
    public record ResolvedTraits(String primaryType, String secondaryType, List<String> eggGroups, Map<String, Integer> evYield) {
-      public boolean hasType(String var1) {
-         return var1 == null ? false : var1.equals(this.primaryType) || var1.equals(this.secondaryType);
+      public boolean hasType(String text) {
+         return text == null ? false : text.equals(this.primaryType) || text.equals(this.secondaryType);
       }
 
-      public boolean hasEggGroup(String var1) {
-         return var1 != null && this.eggGroups != null && this.eggGroups.contains(var1);
+      public boolean hasEggGroup(String text) {
+         return text != null && this.eggGroups != null && this.eggGroups.contains(text);
       }
 
-      public int evYieldFor(String var1) {
-         if (var1 != null && this.evYield != null) {
-            String var2 = SpeciesInfo.normalizeStat(var1);
-            return var2 == null ? 0 : this.evYield.getOrDefault(var2, 0);
+      public int evYieldFor(String text) {
+         if (text != null && this.evYield != null) {
+            String normalizeStat = SpeciesInfo.normalizeStat(text);
+            return normalizeStat == null ? 0 : this.evYield.getOrDefault(normalizeStat, 0);
          } else {
             return 0;
          }

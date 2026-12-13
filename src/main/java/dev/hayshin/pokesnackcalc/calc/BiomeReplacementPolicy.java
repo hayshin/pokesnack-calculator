@@ -34,29 +34,29 @@ public final class BiomeReplacementPolicy {
       refresh(MinecraftClient.getInstance());
    }
 
-   public static void refresh(MinecraftClient var0) {
-      BiomeReplacementPolicy.ConnectionContext var1 = connectionContext(var0);
-      BiomeReplacementPolicy.State var2 = state;
-      if (!var2.connectionId().equals(var1.connectionId())) {
+   public static void refresh(MinecraftClient client) {
+      BiomeReplacementPolicy.ConnectionContext connectionContext = connectionContext(client);
+      BiomeReplacementPolicy.State value = state;
+      if (!value.connectionId().equals(connectionContext.connectionId())) {
          synchronized (LOCK) {
-            var2 = state;
-            if (!var2.connectionId().equals(var1.connectionId())) {
-               BiomeReplacementPolicy.State var4 = loadState(var1);
-               state = var4;
+            value = state;
+            if (!value.connectionId().equals(connectionContext.connectionId())) {
+               BiomeReplacementPolicy.State state2 = loadState(connectionContext);
+               state = state2;
                BiomeCatalog.clearCache();
                BestPokeSnackOptimizer.clearCache();
                SessionDiagnostics.event(
                   "biome-replacements",
                   "connection="
-                     + var4.connectionId()
+                     + state2.connectionId()
                      + " source="
-                     + var4.source()
+                     + state2.source()
                      + " selectors="
-                     + var4.sourceSelectors().size()
+                     + state2.sourceSelectors().size()
                      + " cache="
-                     + var4.cacheIdentity()
+                     + state2.cacheIdentity()
                      + " ids="
-                     + String.join(",", var4.sourceSelectors())
+                     + String.join(",", state2.sourceSelectors())
                );
             }
          }
@@ -71,19 +71,19 @@ public final class BiomeReplacementPolicy {
       return state.sourceSelectors();
    }
 
-   public static boolean isReplacedSource(BiomeLookup var0, String var1) {
-      List<String> var2 = state.sourceSelectors();
-      if (var2.isEmpty()) {
+   public static boolean isReplacedSource(BiomeLookup biomeLookup, String text) {
+      List<String> texts = state.sourceSelectors();
+      if (texts.isEmpty()) {
          return false;
       }
 
-      Optional<BiomeMatcher> var3 = BiomeMatcher.create(var0, var1);
-      if (var3.isEmpty()) {
+      Optional<BiomeMatcher> optionalBiome = BiomeMatcher.create(biomeLookup, text);
+      if (optionalBiome.isEmpty()) {
          return false;
       }
 
-      for (String var5 : var2) {
-         if (var3.get().matchesSelector(var5)) {
+      for (String value : texts) {
+         if (optionalBiome.get().matchesSelector(value)) {
             return true;
          }
       }
@@ -91,205 +91,205 @@ public final class BiomeReplacementPolicy {
       return false;
    }
 
-   public static List<String> parseSourceSelectors(List<String> var0) {
-      LinkedHashSet<String> var1 = new LinkedHashSet<>();
-      if (var0 == null) {
+   public static List<String> parseSourceSelectors(List<String> texts) {
+      LinkedHashSet<String> value = new LinkedHashSet<>();
+      if (texts == null) {
          return List.of();
       }
 
-      for (String var3 : var0) {
-         String var4 = var3 == null ? "" : var3.trim();
-         if (!var4.isEmpty() && !var4.startsWith("!") && !var4.startsWith("#") && !var4.contains("=")) {
-            String[] var5 = var4.split(">", 2);
-            if (var5.length == 2) {
-               String var6 = normalizeBiomeSelector(var5[0]);
-               if (!var6.isBlank()) {
-                  var1.add(var6);
+      for (String text : texts) {
+         String text2 = text == null ? "" : text.trim();
+         if (!text2.isEmpty() && !text2.startsWith("!") && !text2.startsWith("#") && !text2.contains("=")) {
+            String[] parts = text2.split(">", 2);
+            if (parts.length == 2) {
+               String normalizeBiomeSelector = normalizeBiomeSelector(parts[0]);
+               if (!normalizeBiomeSelector.isBlank()) {
+                  value.add(normalizeBiomeSelector);
                }
             }
          }
       }
 
-      ArrayList var7 = new ArrayList(var1);
-      var7.sort(String.CASE_INSENSITIVE_ORDER);
-      return List.copyOf(var7);
+      ArrayList arrayList = new ArrayList(value);
+      arrayList.sort(String.CASE_INSENSITIVE_ORDER);
+      return List.copyOf(arrayList);
    }
 
-   public static String normalizeServerAddress(String var0) {
-      String var1 = var0 == null ? "" : var0.trim().toLowerCase(Locale.ROOT);
+   public static String normalizeServerAddress(String text) {
+      String value = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
 
-      while (var1.endsWith(".")) {
-         var1 = var1.substring(0, var1.length() - 1);
+      while (value.endsWith(".")) {
+         value = value.substring(0, value.length() - 1);
       }
 
-      if (var1.isBlank()) {
+      if (value.isBlank()) {
          return "";
-      } else if (var1.startsWith("[")) {
-         int var4 = var1.indexOf(93);
-         return var4 >= 0 && var4 + 1 == var1.length() ? var1 + ":25565" : var1;
+      } else if (value.startsWith("[")) {
+         int index = value.indexOf(93);
+         return index >= 0 && index + 1 == value.length() ? value + ":25565" : value;
       } else {
-         long var2 = var1.chars().filter(var0x -> var0x == 58).count();
-         return var2 == 0L ? var1 + ":25565" : var1;
+         long count = value.chars().filter(item -> item == 58).count();
+         return count == 0L ? value + ":25565" : value;
       }
    }
 
-   private static BiomeReplacementPolicy.State loadState(BiomeReplacementPolicy.ConnectionContext var0) {
-      if (var0.disconnected()) {
-         return new BiomeReplacementPolicy.State(var0.connectionId(), "disconnected", List.of(), var0.connectionId() + "|none");
+   private static BiomeReplacementPolicy.State loadState(BiomeReplacementPolicy.ConnectionContext connectionContext) {
+      if (connectionContext.disconnected()) {
+         return new BiomeReplacementPolicy.State(connectionContext.connectionId(), "disconnected", List.of(), connectionContext.connectionId() + "|none");
       }
 
-      String var1 = "none";
-      boolean var2 = false;
-      if (var0.singleplayer()) {
-         var2 = FabricLoader.getInstance().isModLoaded("biome_replacer");
-         var1 = var2 ? "integrated-server" : "none";
-      } else if (!var0.serverAddress().isBlank()) {
-         String var3 = autoModpackWithBiomeReplacer(var0.serverAddress());
-         if (var3 != null) {
-            var2 = true;
-            var1 = "automodpack:" + var3;
+      String text = "none";
+      boolean flag = false;
+      if (connectionContext.singleplayer()) {
+         flag = FabricLoader.getInstance().isModLoaded("biome_replacer");
+         text = flag ? "integrated-server" : "none";
+      } else if (!connectionContext.serverAddress().isBlank()) {
+         String autoModpackWithBiomeReplacer = autoModpackWithBiomeReplacer(connectionContext.serverAddress());
+         if (autoModpackWithBiomeReplacer != null) {
+            flag = true;
+            text = "automodpack:" + autoModpackWithBiomeReplacer;
          }
       }
 
-      List var5 = var2 ? readConfiguredSelectors() : List.of();
-      String var4 = shortHash(String.join("|", var5));
-      return new BiomeReplacementPolicy.State(var0.connectionId(), var1, var5, var0.connectionId() + "|" + var4);
+      List list = flag ? readConfiguredSelectors() : List.of();
+      String shortHash = shortHash(String.join("|", list));
+      return new BiomeReplacementPolicy.State(connectionContext.connectionId(), text, list, connectionContext.connectionId() + "|" + shortHash);
    }
 
-   private static BiomeReplacementPolicy.ConnectionContext connectionContext(MinecraftClient var0) {
-      if (var0 == null || var0.world == null) {
+   private static BiomeReplacementPolicy.ConnectionContext connectionContext(MinecraftClient client) {
+      if (client == null || client.world == null) {
          return new BiomeReplacementPolicy.ConnectionContext("disconnected", false, true, "");
       }
 
-      if (var0.isIntegratedServerRunning()) {
-         String var6 = "singleplayer";
+      if (client.isIntegratedServerRunning()) {
+         String text = "singleplayer";
 
          try {
-            IntegratedServer var7 = var0.getServer();
-            if (var7 != null) {
-               String var8 = String.valueOf(var7.getRunDirectory().toAbsolutePath().normalize());
-               String var4 = var7.getSaveProperties() == null ? "" : var7.getSaveProperties().getLevelName();
-               var6 = var8 + "|" + var4;
+            IntegratedServer server = client.getServer();
+            if (server != null) {
+               String value = String.valueOf(server.getRunDirectory().toAbsolutePath().normalize());
+               String text2 = server.getSaveProperties() == null ? "" : server.getSaveProperties().getLevelName();
+               text = value + "|" + text2;
             }
-         } catch (Throwable var5) {
+         } catch (Throwable error) {
          }
 
-         return new BiomeReplacementPolicy.ConnectionContext("singleplayer:" + shortHash(var6), true, false, "");
+         return new BiomeReplacementPolicy.ConnectionContext("singleplayer:" + shortHash(text), true, false, "");
       } else {
-         ServerInfo var1 = var0.getCurrentServerEntry();
-         String var2 = normalizeServerAddress(var1 == null ? "" : var1.address);
-         String var3 = var2.isBlank() ? "multiplayer:unknown" : "multiplayer:" + shortHash(var2);
-         return new BiomeReplacementPolicy.ConnectionContext(var3, false, false, var2);
+         ServerInfo currentServerEntry = client.getCurrentServerEntry();
+         String normalizeServerAddress = normalizeServerAddress(currentServerEntry == null ? "" : currentServerEntry.address);
+         String text = normalizeServerAddress.isBlank() ? "multiplayer:unknown" : "multiplayer:" + shortHash(normalizeServerAddress);
+         return new BiomeReplacementPolicy.ConnectionContext(text, false, false, normalizeServerAddress);
       }
    }
 
    private static List<String> readConfiguredSelectors() {
-      Path var0 = FabricLoader.getInstance().getConfigDir().resolve("biome_replacer.properties");
+      Path path = FabricLoader.getInstance().getConfigDir().resolve("biome_replacer.properties");
 
       try {
-         return !Files.isRegularFile(var0) ? List.of() : parseSourceSelectors(Files.readAllLines(var0, StandardCharsets.UTF_8));
-      } catch (Exception var2) {
-         SessionDiagnostics.error("biome-replacer-config", var2);
+         return !Files.isRegularFile(path) ? List.of() : parseSourceSelectors(Files.readAllLines(path, StandardCharsets.UTF_8));
+      } catch (Exception error) {
+         SessionDiagnostics.error("biome-replacer-config", error);
          return List.of();
       }
    }
 
-   private static String autoModpackWithBiomeReplacer(String var0) {
-      Path var1 = FabricLoader.getInstance().getGameDir();
-      Path var2 = var1.resolve("automodpack/automodpack-client.json");
+   private static String autoModpackWithBiomeReplacer(String text) {
+      Path gameDir = FabricLoader.getInstance().getGameDir();
+      Path path = gameDir.resolve("automodpack/automodpack-client.json");
 
-      try (BufferedReader var3 = Files.newBufferedReader(var2, StandardCharsets.UTF_8)) {
-         JsonObject var4 = JsonParser.parseReader(var3).getAsJsonObject();
-         JsonObject var5 = object(var4, "installedModpacks");
-         if (var5 == null) {
+      try (BufferedReader newBufferedReader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+         JsonObject json = JsonParser.parseReader(newBufferedReader).getAsJsonObject();
+         JsonObject object = object(json, "installedModpacks");
+         if (object == null) {
             return null;
          }
 
-         for (String var7 : var5.keySet()) {
-            JsonObject var8 = var5.getAsJsonObject(var7);
-            if (addressMatches(var0, string(var8, "serverAddress")) || addressMatches(var0, string(var8, "hostAddress"))) {
-               Path var9 = var1.resolve("automodpack").resolve("modpacks").normalize();
-               Path var10 = var9.resolve(var7).normalize();
-               if (var10.startsWith(var9) && contentListsBiomeReplacer(var10.resolve("automodpack-content.json"))) {
-                  return var7;
+         for (String value : object.keySet()) {
+            JsonObject json2 = object.getAsJsonObject(value);
+            if (addressMatches(text, string(json2, "serverAddress")) || addressMatches(text, string(json2, "hostAddress"))) {
+               Path normalize = gameDir.resolve("automodpack").resolve("modpacks").normalize();
+               Path normalize2 = normalize.resolve(value).normalize();
+               if (normalize2.startsWith(normalize) && contentListsBiomeReplacer(normalize2.resolve("automodpack-content.json"))) {
+                  return value;
                }
             }
          }
-      } catch (Exception var14) {
+      } catch (Exception error) {
       }
 
       return null;
    }
 
-   private static boolean contentListsBiomeReplacer(Path var0) {
-      try (BufferedReader var1 = Files.newBufferedReader(var0, StandardCharsets.UTF_8)) {
-         JsonObject var2 = JsonParser.parseReader(var1).getAsJsonObject();
-         JsonArray var3 = var2.getAsJsonArray("list");
-         if (var3 == null) {
+   private static boolean contentListsBiomeReplacer(Path path) {
+      try (BufferedReader newBufferedReader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+         JsonObject json = JsonParser.parseReader(newBufferedReader).getAsJsonObject();
+         JsonArray array = json.getAsJsonArray("list");
+         if (array == null) {
             return false;
          }
 
-         for (JsonElement var5 : var3) {
-            if (var5.isJsonObject()) {
-               String var6 = string(var5.getAsJsonObject(), "file").toLowerCase(Locale.ROOT);
-               if (var6.contains("biomereplacer") || var6.contains("biome-replacer") || var6.contains("biome_replacer")) {
+         for (JsonElement element : array) {
+            if (element.isJsonObject()) {
+               String lower = string(element.getAsJsonObject(), "file").toLowerCase(Locale.ROOT);
+               if (lower.contains("biomereplacer") || lower.contains("biome-replacer") || lower.contains("biome_replacer")) {
                   return true;
                }
             }
          }
-      } catch (Exception var10) {
+      } catch (Exception error) {
       }
 
       return false;
    }
 
-   private static boolean addressMatches(String var0, String var1) {
-      String var2 = normalizeServerAddress(var0);
-      String var3 = normalizeServerAddress(var1);
-      return !var2.isBlank() && var2.equals(var3);
+   private static boolean addressMatches(String text, String value) {
+      String normalizeServerAddress = normalizeServerAddress(text);
+      String normalizeServerAddress2 = normalizeServerAddress(value);
+      return !normalizeServerAddress.isBlank() && normalizeServerAddress.equals(normalizeServerAddress2);
    }
 
-   private static JsonObject object(JsonObject var0, String var1) {
-      JsonElement var2 = var0 == null ? null : var0.get(var1);
-      return var2 != null && var2.isJsonObject() ? var2.getAsJsonObject() : null;
+   private static JsonObject object(JsonObject json, String text) {
+      JsonElement element = json == null ? null : json.get(text);
+      return element != null && element.isJsonObject() ? element.getAsJsonObject() : null;
    }
 
-   private static String string(JsonObject var0, String var1) {
-      JsonElement var2 = var0 == null ? null : var0.get(var1);
-      return var2 != null && !var2.isJsonNull() ? var2.getAsString() : "";
+   private static String string(JsonObject json, String text) {
+      JsonElement element = json == null ? null : json.get(text);
+      return element != null && !element.isJsonNull() ? element.getAsString() : "";
    }
 
-   private static String normalizeBiomeSelector(String var0) {
-      String var1 = var0 == null ? "" : var0.trim().toLowerCase(Locale.ROOT);
-      if (var1.isBlank()) {
+   private static String normalizeBiomeSelector(String text) {
+      String value = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+      if (value.isBlank()) {
          return "";
       }
 
-      boolean var2 = var1.startsWith("#");
-      String var3 = var2 ? var1.substring(1).trim() : var1;
-      if (var3.isBlank()) {
+      boolean startsWithPrefix = value.startsWith("#");
+      String text2 = startsWithPrefix ? value.substring(1).trim() : value;
+      if (text2.isBlank()) {
          return "";
       }
 
-      if (!var3.contains(":")) {
-         var3 = "minecraft:" + var3;
+      if (!text2.contains(":")) {
+         text2 = "minecraft:" + text2;
       }
 
-      return var2 ? "#" + var3 : var3;
+      return startsWithPrefix ? "#" + text2 : text2;
    }
 
-   private static String shortHash(String var0) {
+   private static String shortHash(String text) {
       try {
-         byte[] var1 = MessageDigest.getInstance("SHA-256").digest((var0 == null ? "" : var0).getBytes(StandardCharsets.UTF_8));
-         StringBuilder var2 = new StringBuilder(16);
+         byte[] digest = MessageDigest.getInstance("SHA-256").digest((text == null ? "" : text).getBytes(StandardCharsets.UTF_8));
+         StringBuilder builder = new StringBuilder(16);
 
-         for (int var3 = 0; var3 < 8; var3++) {
-            var2.append(String.format(Locale.ROOT, "%02x", var1[var3] & 255));
+         for (int i = 0; i < 8; i++) {
+            builder.append(String.format(Locale.ROOT, "%02x", digest[i] & 255));
          }
 
-         return var2.toString();
-      } catch (Exception var4) {
-         return Integer.toHexString(String.valueOf(var0).hashCode());
+         return builder.toString();
+      } catch (Exception error) {
+         return Integer.toHexString(String.valueOf(text).hashCode());
       }
    }
 

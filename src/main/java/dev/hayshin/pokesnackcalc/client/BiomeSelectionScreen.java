@@ -33,60 +33,60 @@ public final class BiomeSelectionScreen extends Screen {
    private static final int SEARCH_CLEAR_SIZE = 14;
    private boolean draggingScrollbar;
 
-   public BiomeSelectionScreen(Screen var1, List<String> var2, String var3, Consumer<String> var4) {
+   public BiomeSelectionScreen(Screen parent, List<String> texts, String selectedBiome, Consumer<String> onSelected) {
       super(Text.literal("Select biome"));
-      this.parent = var1;
-      this.sourceBiomes = var2 == null ? List.of() : List.copyOf(var2);
-      this.selectedBiome = var3;
-      this.onSelected = var4;
+      this.parent = parent;
+      this.sourceBiomes = texts == null ? List.of() : List.copyOf(texts);
+      this.selectedBiome = selectedBiome;
+      this.onSelected = onSelected;
    }
 
    @Override
    protected void init() {
-      int var1 = this.sourceBiomes.stream().map(BiomeCatalog::friendlyName).mapToInt(var1x -> this.textRenderer.getWidth(var1x)).max().orElse(120);
-      int var2 = Math.min(this.width - 24, Math.max(180, var1 + 22));
-      int var3 = (this.width - var2) / 2;
-      this.boxWidth = var2;
-      this.left = var3;
-      this.searchField = new TextFieldWidget(this.textRenderer, var3, 34, var2, 18, Text.literal("Search biomes"));
+      int number = this.sourceBiomes.stream().map(BiomeCatalog::friendlyName).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(120);
+      int min = Math.min(this.width - 24, Math.max(180, number + 22));
+      int value = (this.width - min) / 2;
+      this.boxWidth = min;
+      this.left = value;
+      this.searchField = new TextFieldWidget(this.textRenderer, value, 34, min, 18, Text.literal("Search biomes"));
       this.searchField.setMaxLength(100);
       this.searchField.setPlaceholder(Text.literal("Search biome names..."));
-      this.searchField.setChangedListener(var1x -> {
+      this.searchField.setChangedListener(item -> {
          this.scrollOffset = 0;
          this.rebuildFilter();
       });
       this.addDrawableChild(this.searchField);
-      this.searchClearX = var3 + var2 - 14 - 2;
+      this.searchClearX = value + min - 14 - 2;
       this.searchClearY = 36;
-      byte var4 = 58;
-      int var5 = Math.max(var4 + 18, this.height - 58);
-      this.listTop = var4;
-      this.listBottom = var5;
-      this.visibleRows = Math.max(1, (var5 - var4) / 18);
+      byte number2 = 58;
+      int max = Math.max(number2 + 18, this.height - 58);
+      this.listTop = number2;
+      this.listBottom = max;
+      this.visibleRows = Math.max(1, (max - number2) / 18);
       this.rowButtons.clear();
 
-      for (int var6 = 0; var6 < this.visibleRows; var6++) {
-         int var7 = var6;
-         ButtonWidget var8 = ButtonWidget.builder(Text.empty(), var2x -> this.selectRow(var7))
-            .dimensions(var3, var4 + var6 * 18, Math.max(20, var2 - 7), 16)
+      for (int i = 0; i < this.visibleRows; i++) {
+         int value2 = i;
+         ButtonWidget button = ButtonWidget.builder(Text.empty(), item -> this.selectRow(value2))
+            .dimensions(value, number2 + i * 18, Math.max(20, min - 7), 16)
             .build();
-         this.rowButtons.add(var8);
-         this.addDrawableChild(var8);
+         this.rowButtons.add(button);
+         this.addDrawableChild(button);
       }
 
-      this.addDrawableChild(ButtonWidget.builder(Text.literal("Back"), var1x -> this.close()).dimensions(this.width / 2 - 40, this.height - 27, 80, 18).build());
+      this.addDrawableChild(ButtonWidget.builder(Text.literal("Back"), item -> this.close()).dimensions(this.width / 2 - 40, this.height - 27, 80, 18).build());
       this.rebuildFilter();
       this.setInitialFocus(this.searchField);
    }
 
    private void rebuildFilter() {
-      String var1 = this.searchField == null ? "" : this.searchField.getText().trim().toLowerCase(Locale.ROOT);
+      String text = this.searchField == null ? "" : this.searchField.getText().trim().toLowerCase(Locale.ROOT);
       this.filtered = this.sourceBiomes
          .stream()
          .filter(
-            var1x -> var1.isBlank()
-               || var1x.toLowerCase(Locale.ROOT).contains(var1)
-               || BiomeCatalog.friendlyName(var1x).toLowerCase(Locale.ROOT).contains(var1)
+            item -> text.isBlank()
+               || item.toLowerCase(Locale.ROOT).contains(text)
+               || BiomeCatalog.friendlyName(item).toLowerCase(Locale.ROOT).contains(text)
          )
          .toList();
       this.scrollOffset = Math.min(this.scrollOffset, Math.max(0, this.filtered.size() - this.visibleRows));
@@ -95,29 +95,29 @@ public final class BiomeSelectionScreen extends Screen {
 
    private void updateRows() {
       if (!this.rowButtons.isEmpty()) {
-         for (int var1 = 0; var1 < this.visibleRows; var1++) {
-            ButtonWidget var2 = this.rowButtons.get(var1);
-            int var3 = this.scrollOffset + var1;
-            if (var3 < this.filtered.size()) {
-               String var4 = this.filtered.get(var3);
-               String var5 = var4.equals(this.selectedBiome) ? "✓ " : "";
-               var2.setMessage(Text.literal(var5 + BiomeCatalog.friendlyName(var4)));
-               var2.visible = true;
-               var2.active = true;
+         for (int i = 0; i < this.visibleRows; i++) {
+            ButtonWidget button = this.rowButtons.get(i);
+            int number = this.scrollOffset + i;
+            if (number < this.filtered.size()) {
+               String text = this.filtered.get(number);
+               String value = text.equals(this.selectedBiome) ? "✓ " : "";
+               button.setMessage(Text.literal(value + BiomeCatalog.friendlyName(text)));
+               button.visible = true;
+               button.active = true;
             } else {
-               var2.visible = false;
-               var2.active = false;
+               button.visible = false;
+               button.active = false;
             }
          }
       }
    }
 
-   private void selectRow(int var1) {
-      int var2 = this.scrollOffset + var1;
-      if (var2 >= 0 && var2 < this.filtered.size()) {
-         String var3 = this.filtered.get(var2);
+   private void selectRow(int number) {
+      int value = this.scrollOffset + number;
+      if (value >= 0 && value < this.filtered.size()) {
+         String text = this.filtered.get(value);
          if (this.onSelected != null) {
-            this.onSelected.accept(var3);
+            this.onSelected.accept(text);
          }
 
          MinecraftClient.getInstance().setScreen(this.parent);
@@ -127,8 +127,8 @@ public final class BiomeSelectionScreen extends Screen {
    @Override
    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
       if (!this.filtered.isEmpty() && verticalAmount != 0.0) {
-         int var9 = Math.max(0, this.filtered.size() - this.visibleRows);
-         this.scrollOffset = Math.max(0, Math.min(var9, this.scrollOffset + (verticalAmount < 0.0 ? 3 : -3)));
+         int max = Math.max(0, this.filtered.size() - this.visibleRows);
+         this.scrollOffset = Math.max(0, Math.min(max, this.scrollOffset + (verticalAmount < 0.0 ? 3 : -3)));
          this.updateRows();
          return true;
       } else {
@@ -209,37 +209,37 @@ public final class BiomeSelectionScreen extends Screen {
       return Math.max(0, this.filtered.size() - this.visibleRows);
    }
 
-   private boolean isOnScrollbar(double var1, double var3) {
-      int var5 = this.left + this.boxWidth - 5;
-      return var1 >= var5 && var1 <= var5 + 4 && var3 >= this.listTop && var3 <= this.listBottom;
+   private boolean isOnScrollbar(double amount, double value) {
+      int number = this.left + this.boxWidth - 5;
+      return amount >= number && amount <= number + 4 && value >= this.listTop && value <= this.listBottom;
    }
 
    private int scrollbarThumbHeight() {
-      int var1 = Math.max(1, this.listBottom - this.listTop);
-      int var2 = Math.max(1, this.filtered.size());
-      return Math.max(18, Math.min(var1, (int)Math.round(var1 * ((double)this.visibleRows / var2))));
+      int max = Math.max(1, this.listBottom - this.listTop);
+      int number = Math.max(1, this.filtered.size());
+      return Math.max(18, Math.min(max, (int)Math.round(max * ((double)this.visibleRows / number))));
    }
 
-   private void setScrollFromMouse(double var1) {
-      int var3 = this.maxScrollOffset();
-      if (var3 > 0) {
-         int var4 = Math.max(1, this.listBottom - this.listTop);
-         int var5 = this.scrollbarThumbHeight();
-         double var6 = Math.max(1, var4 - var5);
-         double var8 = (var1 - this.listTop - var5 / 2.0) / var6;
-         this.scrollOffset = (int)Math.round(Math.max(0.0, Math.min(1.0, var8)) * var3);
+   private void setScrollFromMouse(double amount) {
+      int maxScrollOffset = this.maxScrollOffset();
+      if (maxScrollOffset > 0) {
+         int max = Math.max(1, this.listBottom - this.listTop);
+         int scrollbarThumbHeight = this.scrollbarThumbHeight();
+         double value = Math.max(1, max - scrollbarThumbHeight);
+         double amount2 = (amount - this.listTop - scrollbarThumbHeight / 2.0) / value;
+         this.scrollOffset = (int)Math.round(Math.max(0.0, Math.min(1.0, amount2)) * maxScrollOffset);
          this.updateRows();
       }
    }
 
-   private void renderScrollbar(DrawContext var1) {
-      int var2 = this.left + this.boxWidth - 5;
-      var1.fill(var2, this.listTop, var2 + 4, this.listBottom, 1345664309);
-      int var3 = this.maxScrollOffset();
-      if (var3 > 0) {
-         int var4 = this.scrollbarThumbHeight();
-         int var5 = this.listTop + (int)Math.round((this.listBottom - this.listTop - var4) * ((double)this.scrollOffset / var3));
-         var1.fill(var2, var5, var2 + 4, var5 + var4, this.draggingScrollbar ? -2039584 : -5592406);
+   private void renderScrollbar(DrawContext context) {
+      int number = this.left + this.boxWidth - 5;
+      context.fill(number, this.listTop, number + 4, this.listBottom, 1345664309);
+      int maxScrollOffset = this.maxScrollOffset();
+      if (maxScrollOffset > 0) {
+         int scrollbarThumbHeight = this.scrollbarThumbHeight();
+         int value = this.listTop + (int)Math.round((this.listBottom - this.listTop - scrollbarThumbHeight) * ((double)this.scrollOffset / maxScrollOffset));
+         context.fill(number, value, number + 4, value + scrollbarThumbHeight, this.draggingScrollbar ? -2039584 : -5592406);
       }
    }
 
@@ -247,15 +247,15 @@ public final class BiomeSelectionScreen extends Screen {
       return this.searchField != null && !this.searchField.getText().isBlank();
    }
 
-   private boolean insideSearchClear(double var1, double var3) {
-      return var1 >= this.searchClearX && var1 < this.searchClearX + 14 && var3 >= this.searchClearY && var3 < this.searchClearY + 14;
+   private boolean insideSearchClear(double amount, double value) {
+      return amount >= this.searchClearX && amount < this.searchClearX + 14 && value >= this.searchClearY && value < this.searchClearY + 14;
    }
 
-   private void renderSearchClear(DrawContext var1, int var2, int var3) {
+   private void renderSearchClear(DrawContext context, int number, int value) {
       if (this.searchClearVisible()) {
-         boolean var4 = this.insideSearchClear(var2, var3);
-         var1.fill(this.searchClearX, this.searchClearY, this.searchClearX + 14, this.searchClearY + 14, var4 ? -8947849 : -11250604);
-         var1.drawCenteredTextWithShadow(this.textRenderer, Text.literal("×"), this.searchClearX + 7, this.searchClearY + 3, 16777215);
+         boolean insideSearchClear = this.insideSearchClear(number, value);
+         context.fill(this.searchClearX, this.searchClearY, this.searchClearX + 14, this.searchClearY + 14, insideSearchClear ? -8947849 : -11250604);
+         context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("×"), this.searchClearX + 7, this.searchClearY + 3, 16777215);
       }
    }
 }

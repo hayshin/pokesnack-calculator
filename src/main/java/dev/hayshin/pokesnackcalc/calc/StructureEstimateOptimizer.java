@@ -18,80 +18,80 @@ public final class StructureEstimateOptimizer {
    private static final List<String> BUCKETS = List.of("common", "uncommon", "rare", "ultrarare");
    private final DataIndex data;
 
-   public StructureEstimateOptimizer(DataIndex var1) {
-      this.data = var1;
+   public StructureEstimateOptimizer(DataIndex data) {
+      this.data = data;
    }
 
-   public StructureEstimateOptimizer.Result optimize(BiomeLookup var1, String var2, String var3, boolean var4, boolean var5, boolean var6, boolean var7) {
-      long var8 = System.nanoTime();
-      SpeciesInfo var10 = this.data.findSpecies(var2);
-      if (var10 == null) {
+   public StructureEstimateOptimizer.Result optimize(BiomeLookup biomeLookup, String text, String value, boolean flag, boolean flag2, boolean value2, boolean flag3) {
+      long startNanos = System.nanoTime();
+      SpeciesInfo species = this.data.findSpecies(text);
+      if (species == null) {
          return StructureEstimateOptimizer.Result.empty();
       }
 
-      List<SpawnEntry> var11 = this.data
-         .spawnsForSpecies(var10.key(), var3)
+      List<SpawnEntry> entries = this.data
+         .spawnsForSpecies(species.key(), value)
          .stream()
-         .filter(var0 -> !"fishing".equals(var0.context))
+         .filter(entry -> !"fishing".equals(entry.context))
          .filter(SpawnEntry::hasStructureConstraint)
          .filter(StructureSelectorPolicy::routeIsUsable)
          .toList();
-      if (var11.isEmpty()) {
+      if (entries.isEmpty()) {
          return StructureEstimateOptimizer.Result.empty();
       }
 
-      Set<SpawnEntry> var12 = new HashSet<>(var11);
-      List<List<Seasoning>> var13 = candidateRecipes(var10, var11, var4, var6, var7);
-      if (var13.isEmpty()) {
+      Set<SpawnEntry> entries2 = new HashSet<>(entries);
+      List<List<Seasoning>> candidateRecipes = candidateRecipes(species, entries, flag, value2, flag3);
+      if (candidateRecipes.isEmpty()) {
          return StructureEstimateOptimizer.Result.empty();
       }
 
-      List<String> var14 = BiomeCatalog.naturallySupportedBiomeIds(var1, this.data);
-      List<StructureEstimateOptimizer.Scenario> var15 = new ArrayList<>();
-      Map<String, List<SpawnEntry>> var16 = new LinkedHashMap<>();
+      List<String> naturallySupportedBiomeIds = BiomeCatalog.naturallySupportedBiomeIds(biomeLookup, this.data);
+      List<StructureEstimateOptimizer.Scenario> scenarios = new ArrayList<>();
+      Map<String, List<SpawnEntry>> entriesByKey = new LinkedHashMap<>();
 
-      for (SpawnEntry var18 : this.data.spawns()) {
-         if (!"fishing".equals(var18.context) && StructureSelectorPolicy.routeIsAvailable(var18)) {
-            var16.computeIfAbsent(var18.context, var0 -> new ArrayList<>()).add(var18);
+      for (SpawnEntry entry : this.data.spawns()) {
+         if (!"fishing".equals(entry.context) && StructureSelectorPolicy.routeIsAvailable(entry)) {
+            entriesByKey.computeIfAbsent(entry.context, item -> new ArrayList<>()).add(entry);
          }
       }
 
-      for (String var36 : var14) {
-         BiomeMatcher var19 = BiomeMatcher.create(var1, var36).orElse(null);
-         if (var19 != null) {
-            for (SpawnEntry var21 : var11) {
-               if (var19.satisfiesEntryBiome(var21) && HabitatPolicy.allows(var19, var21, var5)) {
-                  SpawnEnvironmentProfile var22 = SpawnEnvironmentProfile.fromTarget(var21);
-                  List<StructureEstimateOptimizer.PreparedSpawn> var23 = new ArrayList<>();
+      for (String text2 : naturallySupportedBiomeIds) {
+         BiomeMatcher biome = BiomeMatcher.create(biomeLookup, text2).orElse(null);
+         if (biome != null) {
+            for (SpawnEntry entry : entries) {
+               if (biome.satisfiesEntryBiome(entry) && HabitatPolicy.allows(biome, entry, flag2)) {
+                  SpawnEnvironmentProfile fromTarget = SpawnEnvironmentProfile.fromTarget(entry);
+                  List<StructureEstimateOptimizer.PreparedSpawn> preparedSpawns = new ArrayList<>();
 
-                  for (SpawnEntry var25 : var16.getOrDefault(var21.context, List.of())) {
-                     if (var19.satisfiesEntryBiome(var25)
-                        && var22.isCompatible(var25)
-                        && (!var25.hasStructureConstraint() || StructureSelectorPolicy.routesMayOverlap(var21, var25))) {
-                        int var26 = BUCKETS.indexOf(BucketOdds.normalizeBucket(var25.bucket));
-                        if (var26 >= 0) {
-                           SpeciesInfo var27 = this.data.species().get(var25.speciesKey);
-                           if (var27 == null) {
-                              var27 = this.data.findSpecies(var25.speciesKey);
+                  for (SpawnEntry entry2 : entriesByKey.getOrDefault(entry.context, List.of())) {
+                     if (biome.satisfiesEntryBiome(entry2)
+                        && fromTarget.isCompatible(entry2)
+                        && (!entry2.hasStructureConstraint() || StructureSelectorPolicy.routesMayOverlap(entry, entry2))) {
+                        int index = BUCKETS.indexOf(BucketOdds.normalizeBucket(entry2.bucket));
+                        if (index >= 0) {
+                           SpeciesInfo species2 = this.data.species().get(entry2.speciesKey);
+                           if (species2 == null) {
+                              species2 = this.data.findSpecies(entry2.speciesKey);
                            }
 
-                           if (var27 != null) {
-                              double var28 = var25.weight;
+                           if (species2 != null) {
+                              double amount = entry2.weight;
 
-                              for (SpawnEntry.WeightMultiplier var31 : var25.weightMultipliers) {
-                                 if (var19.satisfiesConditionsBiomeOnly(var31.conditions(), var31.antiConditions())) {
-                                    boolean var32 = var31.conditions().stream().allMatch(var22::definitelySatisfies);
-                                    boolean var33 = var31.antiConditions().stream().anyMatch(var22::definitelySatisfies);
-                                    if (var32 && !var33) {
-                                       var28 *= var31.multiplier();
+                              for (SpawnEntry.WeightMultiplier multiplier : entry2.weightMultipliers) {
+                                 if (biome.satisfiesConditionsBiomeOnly(multiplier.conditions(), multiplier.antiConditions())) {
+                                    boolean value3 = multiplier.conditions().stream().allMatch(fromTarget::definitelySatisfies);
+                                    boolean flag4 = multiplier.antiConditions().stream().anyMatch(fromTarget::definitelySatisfies);
+                                    if (value3 && !flag4) {
+                                       amount *= multiplier.multiplier();
                                     }
                                  }
                               }
 
-                              if (!(var28 <= 0.0)) {
-                                 var23.add(
+                              if (!(amount <= 0.0)) {
+                                 preparedSpawns.add(
                                     new StructureEstimateOptimizer.PreparedSpawn(
-                                       var26, var28, var12.contains(var25), var27.resolveForSpawnString(var25.pokemonExpression)
+                                       index, amount, entries2.contains(entry2), species2.resolveForSpawnString(entry2.pokemonExpression)
                                     )
                                  );
                               }
@@ -100,173 +100,173 @@ public final class StructureEstimateOptimizer {
                      }
                   }
 
-                  if (var23.stream().anyMatch(StructureEstimateOptimizer.PreparedSpawn::target)) {
-                     var15.add(new StructureEstimateOptimizer.Scenario(var36, List.copyOf(var23)));
+                  if (preparedSpawns.stream().anyMatch(StructureEstimateOptimizer.PreparedSpawn::target)) {
+                     scenarios.add(new StructureEstimateOptimizer.Scenario(text2, List.copyOf(preparedSpawns)));
                   }
                }
             }
          }
       }
 
-      if (var15.isEmpty()) {
+      if (scenarios.isEmpty()) {
          return StructureEstimateOptimizer.Result.empty();
       }
 
-      StructureEstimateOptimizer.Candidate var35 = null;
+      StructureEstimateOptimizer.Candidate candidate = null;
 
-      for (List<Seasoning> var39 : var13) {
-         Map<String, Double> var40 = new LinkedHashMap<>();
+      for (List<Seasoning> seasonings : candidateRecipes) {
+         Map<String, Double> amountByKey = new LinkedHashMap<>();
 
-         for (StructureEstimateOptimizer.Scenario var43 : var15) {
-            double var45 = chanceFor(var43.spawns(), var39);
-            if (!(var45 <= 0.0)) {
-               var40.merge(var43.biomeId(), var45, Math::max);
+         for (StructureEstimateOptimizer.Scenario scenario : scenarios) {
+            double chanceFor = chanceFor(scenario.spawns(), seasonings);
+            if (!(chanceFor <= 0.0)) {
+               amountByKey.merge(scenario.biomeId(), chanceFor, Math::max);
             }
          }
 
-         if (!var40.isEmpty()) {
-            List<Double> var42 = new ArrayList<>(var40.values());
-            var42.sort(Double::compareTo);
-            double var44 = (Double)var42.get(0);
-            double var46 = (Double)var42.get(var42.size() - 1);
-            double var47 = median(var42);
-            StructureEstimateOptimizer.Candidate var48 = new StructureEstimateOptimizer.Candidate(var39, var44, var47, var46, var42.size());
-            if (var35 == null || better(var48, var35, var4, var7)) {
-               var35 = var48;
+         if (!amountByKey.isEmpty()) {
+            List<Double> amounts = new ArrayList<>(amountByKey.values());
+            amounts.sort(Double::compareTo);
+            double amount = (Double)amounts.get(0);
+            double amount2 = (Double)amounts.get(amounts.size() - 1);
+            double median = median(amounts);
+            StructureEstimateOptimizer.Candidate candidate2 = new StructureEstimateOptimizer.Candidate(seasonings, amount, median, amount2, amounts.size());
+            if (candidate == null || better(candidate2, candidate, flag, flag3)) {
+               candidate = candidate2;
             }
          }
       }
 
-      if (var35 == null) {
+      if (candidate == null) {
          return StructureEstimateOptimizer.Result.empty();
       }
 
-      long var38 = (System.nanoTime() - var8) / 1000000L;
+      long number = (System.nanoTime() - startNanos) / 1000000L;
       SessionDiagnostics.event(
          "structure-estimate-run",
          String.format(
             Locale.ROOT,
             "pokemon=%s routes=%d scenarios=%d biomes=%d recipes=%d low=%.4f%% typical=%.4f%% high=%.4f%% recipe=%s bite=%s noEnchantedApple=%s shiny=%s elapsedMs=%d",
-            var10.key(),
-            var11.size(),
-            var15.size(),
-            var35.biomeCount(),
-            var13.size(),
-            var35.low() * 100.0,
-            var35.typical() * 100.0,
-            var35.high() * 100.0,
-            var35.recipe().stream().map(Enum::name).collect(Collectors.joining(",")),
-            var4,
-            var6,
-            var7,
-            var38
+            species.key(),
+            entries.size(),
+            scenarios.size(),
+            candidate.biomeCount(),
+            candidateRecipes.size(),
+            candidate.low() * 100.0,
+            candidate.typical() * 100.0,
+            candidate.high() * 100.0,
+            candidate.recipe().stream().map(Enum::name).collect(Collectors.joining(",")),
+            flag,
+            value2,
+            flag3,
+            number
          )
       );
-      return new StructureEstimateOptimizer.Result(var35.recipe(), var35.low(), var35.typical(), var35.high(), var35.biomeCount(), var11.size(), var13.size());
+      return new StructureEstimateOptimizer.Result(candidate.recipe(), candidate.low(), candidate.typical(), candidate.high(), candidate.biomeCount(), entries.size(), candidateRecipes.size());
    }
 
-   private static double chanceFor(List<StructureEstimateOptimizer.PreparedSpawn> var0, List<Seasoning> var1) {
-      int var2 = var1.stream().mapToInt(var0x -> var0x.rarityTierBoost).sum();
-      Seasoning var3 = var1.stream().filter(var0x -> var0x.kind == Seasoning.Kind.EV_FILTER).findFirst().orElse(null);
-      Seasoning var4 = var1.stream().filter(var0x -> var0x.kind == Seasoning.Kind.TYPE).findFirst().orElse(null);
-      List<Seasoning> var5 = var1.stream().filter(var0x -> var0x.kind == Seasoning.Kind.EGG_GROUP).toList();
-      double[] var6 = new double[BUCKETS.size()];
-      double[] var7 = new double[BUCKETS.size()];
+   private static double chanceFor(List<StructureEstimateOptimizer.PreparedSpawn> preparedSpawns, List<Seasoning> seasonings) {
+      int total = seasonings.stream().mapToInt(item -> item.rarityTierBoost).sum();
+      Seasoning seasoning = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.EV_FILTER).findFirst().orElse(null);
+      Seasoning value = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.TYPE).findFirst().orElse(null);
+      List<Seasoning> seasonings2 = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.EGG_GROUP).toList();
+      double[] amounts = new double[BUCKETS.size()];
+      double[] amounts2 = new double[BUCKETS.size()];
 
-      for (StructureEstimateOptimizer.PreparedSpawn var9 : var0) {
-         double var10 = var9.weight();
-         if (var3 != null && !var3.matches(var9.traits())) {
-            var10 = 0.0;
+      for (StructureEstimateOptimizer.PreparedSpawn preparedSpawn : preparedSpawns) {
+         double weight2 = preparedSpawn.weight();
+         if (seasoning != null && !seasoning.matches(preparedSpawn.traits())) {
+            weight2 = 0.0;
          }
 
-         if (var10 > 0.0 && var4 != null && var4.matches(var9.traits())) {
-            var10 *= 10.0;
+         if (weight2 > 0.0 && value != null && value.matches(preparedSpawn.traits())) {
+            weight2 *= 10.0;
          }
 
-         if (var10 > 0.0 && var5.stream().anyMatch(var1x -> var1x.matches(var9.traits()))) {
-            var10 *= 10.0;
+         if (weight2 > 0.0 && seasonings2.stream().anyMatch(item -> item.matches(preparedSpawn.traits()))) {
+            weight2 *= 10.0;
          }
 
-         if (!(var10 <= 0.0)) {
-            var6[var9.bucketIndex()] += var10;
-            if (var9.target()) {
-               var7[var9.bucketIndex()] += var10;
+         if (!(weight2 <= 0.0)) {
+            amounts[preparedSpawn.bucketIndex()] += weight2;
+            if (preparedSpawn.target()) {
+               amounts2[preparedSpawn.bucketIndex()] += weight2;
             }
          }
       }
 
-      double var13 = 0.0;
+      double amount = 0.0;
 
-      for (int var14 = 0; var14 < BUCKETS.size(); var14++) {
-         if (var6[var14] > 0.0) {
-            var13 += BucketOdds.oddsFor(BUCKETS.get(var14), var2);
+      for (int i = 0; i < BUCKETS.size(); i++) {
+         if (amounts[i] > 0.0) {
+            amount += BucketOdds.oddsFor(BUCKETS.get(i), total);
          }
       }
 
-      if (var13 <= 0.0) {
+      if (amount <= 0.0) {
          return 0.0;
       }
 
-      double var15 = 0.0;
+      double amount2 = 0.0;
 
-      for (int var12 = 0; var12 < BUCKETS.size(); var12++) {
-         if (!(var6[var12] <= 0.0) && !(var7[var12] <= 0.0)) {
-            var15 += BucketOdds.oddsFor(BUCKETS.get(var12), var2) / var13 * var7[var12] / var6[var12];
+      for (int i = 0; i < BUCKETS.size(); i++) {
+         if (!(amounts[i] <= 0.0) && !(amounts2[i] <= 0.0)) {
+            amount2 += BucketOdds.oddsFor(BUCKETS.get(i), total) / amount * amounts2[i] / amounts[i];
          }
       }
 
-      return var15;
+      return amount2;
    }
 
-   private static List<List<Seasoning>> candidateRecipes(SpeciesInfo var0, List<SpawnEntry> var1, boolean var2, boolean var3, boolean var4) {
-      List<SpeciesInfo.ResolvedTraits> var5 = var1.stream().map(var1x -> var0.resolveForSpawnString(var1x.pokemonExpression)).distinct().toList();
-      List<Seasoning> var6 = new ArrayList<>();
+   private static List<List<Seasoning>> candidateRecipes(SpeciesInfo species, List<SpawnEntry> entries, boolean flag, boolean value, boolean flag2) {
+      List<SpeciesInfo.ResolvedTraits> traitses = entries.stream().map(entry -> species.resolveForSpawnString(entry.pokemonExpression)).distinct().toList();
+      List<Seasoning> seasonings = new ArrayList<>();
 
-      for (Seasoning var10 : Seasoning.values()) {
-         if (var10 != Seasoning.NONE && (!var3 || var10 != Seasoning.ENCHANTED_GOLDEN_APPLE)) {
-            boolean var11 = var5.stream().anyMatch(var10::matches);
-            boolean var12 = var11 || var10.kind == Seasoning.Kind.RARITY || var10 == Seasoning.APPLE || var4 && var10.shinyBoost() > 0;
-            if (var12) {
-               var6.add(var10);
+      for (Seasoning seasoning : Seasoning.values()) {
+         if (seasoning != Seasoning.NONE && (!value || seasoning != Seasoning.ENCHANTED_GOLDEN_APPLE)) {
+            boolean value2 = traitses.stream().anyMatch(seasoning::matches);
+            boolean flag3 = value2 || seasoning.kind == Seasoning.Kind.RARITY || seasoning == Seasoning.APPLE || flag2 && seasoning.shinyBoost() > 0;
+            if (flag3) {
+               seasonings.add(seasoning);
             }
          }
       }
 
-      Map<String, List<Seasoning>> var13 = new LinkedHashMap<>();
+      Map<String, List<Seasoning>> seasoningsByKey = new LinkedHashMap<>();
 
-      for (int var14 = 0; var14 < var6.size(); var14++) {
-         for (int var15 = var14; var15 < var6.size(); var15++) {
-            for (int var16 = var15; var16 < var6.size(); var16++) {
-               List<Seasoning> var17 = List.of(var6.get(var14), var6.get(var15), var6.get(var16));
-               if (usefulCategoryCounts(var17)
-                  && (!var2 || !var17.stream().noneMatch(Seasoning::reducesBiteTime))
-                  && !var17.stream().noneMatch(var1x -> var5.stream().anyMatch(var1x::matches))) {
-                  List<Seasoning> var18 = normalizeRecipe(var17);
-                  var13.putIfAbsent(recipeKey(var18), var18);
+      for (int i = 0; i < seasonings.size(); i++) {
+         for (int j = i; j < seasonings.size(); j++) {
+            for (int k = j; k < seasonings.size(); k++) {
+               List<Seasoning> seasonings2 = List.of(seasonings.get(i), seasonings.get(j), seasonings.get(k));
+               if (usefulCategoryCounts(seasonings2)
+                  && (!flag || !seasonings2.stream().noneMatch(Seasoning::reducesBiteTime))
+                  && !seasonings2.stream().noneMatch(seasoning -> traitses.stream().anyMatch(seasoning::matches))) {
+                  List<Seasoning> normalizeRecipe = normalizeRecipe(seasonings2);
+                  seasoningsByKey.putIfAbsent(recipeKey(normalizeRecipe), normalizeRecipe);
                }
             }
          }
       }
 
-      return List.copyOf(var13.values());
+      return List.copyOf(seasoningsByKey.values());
    }
 
-   private static boolean usefulCategoryCounts(List<Seasoning> var0) {
-      long var1 = var0.stream().filter(var0x -> var0x.kind == Seasoning.Kind.EV_FILTER).count();
-      long var3 = var0.stream().filter(var0x -> var0x.kind == Seasoning.Kind.TYPE).count();
-      long var5 = var0.stream().filter(var0x -> var0x.kind == Seasoning.Kind.EGG_GROUP).count();
-      long var7 = var0.stream().filter(var0x -> var0x.kind == Seasoning.Kind.BITE_TIME).count();
-      return var1 <= 1L && var3 <= 1L && var5 <= 1L && var7 <= 1L;
+   private static boolean usefulCategoryCounts(List<Seasoning> seasonings) {
+      long count = seasonings.stream().filter(seasoning -> seasoning.kind == Seasoning.Kind.EV_FILTER).count();
+      long number = seasonings.stream().filter(seasoning -> seasoning.kind == Seasoning.Kind.TYPE).count();
+      long value = seasonings.stream().filter(seasoning -> seasoning.kind == Seasoning.Kind.EGG_GROUP).count();
+      long count2 = seasonings.stream().filter(seasoning -> seasoning.kind == Seasoning.Kind.BITE_TIME).count();
+      return count <= 1L && number <= 1L && value <= 1L && count2 <= 1L;
    }
 
-   private static List<Seasoning> normalizeRecipe(List<Seasoning> var0) {
-      List<Seasoning> var1 = new ArrayList<>(var0);
-      var1.sort(Comparator.comparingInt(StructureEstimateOptimizer::sortRank).thenComparing(Enum::name));
-      return List.copyOf(var1);
+   private static List<Seasoning> normalizeRecipe(List<Seasoning> seasonings) {
+      List<Seasoning> value = new ArrayList<>(seasonings);
+      value.sort(Comparator.comparingInt(StructureEstimateOptimizer::sortRank).thenComparing(Enum::name));
+      return List.copyOf(value);
    }
 
-   private static int sortRank(Seasoning var0) {
-      return switch (var0.kind) {
+   private static int sortRank(Seasoning seasoning) {
+      return switch (seasoning.kind) {
          case EV_FILTER -> 0;
          case TYPE -> 1;
          case EGG_GROUP -> 2;
@@ -277,35 +277,35 @@ public final class StructureEstimateOptimizer {
       };
    }
 
-   private static boolean better(StructureEstimateOptimizer.Candidate var0, StructureEstimateOptimizer.Candidate var1, boolean var2, boolean var3) {
-      if (var3) {
-         int var4 = Integer.compare(Seasoning.totalShinyMultiplier(var0.recipe()), Seasoning.totalShinyMultiplier(var1.recipe()));
-         if (var4 != 0) {
-            return var4 > 0;
+   private static boolean better(StructureEstimateOptimizer.Candidate candidate, StructureEstimateOptimizer.Candidate value, boolean flag, boolean flag2) {
+      if (flag2) {
+         int number2 = Integer.compare(Seasoning.totalShinyMultiplier(candidate.recipe()), Seasoning.totalShinyMultiplier(value.recipe()));
+         if (number2 != 0) {
+            return number2 > 0;
          }
       }
 
-      int var7 = Double.compare(var0.typical(), var1.typical());
-      if (var7 != 0) {
-         return var7 > 0;
+      int comparison = Double.compare(candidate.typical(), value.typical());
+      if (comparison != 0) {
+         return comparison > 0;
       }
 
-      int var5 = Double.compare(var0.low(), var1.low());
-      if (var5 != 0) {
-         return var5 > 0;
+      int number = Double.compare(candidate.low(), value.low());
+      if (number != 0) {
+         return number > 0;
       }
 
-      int var6 = Double.compare(Seasoning.expectedBiteTimeReduction(var0.recipe()), Seasoning.expectedBiteTimeReduction(var1.recipe()));
-      return var6 != 0 && var2 ? var6 > 0 : recipeKey(var0.recipe()).compareTo(recipeKey(var1.recipe())) < 0;
+      int comparison2 = Double.compare(Seasoning.expectedBiteTimeReduction(candidate.recipe()), Seasoning.expectedBiteTimeReduction(value.recipe()));
+      return comparison2 != 0 && flag ? comparison2 > 0 : recipeKey(candidate.recipe()).compareTo(recipeKey(value.recipe())) < 0;
    }
 
-   private static double median(List<Double> var0) {
-      int var1 = var0.size() / 2;
-      return var0.size() % 2 == 1 ? (Double)var0.get(var1) : ((Double)var0.get(var1 - 1) + (Double)var0.get(var1)) / 2.0;
+   private static double median(List<Double> amounts) {
+      int number = amounts.size() / 2;
+      return amounts.size() % 2 == 1 ? (Double)amounts.get(number) : ((Double)amounts.get(number - 1) + (Double)amounts.get(number)) / 2.0;
    }
 
-   private static String recipeKey(List<Seasoning> var0) {
-      return var0.stream().map(Enum::name).sorted().reduce((var0x, var1) -> var0x + "+" + var1).orElse("");
+   private static String recipeKey(List<Seasoning> seasonings) {
+      return seasonings.stream().map(Enum::name).sorted().reduce((item, item2) -> item + "+" + item2).orElse("");
    }
 
    private record Candidate(List<Seasoning> recipe, double low, double typical, double high, int biomeCount) {

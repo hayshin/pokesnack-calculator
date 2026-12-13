@@ -15,179 +15,179 @@ public final class SpawnCalculator {
    private static final List<String> BUCKETS = List.of("common", "uncommon", "rare", "ultrarare");
    private final DataIndex data;
 
-   public SpawnCalculator(DataIndex var1) {
-      this.data = var1;
+   public SpawnCalculator(DataIndex data) {
+      this.data = data;
    }
 
-   public SpawnCalculator.SimulationResult simulate(BiomeMatcher var1, List<Seasoning> var2) {
-      return this.simulate(var1, var2, null);
+   public SpawnCalculator.SimulationResult simulate(BiomeMatcher biome, List<Seasoning> seasonings) {
+      return this.simulate(biome, seasonings, null);
    }
 
-   public SpawnCalculator.SimulationResult simulate(BiomeMatcher var1, List<Seasoning> var2, SpawnEnvironmentProfile var3) {
-      int var4 = var2.stream().mapToInt(var0 -> var0.rarityTierBoost).sum();
-      Map<String, List<SpawnCalculator.WeightedSpawn>> var5 = new LinkedHashMap<>();
+   public SpawnCalculator.SimulationResult simulate(BiomeMatcher biome, List<Seasoning> seasonings, SpawnEnvironmentProfile value) {
+      int total = seasonings.stream().mapToInt(item -> item.rarityTierBoost).sum();
+      Map<String, List<SpawnCalculator.WeightedSpawn>> weightedSpawnsByKey = new LinkedHashMap<>();
 
-      for (String var7 : BUCKETS) {
-         var5.put(var7, new ArrayList<>());
+      for (String text : BUCKETS) {
+         weightedSpawnsByKey.put(text, new ArrayList<>());
       }
 
-      int var28 = 0;
-      int var29 = 0;
-      int var8 = 0;
-      int var9 = 0;
-      Seasoning var10 = var2.stream().filter(var0 -> var0.kind == Seasoning.Kind.EV_FILTER).findFirst().orElse(null);
-      Seasoning var11 = var2.stream().filter(var0 -> var0.kind == Seasoning.Kind.TYPE).findFirst().orElse(null);
-      List<Seasoning> var12 = var2.stream().filter(var0 -> var0.kind == Seasoning.Kind.EGG_GROUP).toList();
+      int number = 0;
+      int number2 = 0;
+      int value2 = 0;
+      int number3 = 0;
+      Seasoning seasoning = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.EV_FILTER).findFirst().orElse(null);
+      Seasoning seasoning2 = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.TYPE).findFirst().orElse(null);
+      List<Seasoning> seasonings2 = seasonings.stream().filter(item -> item.kind == Seasoning.Kind.EGG_GROUP).toList();
 
-      for (SpawnEntry var14 : this.data.spawns()) {
-         if (!"fishing".equals(var14.context) && StructureSelectorPolicy.routeIsAvailable(var14) && var1.satisfiesEntryBiome(var14)) {
-            var28++;
-            if (var14.hasNonBiomeConditions()) {
-               var8++;
+      for (SpawnEntry entry2 : this.data.spawns()) {
+         if (!"fishing".equals(entry2.context) && StructureSelectorPolicy.routeIsAvailable(entry2) && biome.satisfiesEntryBiome(entry2)) {
+            number++;
+            if (entry2.hasNonBiomeConditions()) {
+               value2++;
             }
 
-            if (var3 != null && !var3.isCompatible(var14)) {
-               var29++;
+            if (value != null && !value.isCompatible(entry2)) {
+               number2++;
             } else {
-               SpeciesInfo var15 = this.data.species().get(var14.speciesKey);
-               if (var15 == null) {
-                  var15 = this.data.findSpecies(var14.speciesKey);
+               SpeciesInfo species = this.data.species().get(entry2.speciesKey);
+               if (species == null) {
+                  species = this.data.findSpecies(entry2.speciesKey);
                }
 
-               if (var15 == null) {
-                  var9++;
+               if (species == null) {
+                  number3++;
                } else {
-                  double var16 = var14.weight;
+                  double weight2 = entry2.weight;
 
-                  for (SpawnEntry.WeightMultiplier var19 : var14.weightMultipliers) {
-                     if (var1.satisfiesConditionsBiomeOnly(var19.conditions(), var19.antiConditions())) {
-                        if (var3 == null) {
-                           boolean var20 = var19.conditions().stream().anyMatch(SpawnCondition::hasNonBiomeConstraint)
-                              || var19.antiConditions().stream().anyMatch(SpawnCondition::hasNonBiomeConstraint);
-                           if (!var20) {
-                              var16 *= var19.multiplier();
+                  for (SpawnEntry.WeightMultiplier multiplier : entry2.weightMultipliers) {
+                     if (biome.satisfiesConditionsBiomeOnly(multiplier.conditions(), multiplier.antiConditions())) {
+                        if (value == null) {
+                           boolean flag = multiplier.conditions().stream().anyMatch(SpawnCondition::hasNonBiomeConstraint)
+                              || multiplier.antiConditions().stream().anyMatch(SpawnCondition::hasNonBiomeConstraint);
+                           if (!flag) {
+                              weight2 *= multiplier.multiplier();
                            }
                         } else {
-                           boolean var42 = var19.conditions().stream().allMatch(var3::definitelySatisfies);
-                           boolean var21 = var19.antiConditions().stream().anyMatch(var3::definitelySatisfies);
-                           if (var42 && !var21) {
-                              var16 *= var19.multiplier();
+                           boolean flag = multiplier.conditions().stream().allMatch(value::definitelySatisfies);
+                           boolean flag2 = multiplier.antiConditions().stream().anyMatch(value::definitelySatisfies);
+                           if (flag && !flag2) {
+                              weight2 *= multiplier.multiplier();
                            }
                         }
                      }
                   }
 
-                  SpeciesInfo.ResolvedTraits var37 = var15.resolveForSpawnString(var14.pokemonExpression);
-                  if (var10 != null && !var10.matches(var37)) {
-                     var16 = 0.0;
+                  SpeciesInfo.ResolvedTraits forSpawnString = species.resolveForSpawnString(entry2.pokemonExpression);
+                  if (seasoning != null && !seasoning.matches(forSpawnString)) {
+                     weight2 = 0.0;
                   }
 
-                  if (var16 > 0.0 && var11 != null && var11.matches(var37)) {
-                     var16 *= 10.0;
+                  if (weight2 > 0.0 && seasoning2 != null && seasoning2.matches(forSpawnString)) {
+                     weight2 *= 10.0;
                   }
 
-                  if (var16 > 0.0) {
-                     for (Seasoning var43 : var12) {
-                        if (var43.matches(var37)) {
-                           var16 *= 10.0;
+                  if (weight2 > 0.0) {
+                     for (Seasoning seasoning3 : seasonings2) {
+                        if (seasoning3.matches(forSpawnString)) {
+                           weight2 *= 10.0;
                            break;
                         }
                      }
                   }
 
-                  var16 = Math.max(0.0, var16);
-                  String var40 = BucketOdds.normalizeBucket(var14.bucket);
-                  if (var5.containsKey(var40)) {
-                     var5.get(var40).add(new SpawnCalculator.WeightedSpawn(var14, var15, var16));
+                  weight2 = Math.max(0.0, weight2);
+                  String normalizeBucket = BucketOdds.normalizeBucket(entry2.bucket);
+                  if (weightedSpawnsByKey.containsKey(normalizeBucket)) {
+                     weightedSpawnsByKey.get(normalizeBucket).add(new SpawnCalculator.WeightedSpawn(entry2, species, weight2));
                   }
                }
             }
          }
       }
 
-      double var30 = 0.0;
+      double amount = 0.0;
 
-      for (String var34 : BUCKETS) {
-         if (var5.get(var34).stream().anyMatch(var0 -> var0.weight > 0.0)) {
-            var30 += BucketOdds.oddsFor(var34, var4);
+      for (String text : BUCKETS) {
+         if (weightedSpawnsByKey.get(text).stream().anyMatch(weightedSpawn -> weightedSpawn.weight > 0.0)) {
+            amount += BucketOdds.oddsFor(text, total);
          }
       }
 
-      Map<String, SpawnCalculator.MutableSpeciesChance> var32 = new HashMap<>();
-      if (var30 > 0.0) {
-         for (String var17 : BUCKETS) {
-            List<SpawnCalculator.WeightedSpawn> var38 = var5.get(var17);
-            double var41 = var38.stream().mapToDouble(SpawnCalculator.WeightedSpawn::weight).sum();
-            if (!(var41 <= 0.0)) {
-               double var44 = BucketOdds.oddsFor(var17, var4) / var30;
+      Map<String, SpawnCalculator.MutableSpeciesChance> mutableSpeciesChanceByKey = new HashMap<>();
+      if (amount > 0.0) {
+         for (String text : BUCKETS) {
+            List<SpawnCalculator.WeightedSpawn> weightedSpawns = weightedSpawnsByKey.get(text);
+            double total2 = weightedSpawns.stream().mapToDouble(SpawnCalculator.WeightedSpawn::weight).sum();
+            if (!(total2 <= 0.0)) {
+               double amount2 = BucketOdds.oddsFor(text, total) / amount;
 
-               for (SpawnCalculator.WeightedSpawn var24 : var38) {
-                  if (!(var24.weight <= 0.0)) {
-                     double var25 = var44 * var24.weight / var41;
-                     SpawnCalculator.MutableSpeciesChance var27 = var32.computeIfAbsent(
-                        var24.info.key(), var1x -> new SpawnCalculator.MutableSpeciesChance(var24.info.displayName(), var24.info.key())
+               for (SpawnCalculator.WeightedSpawn weightedSpawn : weightedSpawns) {
+                  if (!(weightedSpawn.weight <= 0.0)) {
+                     double amount3 = amount2 * weightedSpawn.weight / total2;
+                     SpawnCalculator.MutableSpeciesChance mutableSpeciesChance = mutableSpeciesChanceByKey.computeIfAbsent(
+                        weightedSpawn.info.key(), item -> new SpawnCalculator.MutableSpeciesChance(weightedSpawn.info.displayName(), weightedSpawn.info.key())
                      );
-                     var27.chance += var25;
-                     var27.hasExtraConditions = var27.hasExtraConditions | var24.entry.hasNonBiomeConditions();
-                     var27.spawnEntryCount++;
+                     mutableSpeciesChance.chance += amount3;
+                     mutableSpeciesChance.hasExtraConditions = mutableSpeciesChance.hasExtraConditions | weightedSpawn.entry.hasNonBiomeConditions();
+                     mutableSpeciesChance.spawnEntryCount++;
                   }
                }
             }
          }
       }
 
-      List<SpawnCalculator.SpeciesChance> var36 = var32.values()
+      List<SpawnCalculator.SpeciesChance> speciesChances = mutableSpeciesChanceByKey.values()
          .stream()
-         .map(var0 -> new SpawnCalculator.SpeciesChance(var0.displayName, var0.speciesKey, var0.chance, var0.hasExtraConditions, var0.spawnEntryCount))
+         .map(mutableSpeciesChance -> new SpawnCalculator.SpeciesChance(mutableSpeciesChance.displayName, mutableSpeciesChance.speciesKey, mutableSpeciesChance.chance, mutableSpeciesChance.hasExtraConditions, mutableSpeciesChance.spawnEntryCount))
          .sorted(Comparator.comparingDouble(SpawnCalculator.SpeciesChance::chance).reversed().thenComparing(SpawnCalculator.SpeciesChance::displayName))
          .toList();
-      return new SpawnCalculator.SimulationResult(var36, var4, var28, var29, var8, var9);
+      return new SpawnCalculator.SimulationResult(speciesChances, total, number, number2, value2, number3);
    }
 
-   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher var1, List<Seasoning> var2, String var3) {
-      return this.simulateForTarget(var1, var2, var3, null, true);
+   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String text) {
+      return this.simulateForTarget(biome, seasonings, text, null, true);
    }
 
-   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher var1, List<Seasoning> var2, String var3, String var4) {
-      return this.simulateForTarget(var1, var2, var3, var4, true);
+   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String text, String value) {
+      return this.simulateForTarget(biome, seasonings, text, value, true);
    }
 
-   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher var1, List<Seasoning> var2, String var3, String var4, boolean var5) {
-      SpeciesInfo var6 = this.data.findSpecies(var3);
-      if (var6 == null) {
+   public SpawnCalculator.TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String text, String value, boolean flag) {
+      SpeciesInfo species = this.data.findSpecies(text);
+      if (species == null) {
          return new SpawnCalculator.TargetedSimulationResult(null, null, null, 0.0);
       }
 
-      SpawnCalculator.TargetedSimulationResult var7 = null;
-      int var8 = Integer.MAX_VALUE;
+      SpawnCalculator.TargetedSimulationResult targetResult = null;
+      int number = Integer.MAX_VALUE;
 
-      for (SpawnEntry var10 : this.data.spawnsForSpecies(var6.key(), var4)) {
-         if (!"fishing".equals(var10.context)
-            && StructureSelectorPolicy.routeIsAvailable(var10)
-            && var1.satisfiesEntryBiome(var10)
-            && HabitatPolicy.allows(var1, var10, var5)) {
-            SpawnEnvironmentProfile var11 = SpawnEnvironmentProfile.fromTarget(var10);
-            SpawnCalculator.SimulationResult var12 = this.simulate(var1, var2, var11);
-            double var13 = chanceFrom(var12, var6.key());
-            int var15 = HabitatPolicy.rank(var1, var10);
-            if (var7 == null || (var5 && var15 != var8 ? var15 <= var8 : var13 > var7.targetChance())) {
-               var7 = new SpawnCalculator.TargetedSimulationResult(var6, var12, var11, var13);
-               var8 = var15;
+      for (SpawnEntry entry2 : this.data.spawnsForSpecies(species.key(), value)) {
+         if (!"fishing".equals(entry2.context)
+            && StructureSelectorPolicy.routeIsAvailable(entry2)
+            && biome.satisfiesEntryBiome(entry2)
+            && HabitatPolicy.allows(biome, entry2, flag)) {
+            SpawnEnvironmentProfile fromTarget = SpawnEnvironmentProfile.fromTarget(entry2);
+            SpawnCalculator.SimulationResult simulate = this.simulate(biome, seasonings, fromTarget);
+            double chanceFrom = chanceFrom(simulate, species.key());
+            int rank = HabitatPolicy.rank(biome, entry2);
+            if (targetResult == null || (flag && rank != number ? rank <= number : chanceFrom > targetResult.targetChance())) {
+               targetResult = new SpawnCalculator.TargetedSimulationResult(species, simulate, fromTarget, chanceFrom);
+               number = rank;
             }
          }
       }
 
-      return var7 == null ? new SpawnCalculator.TargetedSimulationResult(var6, null, null, 0.0) : var7;
+      return targetResult == null ? new SpawnCalculator.TargetedSimulationResult(species, null, null, 0.0) : targetResult;
    }
 
-   public double chanceForTarget(BiomeMatcher var1, List<Seasoning> var2, String var3) {
-      return this.simulateForTarget(var1, var2, var3, null, true).targetChance();
+   public double chanceForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String text) {
+      return this.simulateForTarget(biome, seasonings, text, null, true).targetChance();
    }
 
-   private static double chanceFrom(SpawnCalculator.SimulationResult var0, String var1) {
-      for (SpawnCalculator.SpeciesChance var3 : var0.results()) {
-         if (var3.speciesKey.equals(var1)) {
-            return var3.chance;
+   private static double chanceFrom(SpawnCalculator.SimulationResult value, String text) {
+      for (SpawnCalculator.SpeciesChance speciesChance : value.results()) {
+         if (speciesChance.speciesKey.equals(text)) {
+            return speciesChance.chance;
          }
       }
 
@@ -201,9 +201,9 @@ public final class SpawnCalculator {
       boolean hasExtraConditions;
       int spawnEntryCount;
 
-      MutableSpeciesChance(String var1, String var2) {
-         this.displayName = var1;
-         this.speciesKey = var2;
+      MutableSpeciesChance(String displayName, String speciesKey) {
+         this.displayName = displayName;
+         this.speciesKey = speciesKey;
       }
    }
 

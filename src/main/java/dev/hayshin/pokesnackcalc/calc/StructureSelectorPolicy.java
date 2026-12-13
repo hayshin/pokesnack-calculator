@@ -35,30 +35,30 @@ public final class StructureSelectorPolicy {
    private StructureSelectorPolicy() {
    }
 
-   public static boolean isUsable(String var0) {
-      return isUsable(var0, currentState());
+   public static boolean isUsable(String text) {
+      return isUsable(text, currentState());
    }
 
-   static boolean isUsable(String var0, boolean var1) {
-      return fallbackIsUsable(normalize(var0), var1);
+   static boolean isUsable(String text, boolean flag) {
+      return fallbackIsUsable(normalize(text), flag);
    }
 
-   public static boolean routeIsAvailable(SpawnEntry var0) {
-      return var0 != null && (!var0.hasStructureConstraint() || routeIsUsable(var0));
+   public static boolean routeIsAvailable(SpawnEntry entry) {
+      return entry != null && (!entry.hasStructureConstraint() || routeIsUsable(entry));
    }
 
-   public static boolean routeIsUsable(SpawnEntry var0) {
-      return routeIsUsable(var0, currentState());
+   public static boolean routeIsUsable(SpawnEntry entry) {
+      return routeIsUsable(entry, currentState());
    }
 
-   public static boolean routesMayOverlap(SpawnEntry var0, SpawnEntry var1) {
-      if (var0 != null && var1 != null && var0.hasStructureConstraint() && var1.hasStructureConstraint()) {
-         List<String> var2 = rawSelectors(var0);
-         List<String> var3 = rawSelectors(var1);
-         if (!var2.isEmpty() && !var3.isEmpty()) {
-            for (String var5 : var2) {
-               for (String var7 : var3) {
-                  if (selectorsMayOverlap(var5, var7)) {
+   public static boolean routesMayOverlap(SpawnEntry entry, SpawnEntry value) {
+      if (entry != null && value != null && entry.hasStructureConstraint() && value.hasStructureConstraint()) {
+         List<String> rawSelectors = rawSelectors(entry);
+         List<String> texts = rawSelectors(value);
+         if (!rawSelectors.isEmpty() && !texts.isEmpty()) {
+            for (String text : rawSelectors) {
+               for (String text2 : texts) {
+                  if (selectorsMayOverlap(text, text2)) {
                      return true;
                   }
                }
@@ -73,10 +73,10 @@ public final class StructureSelectorPolicy {
       }
    }
 
-   private static boolean routeIsUsable(SpawnEntry var0, StructureSelectorPolicy.RuntimeState var1) {
-      if (var0 != null && var0.hasStructureConstraint()) {
-         for (SpawnCondition var3 : var0.conditions) {
-            if (!var3.structures.isEmpty() && var3.structures.stream().noneMatch(var1x -> isUsable(var1x, var1))) {
+   private static boolean routeIsUsable(SpawnEntry entry, StructureSelectorPolicy.RuntimeState state) {
+      if (entry != null && entry.hasStructureConstraint()) {
+         for (SpawnCondition condition : entry.conditions) {
+            if (!condition.structures.isEmpty() && condition.structures.stream().noneMatch(text -> isUsable(text, state))) {
                return false;
             }
          }
@@ -87,64 +87,64 @@ public final class StructureSelectorPolicy {
       }
    }
 
-   public static List<String> displaySelectors(Collection<SpawnEntry> var0) {
-      LinkedHashSet var1 = new LinkedHashSet();
-      if (var0 == null) {
+   public static List<String> displaySelectors(Collection<SpawnEntry> entries) {
+      LinkedHashSet linkedHashSet = new LinkedHashSet();
+      if (entries == null) {
          return List.of();
       }
 
-      StructureSelectorPolicy.RuntimeState var2 = currentState();
+      StructureSelectorPolicy.RuntimeState state = currentState();
 
-      for (SpawnEntry var4 : var0) {
-         if (var4 != null) {
-            for (SpawnCondition var6 : var4.conditions) {
-               for (String var8 : var6.structures) {
-                  if (isUsable(var8, var2)) {
-                     var1.add(displaySelector(var8));
+      for (SpawnEntry entry : entries) {
+         if (entry != null) {
+            for (SpawnCondition condition : entry.conditions) {
+               for (String text : condition.structures) {
+                  if (isUsable(text, state)) {
+                     linkedHashSet.add(displaySelector(text));
                   }
                }
             }
          }
       }
 
-      return List.copyOf(var1);
+      return List.copyOf(linkedHashSet);
    }
 
-   public static String displaySummary(List<String> var0) {
-      if (var0 != null && !var0.isEmpty()) {
-         List var1 = var0.stream().map(StructureSelectorPolicy::displayName).distinct().toList();
-         return String.join(", ", var1);
+   public static String displaySummary(List<String> texts) {
+      if (texts != null && !texts.isEmpty()) {
+         List list = texts.stream().map(StructureSelectorPolicy::displayName).distinct().toList();
+         return String.join(", ", list);
       } else {
          return "";
       }
    }
 
-   public static void logAudit(DataIndex var0) {
-      if (var0 != null) {
-         StructureSelectorPolicy.RuntimeState var1 = currentState();
-         String var2 = System.identityHashCode(var0) + ":" + var1.identity() + ":" + var1.source() + ":" + var1.registeredIds().hashCode();
-         if (!var2.equals(lastAuditKey)) {
-            lastAuditKey = var2;
-            LinkedHashSet var3 = new LinkedHashSet();
-            LinkedHashSet var4 = new LinkedHashSet();
-            LinkedHashSet var5 = new LinkedHashSet();
-            ArrayList var6 = new ArrayList();
-            int var7 = 0;
+   public static void logAudit(DataIndex index) {
+      if (index != null) {
+         StructureSelectorPolicy.RuntimeState state = currentState();
+         String text = System.identityHashCode(index) + ":" + state.identity() + ":" + state.source() + ":" + state.registeredIds().hashCode();
+         if (!text.equals(lastAuditKey)) {
+            lastAuditKey = text;
+            LinkedHashSet linkedHashSet = new LinkedHashSet();
+            LinkedHashSet value = new LinkedHashSet();
+            LinkedHashSet linkedHashSet2 = new LinkedHashSet();
+            ArrayList arrayList = new ArrayList();
+            int number = 0;
 
-            for (SpawnEntry var9 : var0.spawns()) {
-               if (var9.hasStructureConstraint()) {
-                  var7++;
+            for (SpawnEntry entry : index.spawns()) {
+               if (entry.hasStructureConstraint()) {
+                  number++;
 
-                  for (SpawnCondition var11 : var9.conditions) {
-                     for (String var13 : var11.structures) {
-                        String var14 = normalize(var13);
-                        var3.add(var14);
-                        (isUsable(var14, var1) ? var4 : var5).add(var14);
+                  for (SpawnCondition condition : entry.conditions) {
+                     for (String text2 : condition.structures) {
+                        String normalize = normalize(text2);
+                        linkedHashSet.add(normalize);
+                        (isUsable(normalize, state) ? value : linkedHashSet2).add(normalize);
                      }
                   }
 
-                  if (!routeIsUsable(var9, var1)) {
-                     var6.add(var9.id);
+                  if (!routeIsUsable(entry, state)) {
+                     arrayList.add(entry.id);
                   }
                }
             }
@@ -152,94 +152,94 @@ public final class StructureSelectorPolicy {
             SessionDiagnostics.event(
                "structure-registry",
                "connection="
-                  + var1.identity()
+                  + state.identity()
                   + " source="
-                  + var1.source()
+                  + state.source()
                   + " definitions="
-                  + var1.registeredIds().size()
+                  + state.registeredIds().size()
                   + " placed="
-                  + var1.placedIds().size()
+                  + state.placedIds().size()
                   + " structureSets="
-                  + var1.structureSetCount()
+                  + state.structureSetCount()
             );
             SessionDiagnostics.event(
                "structure-coverage",
                "selectors="
-                  + var3.size()
+                  + linkedHashSet.size()
                   + " structureRoutes="
-                  + var7
+                  + number
                   + " resolvedSelectors="
-                  + var4.size()
+                  + value.size()
                   + " unavailableSelectors="
-                  + var5.size()
+                  + linkedHashSet2.size()
                   + " disabledRoutes="
-                  + var6.size()
+                  + arrayList.size()
             );
-            SessionDiagnostics.event("structure-resolved", "ids=" + String.join(",", var4));
-            SessionDiagnostics.event("structure-unavailable", "ids=" + String.join(",", var5));
-            SessionDiagnostics.event("structure-disabled-routes", "ids=" + String.join(",", var6));
+            SessionDiagnostics.event("structure-resolved", "ids=" + String.join(",", value));
+            SessionDiagnostics.event("structure-unavailable", "ids=" + String.join(",", linkedHashSet2));
+            SessionDiagnostics.event("structure-disabled-routes", "ids=" + String.join(",", arrayList));
          }
       }
    }
 
-   private static boolean isUsable(String var0, StructureSelectorPolicy.RuntimeState var1) {
-      String var2 = normalize(var0);
-      if (var2.isBlank()) {
+   private static boolean isUsable(String text, StructureSelectorPolicy.RuntimeState state) {
+      String normalize = normalize(text);
+      if (normalize.isBlank()) {
          return false;
       }
 
-      if (!var1.connected()) {
-         return fallbackIsUsable(var2, aetherLoaded());
+      if (!state.connected()) {
+         return fallbackIsUsable(normalize, aetherLoaded());
       }
 
-      Set<String> var3 = var1.placementAware() ? var1.placedIds() : var1.registeredIds();
-      if (!var2.startsWith("#")) {
-         return var3.contains(var2);
+      Set<String> texts = state.placementAware() ? state.placedIds() : state.registeredIds();
+      if (!normalize.startsWith("#")) {
+         return texts.contains(normalize);
       }
 
-      if (var1.structureRegistry() == null) {
-         return tagMatchesCandidates(var2, var3);
+      if (state.structureRegistry() == null) {
+         return tagMatchesCandidates(normalize, texts);
       }
 
       try {
-         Identifier var4 = Identifier.of(var2.substring(1));
-         TagKey var5 = TagKey.of(RegistryKeys.STRUCTURE, var4);
-         Optional<Named<Structure>> var6 = var1.structureRegistry().getEntryList(var5);
-         if (var6.isEmpty()) {
+         Identifier id = Identifier.of(normalize.substring(1));
+         TagKey tagKey = TagKey.of(RegistryKeys.STRUCTURE, id);
+         Optional<Named<Structure>> entryList = state.structureRegistry().getEntryList(tagKey);
+         if (entryList.isEmpty()) {
             return false;
          }
 
-         for (RegistryEntry<Structure> var8 : var6.get()) {
-            Identifier var9 = var1.structureRegistry().getId(var8.value());
-            if (var9 != null && var3.contains(var9.toString())) {
+         for (RegistryEntry<Structure> registryEntry : entryList.get()) {
+            Identifier value = state.structureRegistry().getId(registryEntry.value());
+            if (value != null && texts.contains(value.toString())) {
                return true;
             }
          }
-      } catch (Throwable var10) {
+      } catch (Throwable error) {
       }
 
       return false;
    }
 
-   static boolean tagMatchesCandidates(String var0, Set<String> var1) {
-      String var2 = normalize(var0);
-      if (var2.startsWith("#") && var1 != null && !var1.isEmpty()) {
-         String var3 = var2.substring(1);
-         int var4 = var3.indexOf(58);
-         String var5 = var4 >= 0 ? var3.substring(0, var4) : "minecraft";
-         String var6 = var4 >= 0 ? var3.substring(var4 + 1) : var3;
-         if (var6.endsWith("s") && var6.length() > 1) {
-            var6 = var6.substring(0, var6.length() - 1);
+   static boolean tagMatchesCandidates(String text, Set<String> texts) {
+      String normalize = normalize(text);
+      if (normalize.startsWith("#") && texts != null && !texts.isEmpty()) {
+         String part = normalize.substring(1);
+         int index = part.indexOf(58);
+         String value = index >= 0 ? part.substring(0, index) : "minecraft";
+         String text2 = index >= 0 ? part.substring(index + 1) : part;
+         if (text2.endsWith("s") && text2.length() > 1) {
+            text2 = text2.substring(0, text2.length() - 1);
          }
 
-         String var7 = var6;
+         String value2 = text2;
 
-         for (String var9 : var1) {
-            String var10 = normalize(var9);
-            int var11 = var10.indexOf(58);
-            if (var11 >= 0 && var10.substring(0, var11).equals(var5)) {
-               String var12 = var10.substring(var11 + 1);
-               if (var12.equals(var7) || var12.startsWith(var7 + "_") || var12.startsWith(var7 + "/") || var12.contains(var7)) {
+         for (String text3 : texts) {
+            String normalize2 = normalize(text3);
+            int number = normalize2.indexOf(58);
+            if (number >= 0 && normalize2.substring(0, number).equals(value)) {
+               String part2 = normalize2.substring(number + 1);
+               if (part2.equals(value2) || part2.startsWith(value2 + "_") || part2.startsWith(value2 + "/") || part2.contains(value2)) {
                   return true;
                }
             }
@@ -251,27 +251,27 @@ public final class StructureSelectorPolicy {
       }
    }
 
-   static boolean selectorsMayOverlap(String var0, String var1) {
-      String var2 = normalize(var0);
-      String var3 = normalize(var1);
-      if (!var2.isBlank() && !var3.isBlank() && !var2.equals(var3)) {
-         if (var2.contains("village") && var3.contains("village")) {
+   static boolean selectorsMayOverlap(String text, String value) {
+      String normalize = normalize(text);
+      String normalize2 = normalize(value);
+      if (!normalize.isBlank() && !normalize2.isBlank() && !normalize.equals(normalize2)) {
+         if (normalize.contains("village") && normalize2.contains("village")) {
             return true;
          }
 
-         if (var2.startsWith("#") && !var3.startsWith("#") && tagMatchesCandidates(var2, Set.of(var3))) {
+         if (normalize.startsWith("#") && !normalize2.startsWith("#") && tagMatchesCandidates(normalize, Set.of(normalize2))) {
             return true;
          }
 
-         if (var3.startsWith("#") && !var2.startsWith("#") && tagMatchesCandidates(var3, Set.of(var2))) {
+         if (normalize2.startsWith("#") && !normalize.startsWith("#") && tagMatchesCandidates(normalize2, Set.of(normalize))) {
             return true;
          }
 
-         String var4 = selectorPath(var2);
-         String var5 = selectorPath(var3);
+         String selectorPath = selectorPath(normalize);
+         String selectorPath2 = selectorPath(normalize2);
 
-         for (String var9 : var4.split("[/_-]+")) {
-            if (var9.length() >= 4 && var5.contains(var9)) {
+         for (String text2 : selectorPath.split("[/_-]+")) {
+            if (text2.length() >= 4 && selectorPath2.contains(text2)) {
                return true;
             }
          }
@@ -282,62 +282,62 @@ public final class StructureSelectorPolicy {
       }
    }
 
-   private static List<String> rawSelectors(SpawnEntry var0) {
-      LinkedHashSet var1 = new LinkedHashSet();
+   private static List<String> rawSelectors(SpawnEntry entry) {
+      LinkedHashSet linkedHashSet = new LinkedHashSet();
 
-      for (SpawnCondition var3 : var0.conditions) {
-         for (String var5 : var3.structures) {
-            String var6 = normalize(var5);
-            if (!var6.isBlank()) {
-               var1.add(var6);
+      for (SpawnCondition condition : entry.conditions) {
+         for (String text : condition.structures) {
+            String normalize = normalize(text);
+            if (!normalize.isBlank()) {
+               linkedHashSet.add(normalize);
             }
          }
       }
 
-      return List.copyOf(var1);
+      return List.copyOf(linkedHashSet);
    }
 
-   private static String selectorPath(String var0) {
-      String var1 = var0.startsWith("#") ? var0.substring(1) : var0;
-      int var2 = var1.indexOf(58);
-      return var2 >= 0 ? var1.substring(var2 + 1) : var1;
+   private static String selectorPath(String text) {
+      String value = text.startsWith("#") ? text.substring(1) : text;
+      int index = value.indexOf(58);
+      return index >= 0 ? value.substring(index + 1) : value;
    }
 
-   private static boolean fallbackIsUsable(String var0, boolean var1) {
-      if (var0.isBlank() || var0.equals("minecraft:desert_well") || var0.equals("minecraft:woodland_mansion")) {
+   private static boolean fallbackIsUsable(String text, boolean flag) {
+      if (text.isBlank() || text.equals("minecraft:desert_well") || text.equals("minecraft:woodland_mansion")) {
          return false;
       } else {
-         return !var0.startsWith("#aether:") && !var0.startsWith("aether:") ? true : var1;
+         return !text.startsWith("#aether:") && !text.startsWith("aether:") ? true : flag;
       }
    }
 
    private static StructureSelectorPolicy.RuntimeState currentState() {
-      MinecraftClient var0;
+      MinecraftClient client;
       try {
-         var0 = MinecraftClient.getInstance();
-      } catch (Throwable var8) {
+         client = MinecraftClient.getInstance();
+      } catch (Throwable error) {
          return StructureSelectorPolicy.RuntimeState.disconnected();
       }
 
-      if (var0 != null && var0.world != null) {
-         String var10 = "world-" + Integer.toHexString(System.identityHashCode(var0.world));
-         StructureSelectorPolicy.RuntimeState var2 = runtimeState;
-         long var3 = System.nanoTime();
-         if (!var10.equals(var2.identity()) || !var2.connected() && var3 >= nextFallbackRefreshNanos) {
+      if (client != null && client.world != null) {
+         String text = "world-" + Integer.toHexString(System.identityHashCode(client.world));
+         StructureSelectorPolicy.RuntimeState state = runtimeState;
+         long startNanos = System.nanoTime();
+         if (!text.equals(state.identity()) || !state.connected() && startNanos >= nextFallbackRefreshNanos) {
             synchronized (LOCK) {
-               var2 = runtimeState;
-               var3 = System.nanoTime();
-               if (!var10.equals(var2.identity()) || !var2.connected() && var3 >= nextFallbackRefreshNanos) {
-                  runtimeState = readRuntimeState(var0, var10);
-                  nextFallbackRefreshNanos = runtimeState.connected() ? 0L : var3 + 5000000000L;
+               state = runtimeState;
+               startNanos = System.nanoTime();
+               if (!text.equals(state.identity()) || !state.connected() && startNanos >= nextFallbackRefreshNanos) {
+                  runtimeState = readRuntimeState(client, text);
+                  nextFallbackRefreshNanos = runtimeState.connected() ? 0L : startNanos + 5000000000L;
                   lastAuditKey = "";
                   return runtimeState;
                } else {
-                  return var2;
+                  return state;
                }
             }
          } else {
-            return var2;
+            return state;
          }
       } else {
          if (runtimeState.connected()) {
@@ -351,140 +351,140 @@ public final class StructureSelectorPolicy {
       }
    }
 
-   private static StructureSelectorPolicy.RuntimeState readRuntimeState(MinecraftClient var0, String var1) {
+   private static StructureSelectorPolicy.RuntimeState readRuntimeState(MinecraftClient client, String text) {
       try {
-         Registry<Structure> var2 = var0.world.getRegistryManager().get(RegistryKeys.STRUCTURE);
-         Registry<StructureSet> var13 = var0.world.getRegistryManager().get(RegistryKeys.STRUCTURE_SET);
-         LinkedHashSet<String> var4 = new LinkedHashSet<>();
-         var2.getIds().stream().map(Object::toString).sorted().forEach(var4::add);
-         LinkedHashSet<String> var5 = new LinkedHashSet<>();
-         int var6 = 0;
+         Registry<Structure> registry = client.world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+         Registry<StructureSet> value = client.world.getRegistryManager().get(RegistryKeys.STRUCTURE_SET);
+         LinkedHashSet<String> texts = new LinkedHashSet<>();
+         registry.getIds().stream().map(Object::toString).sorted().forEach(texts::add);
+         LinkedHashSet<String> texts2 = new LinkedHashSet<>();
+         int number = 0;
 
-         for (StructureSet var8 : var13) {
-            var6++;
+         for (StructureSet structureSet : value) {
+            number++;
 
-            for (WeightedEntry var10 : var8.structures()) {
-               Identifier var11 = var2.getId(var10.structure().value());
-               if (var11 != null) {
-                  var5.add(var11.toString());
+            for (WeightedEntry weightedEntry : structureSet.structures()) {
+               Identifier id = registry.getId(weightedEntry.structure().value());
+               if (id != null) {
+                  texts2.add(id.toString());
                }
             }
          }
 
          return new StructureSelectorPolicy.RuntimeState(
-            var1, true, var6 > 0 ? "synced-registry+placements" : "synced-registry", var2, Set.copyOf(var4), Set.copyOf(var5), var6
+            text, true, number > 0 ? "synced-registry+placements" : "synced-registry", registry, Set.copyOf(texts), Set.copyOf(texts2), number
          );
-      } catch (Throwable var12) {
-         StructureSelectorPolicy.RuntimeState var3 = readExplorerCompassState(var1);
-         if (var3 != null) {
+      } catch (Throwable error) {
+         StructureSelectorPolicy.RuntimeState explorerCompassState = readExplorerCompassState(text);
+         if (explorerCompassState != null) {
             SessionDiagnostics.event(
-               "structure-registry-provider", "clientRegistry=unavailable provider=explorers-compass reason=" + var12.getClass().getSimpleName()
+               "structure-registry-provider", "clientRegistry=unavailable provider=explorers-compass reason=" + error.getClass().getSimpleName()
             );
-            return var3;
+            return explorerCompassState;
          } else {
-            SessionDiagnostics.event("structure-registry-provider", "clientRegistry=unavailable provider=fallback reason=" + var12.getClass().getSimpleName());
-            return new StructureSelectorPolicy.RuntimeState(var1, false, "fallback", null, Set.of(), Set.of(), 0);
+            SessionDiagnostics.event("structure-registry-provider", "clientRegistry=unavailable provider=fallback reason=" + error.getClass().getSimpleName());
+            return new StructureSelectorPolicy.RuntimeState(text, false, "fallback", null, Set.of(), Set.of(), 0);
          }
       }
    }
 
-   private static StructureSelectorPolicy.RuntimeState readExplorerCompassState(String var0) {
+   private static StructureSelectorPolicy.RuntimeState readExplorerCompassState(String text) {
       try {
          if (!FabricLoader.getInstance().isModLoaded("explorerscompass")) {
             return null;
          } else {
-            Class var1 = Class.forName("com.chaosthedude.explorerscompass.ExplorersCompass", false, StructureSelectorPolicy.class.getClassLoader());
-            Field var2 = var1.getField("synced");
-            if (!var2.getBoolean(null)) {
+            Class type = Class.forName("com.chaosthedude.explorerscompass.ExplorersCompass", false, StructureSelectorPolicy.class.getClassLoader());
+            Field field = type.getField("synced");
+            if (!field.getBoolean(null)) {
                return null;
             } else {
-               Field var3 = var1.getField("allowedStructureIDs");
-               if (var3.get(null) instanceof Collection<?> var5) {
-                  LinkedHashSet<String> var6 = new LinkedHashSet<>();
-                  var5.stream().map(Object::toString).map(StructureSelectorPolicy::normalize).sorted().forEach(var6::add);
-                  Set<String> var7 = Set.copyOf(var6);
-                  return new StructureSelectorPolicy.RuntimeState(var0, true, "explorers-compass-sync", null, var7, var7, 0);
+               Field value = type.getField("allowedStructureIDs");
+               if (value.get(null) instanceof Collection<?> values) {
+                  LinkedHashSet<String> texts = new LinkedHashSet<>();
+                  values.stream().map(Object::toString).map(StructureSelectorPolicy::normalize).sorted().forEach(texts::add);
+                  Set<String> texts2 = Set.copyOf(texts);
+                  return new StructureSelectorPolicy.RuntimeState(text, true, "explorers-compass-sync", null, texts2, texts2, 0);
                } else {
                   return null;
                }
             }
          }
-      } catch (Throwable var8) {
+      } catch (Throwable error) {
          return null;
       }
    }
 
-   private static String displaySelector(String var0) {
-      String var1 = normalize(var0);
-      return var1.contains("village") ? "#minecraft:village" : var1;
+   private static String displaySelector(String text) {
+      String normalize = normalize(text);
+      return normalize.contains("village") ? "#minecraft:village" : normalize;
    }
 
-   private static String displayName(String var0) {
-      String var1 = normalize(var0);
-      if (var1.contains("village")) {
+   private static String displayName(String text) {
+      String normalize = normalize(text);
+      if (normalize.contains("village")) {
          return "Village";
       }
 
-      String var2 = var1.startsWith("#") ? var1.substring(1) : var1;
+      String value = normalize.startsWith("#") ? normalize.substring(1) : normalize;
 
       try {
-         Identifier var3 = Identifier.of(var2);
-         String var4 = Util.createTranslationKey("structure", var3);
-         if (I18n.hasTranslation(var4)) {
-            return I18n.translate(var4);
+         Identifier id = Identifier.of(value);
+         String translationKey = Util.createTranslationKey("structure", id);
+         if (I18n.hasTranslation(translationKey)) {
+            return I18n.translate(translationKey);
          }
-      } catch (Throwable var12) {
+      } catch (Throwable error) {
       }
 
-      int var13 = var2.indexOf(58);
-      String var14 = var13 >= 0 ? var2.substring(var13 + 1) : var2;
-      int var5 = var14.lastIndexOf(47);
-      if (var5 >= 0) {
-         var14 = var14.substring(var5 + 1);
+      int index = value.indexOf(58);
+      String text2 = index >= 0 ? value.substring(index + 1) : value;
+      int number = text2.lastIndexOf(47);
+      if (number >= 0) {
+         text2 = text2.substring(number + 1);
       }
 
-      StringBuilder var6 = new StringBuilder();
-      boolean var7 = true;
+      StringBuilder builder = new StringBuilder();
+      boolean flag = true;
 
-      for (char var11 : var14.toCharArray()) {
-         if (var11 == '_' || var11 == '-') {
-            var11 = ' ';
+      for (char character : text2.toCharArray()) {
+         if (character == '_' || character == '-') {
+            character = ' ';
          }
 
-         if (var7 && Character.isLetter(var11)) {
-            var6.append(Character.toUpperCase(var11));
-            var7 = false;
+         if (flag && Character.isLetter(character)) {
+            builder.append(Character.toUpperCase(character));
+            flag = false;
          } else {
-            var6.append(var11);
+            builder.append(character);
          }
 
-         if (var11 == ' ') {
-            var7 = true;
+         if (character == ' ') {
+            flag = true;
          }
       }
 
-      return var6.isEmpty() ? "Required structure" : var6.toString();
+      return builder.isEmpty() ? "Required structure" : builder.toString();
    }
 
-   private static String normalize(String var0) {
-      String var1 = var0 == null ? "" : var0.trim().toLowerCase(Locale.ROOT);
-      if (var1.isBlank()) {
+   private static String normalize(String text) {
+      String value = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+      if (value.isBlank()) {
          return "";
       }
 
-      boolean var2 = var1.startsWith("#");
-      String var3 = var2 ? var1.substring(1) : var1;
-      if (!var3.contains(":")) {
-         var3 = "minecraft:" + var3;
+      boolean startsWithPrefix = value.startsWith("#");
+      String text2 = startsWithPrefix ? value.substring(1) : value;
+      if (!text2.contains(":")) {
+         text2 = "minecraft:" + text2;
       }
 
-      return var2 ? "#" + var3 : var3;
+      return startsWithPrefix ? "#" + text2 : text2;
    }
 
    private static boolean aetherLoaded() {
       try {
          return FabricLoader.getInstance().isModLoaded("aether");
-      } catch (Throwable var1) {
+      } catch (Throwable error) {
          return false;
       }
    }

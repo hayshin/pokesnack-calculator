@@ -46,23 +46,23 @@ public final class PokemonZoomOverlay {
       return Math.max(5, (int)Math.round(48.0 * boxScale));
    }
 
-   public static boolean mouseClicked(Object var0, double var1, double var3, int var5) {
-      if (var0 == null) {
+   public static boolean mouseClicked(Object value, double amount, double amount2, int number) {
+      if (value == null) {
          return false;
       }
 
-      int[][] var6 = controlBoxes(var0);
-      if (var6 == null) {
+      int[][] controlBoxes = controlBoxes(value);
+      if (controlBoxes == null) {
          return false;
       }
 
-      if (var5 == 1) {
-         if (inside(var6[0], var1, var3)) {
+      if (number == 1) {
+         if (inside(controlBoxes[0], amount, amount2)) {
             boxScale = 1.0;
             saveScale(BOX_SCALE_FILE, boxScale);
-            invokeVoid(var0, "onPokemonBoxScaleChanged");
+            invokeVoid(value, "onPokemonBoxScaleChanged");
             return true;
-         } else if (inside(var6[1], var1, var3)) {
+         } else if (inside(controlBoxes[1], amount, amount2)) {
             iconScale = 1.0;
             saveScale(ICON_SCALE_FILE, iconScale);
             return true;
@@ -70,44 +70,44 @@ public final class PokemonZoomOverlay {
             return false;
          }
       } else {
-         if (var5 != 0) {
+         if (number != 0) {
             return false;
          }
 
-         if (inside(var6[0], var1, var3)) {
+         if (inside(controlBoxes[0], amount, amount2)) {
             dragging = PokemonZoomOverlay.DragTarget.BOX;
          } else {
-            if (!inside(var6[1], var1, var3)) {
+            if (!inside(controlBoxes[1], amount, amount2)) {
                return false;
             }
 
             dragging = PokemonZoomOverlay.DragTarget.ICON;
          }
 
-         updateFromMouse(var0, var1);
+         updateFromMouse(value, amount);
          return true;
       }
    }
 
-   public static boolean mouseScrolled(Object var0, double var1, double var3, double var5, double var7) {
-      if (var0 != null && var7 != 0.0) {
-         int[][] var11 = controlBoxes(var0);
-         if (var11 == null) {
+   public static boolean mouseScrolled(Object value, double amount, double amount2, double value2, double amount3) {
+      if (value != null && amount3 != 0.0) {
+         int[][] controlBoxes = controlBoxes(value);
+         if (controlBoxes == null) {
             return false;
          }
 
-         double var9 = var7 > 0.0 ? 1.0 : -1.0;
-         if (inside(var11[0], var1, var3)) {
-            double var14 = snap(boxScale + var9 * 0.1, 0.1, 5.0, 0.1);
-            if (Double.compare(var14, boxScale) != 0) {
-               boxScale = var14;
+         double value3 = amount3 > 0.0 ? 1.0 : -1.0;
+         if (inside(controlBoxes[0], amount, amount2)) {
+            double snap = snap(boxScale + value3 * 0.1, 0.1, 5.0, 0.1);
+            if (Double.compare(snap, boxScale) != 0) {
+               boxScale = snap;
                saveScale(BOX_SCALE_FILE, boxScale);
-               invokeVoid(var0, "onPokemonBoxScaleChanged");
+               invokeVoid(value, "onPokemonBoxScaleChanged");
             }
 
             return true;
-         } else if (inside(var11[1], var1, var3)) {
-            iconScale = snap(iconScale + var9 * 1.0, 1.0, 5.0, 1.0);
+         } else if (inside(controlBoxes[1], amount, amount2)) {
+            iconScale = snap(iconScale + value3 * 1.0, 1.0, 5.0, 1.0);
             saveScale(ICON_SCALE_FILE, iconScale);
             return true;
          } else {
@@ -118,17 +118,17 @@ public final class PokemonZoomOverlay {
       }
    }
 
-   public static boolean mouseDragged(Object var0, double var1, double var3, int var5, double var6, double var8) {
-      if (var5 == 0 && dragging != PokemonZoomOverlay.DragTarget.NONE && var0 != null) {
-         updateFromMouse(var0, var1);
+   public static boolean mouseDragged(Object value, double amount, double amount2, int number, double value2, double amount3) {
+      if (number == 0 && dragging != PokemonZoomOverlay.DragTarget.NONE && value != null) {
+         updateFromMouse(value, amount);
          return true;
       } else {
          return false;
       }
    }
 
-   public static boolean mouseReleased(Object var0, double var1, double var3, int var5) {
-      if (var5 == 0 && dragging != PokemonZoomOverlay.DragTarget.NONE) {
+   public static boolean mouseReleased(Object value, double amount, double amount2, int number) {
+      if (number == 0 && dragging != PokemonZoomOverlay.DragTarget.NONE) {
          saveScale(ICON_SCALE_FILE, iconScale);
          saveScale(BOX_SCALE_FILE, boxScale);
          dragging = PokemonZoomOverlay.DragTarget.NONE;
@@ -138,247 +138,247 @@ public final class PokemonZoomOverlay {
       }
    }
 
-   public static void render(Object var0, Object var1, int var2, int var3) {
-      if (var0 != null && var1 != null) {
+   public static void render(Object value, Object value2, int number, int number2) {
+      if (value != null && value2 != null) {
          try {
-            int[][] var4 = controlBoxes(var0);
-            if (var4 == null) {
+            int[][] controlBoxes = controlBoxes(value);
+            if (controlBoxes == null) {
                return;
             }
 
             drawControl(
-               var0, var1, var4[0], "Box: " + formatScale(boxScale) + "x", boxScale, 0.1, 5.0, 6, dragging == PokemonZoomOverlay.DragTarget.BOX, var2, var3
+               value, value2, controlBoxes[0], "Box: " + formatScale(boxScale) + "x", boxScale, 0.1, 5.0, 6, dragging == PokemonZoomOverlay.DragTarget.BOX, number, number2
             );
             drawControl(
-               var0, var1, var4[1], "Icon: " + formatScale(iconScale) + "x", iconScale, 1.0, 5.0, 5, dragging == PokemonZoomOverlay.DragTarget.ICON, var2, var3
+               value, value2, controlBoxes[1], "Icon: " + formatScale(iconScale) + "x", iconScale, 1.0, 5.0, 5, dragging == PokemonZoomOverlay.DragTarget.ICON, number, number2
             );
-         } catch (Throwable var5) {
+         } catch (Throwable error) {
          }
       }
    }
 
    private static void drawControl(
-      Object var0, Object var1, int[] var2, String var3, double var4, double var6, double var8, int var10, boolean var11, int var12, int var13
+      Object value, Object value2, int[] numbers, String text, double amount, double amount2, double amount3, int number, boolean flag, int number2, int number3
    ) throws ReflectiveOperationException {
-      int var15 = var2[0];
-      int var16 = var2[1];
-      boolean var17 = inside(var2, var12, var13);
-      fill(var1, var15, var16, var15 + 126, var16 + 18, !var17 && !var11 ? -401141223 : -265674192);
-      fill(var1, var15, var16, var15 + 126, var16 + 1, -4737097);
-      fill(var1, var15, var16 + 18 - 1, var15 + 126, var16 + 18, -4737097);
-      fill(var1, var15, var16, var15 + 1, var16 + 18, -4737097);
-      fill(var1, var15 + 126 - 1, var16, var15 + 126, var16 + 18, -4737097);
-      drawString(var0, var1, var3, var15 + 5, var16 + 5, 16777215);
-      int var18 = var15 + 54;
-      int var19 = var15 + 118;
-      int var20 = var16 + 9;
-      fill(var1, var18, var20 - 1, var19 + 1, var20 + 1, -10066330);
+      int value3 = numbers[0];
+      int number4 = numbers[1];
+      boolean inside = inside(numbers, number2, number3);
+      fill(value2, value3, number4, value3 + 126, number4 + 18, !inside && !flag ? -401141223 : -265674192);
+      fill(value2, value3, number4, value3 + 126, number4 + 1, -4737097);
+      fill(value2, value3, number4 + 18 - 1, value3 + 126, number4 + 18, -4737097);
+      fill(value2, value3, number4, value3 + 1, number4 + 18, -4737097);
+      fill(value2, value3 + 126 - 1, number4, value3 + 126, number4 + 18, -4737097);
+      drawString(value, value2, text, value3 + 5, number4 + 5, 16777215);
+      int value4 = value3 + 54;
+      int number5 = value3 + 118;
+      int value5 = number4 + 9;
+      fill(value2, value4, value5 - 1, number5 + 1, value5 + 1, -10066330);
 
-      for (int var21 = 0; var21 < var10; var21++) {
-         double var22 = var10 <= 1 ? 0.0 : (double)var21 / (var10 - 1);
-         int var14 = var18 + (int)Math.round((var19 - var18) * var22);
-         fill(var1, var14, var20 - 3, var14 + 1, var20 + 4, -7368817);
+      for (int i = 0; i < number; i++) {
+         double amount5 = number <= 1 ? 0.0 : (double)i / (number - 1);
+         int number7 = value4 + (int)Math.round((number5 - value4) * amount5);
+         fill(value2, number7, value5 - 3, number7 + 1, value5 + 4, -7368817);
       }
 
-      double var25 = (var4 - var6) / (var8 - var6);
-      int var23 = var18 + (int)Math.round((var19 - var18) * var25);
-      int var24 = var11 ? -137 : -10163;
-      fill(var1, var18, var20 - 1, var23 + 1, var20 + 1, var24);
-      fill(var1, var23 - 2, var20 - 5, var23 + 3, var20 + 6, var24);
+      double amount4 = (amount - amount2) / (amount3 - amount2);
+      int number6 = value4 + (int)Math.round((number5 - value4) * amount4);
+      int value6 = flag ? -137 : -10163;
+      fill(value2, value4, value5 - 1, number6 + 1, value5 + 1, value6);
+      fill(value2, number6 - 2, value5 - 5, number6 + 3, value5 + 6, value6);
    }
 
-   private static void updateFromMouse(Object var0, double var1) {
-      int[][] var3 = controlBoxes(var0);
-      if (var3 != null && dragging != PokemonZoomOverlay.DragTarget.NONE) {
-         int[] var4 = dragging == PokemonZoomOverlay.DragTarget.BOX ? var3[0] : var3[1];
-         int var5 = var4[0] + 54;
-         int var6 = var4[0] + 118;
-         double var7 = Math.max(0.0, Math.min(1.0, (var1 - var5) / Math.max(1.0, var6 - var5)));
+   private static void updateFromMouse(Object value, double amount) {
+      int[][] controlBoxes = controlBoxes(value);
+      if (controlBoxes != null && dragging != PokemonZoomOverlay.DragTarget.NONE) {
+         int[] numbers = dragging == PokemonZoomOverlay.DragTarget.BOX ? controlBoxes[0] : controlBoxes[1];
+         int number = numbers[0] + 54;
+         int number2 = numbers[0] + 118;
+         double max = Math.max(0.0, Math.min(1.0, (amount - number) / Math.max(1.0, number2 - number)));
          if (dragging == PokemonZoomOverlay.DragTarget.BOX) {
-            double var9 = snap(0.1 + var7 * 4.9, 0.1, 5.0, 0.1);
-            if (Double.compare(var9, boxScale) != 0) {
-               boxScale = var9;
-               invokeVoid(var0, "onPokemonBoxScaleChanged");
+            double snap = snap(0.1 + max * 4.9, 0.1, 5.0, 0.1);
+            if (Double.compare(snap, boxScale) != 0) {
+               boxScale = snap;
+               invokeVoid(value, "onPokemonBoxScaleChanged");
             }
          } else {
-            iconScale = snap(1.0 + var7 * 4.0, 1.0, 5.0, 1.0);
+            iconScale = snap(1.0 + max * 4.0, 1.0, 5.0, 1.0);
          }
       }
    }
 
-   private static int[][] controlBoxes(Object var0) {
+   private static int[][] controlBoxes(Object value) {
       try {
-         int var1 = screenField(var0, "pokemonGridX").getInt(var0);
-         int var2 = screenField(var0, "pokemonGridWidth").getInt(var0);
-         int var3 = screenField(var0, "pokemonGridBottom").getInt(var0);
-         int var4 = invokeInt(var0, "currentVisiblePokemonContentBottom");
-         int var5 = Math.min(var3, var4) + 5;
-         int var6 = var1;
-         int var7 = var1 + Math.max(0, var2 - 126);
-         if (var2 < 258) {
-            var7 = var6 + 126 + 6;
+         int number = screenField(value, "pokemonGridX").getInt(value);
+         int number2 = screenField(value, "pokemonGridWidth").getInt(value);
+         int value2 = screenField(value, "pokemonGridBottom").getInt(value);
+         int invokeInt = invokeInt(value, "currentVisiblePokemonContentBottom");
+         int number3 = Math.min(value2, invokeInt) + 5;
+         int value3 = number;
+         int number4 = number + Math.max(0, number2 - 126);
+         if (number2 < 258) {
+            number4 = value3 + 126 + 6;
          }
 
-         return new int[][]{{var6, var5, 126, 18}, {var7, var5, 126, 18}};
-      } catch (Throwable var8) {
+         return new int[][]{{value3, number3, 126, 18}, {number4, number3, 126, 18}};
+      } catch (Throwable error) {
          return null;
       }
    }
 
-   private static void invokeVoid(Object var0, String var1) {
+   private static void invokeVoid(Object value, String text) {
       try {
-         findDeclaredMethod(var0.getClass(), var1).invoke(var0);
-      } catch (Throwable var3) {
+         findDeclaredMethod(value.getClass(), text).invoke(value);
+      } catch (Throwable error) {
       }
    }
 
-   private static int invokeInt(Object var0, String var1) throws ReflectiveOperationException {
-      return ((Number)findDeclaredMethod(var0.getClass(), var1).invoke(var0)).intValue();
+   private static int invokeInt(Object value, String text) throws ReflectiveOperationException {
+      return ((Number)findDeclaredMethod(value.getClass(), text).invoke(value)).intValue();
    }
 
-   private static Method findDeclaredMethod(Class<?> var0, String var1) throws NoSuchMethodException {
-      for (Class var2 = var0; var2 != null; var2 = var2.getSuperclass()) {
+   private static Method findDeclaredMethod(Class<?> type, String text) throws NoSuchMethodException {
+      for (Class value = type; value != null; value = value.getSuperclass()) {
          try {
-            Method var3 = var2.getDeclaredMethod(var1);
-            var3.setAccessible(true);
-            return var3;
-         } catch (NoSuchMethodException var4) {
+            Method method = value.getDeclaredMethod(text);
+            method.setAccessible(true);
+            return method;
+         } catch (NoSuchMethodException error) {
          }
       }
 
-      throw new NoSuchMethodException(var1);
+      throw new NoSuchMethodException(text);
    }
 
-   private static boolean inside(int[] var0, double var1, double var3) {
-      return var1 >= var0[0] && var1 < var0[0] + var0[2] && var3 >= var0[1] && var3 < var0[1] + var0[3];
+   private static boolean inside(int[] numbers, double amount, double value) {
+      return amount >= numbers[0] && amount < numbers[0] + numbers[2] && value >= numbers[1] && value < numbers[1] + numbers[3];
    }
 
-   private static Field screenField(Object var0, String var1) throws ReflectiveOperationException {
-      Field var2 = SCREEN_FIELDS.get(var1);
-      if (var2 != null) {
-         return var2;
+   private static Field screenField(Object value, String text) throws ReflectiveOperationException {
+      Field field = SCREEN_FIELDS.get(text);
+      if (field != null) {
+         return field;
       }
 
-      for (Class var3 = var0.getClass(); var3 != null; var3 = var3.getSuperclass()) {
+      for (Class type = value.getClass(); type != null; type = type.getSuperclass()) {
          try {
-            Field var4 = var3.getDeclaredField(var1);
-            var4.setAccessible(true);
-            SCREEN_FIELDS.put(var1, var4);
-            return var4;
-         } catch (NoSuchFieldException var5) {
+            Field field2 = type.getDeclaredField(text);
+            field2.setAccessible(true);
+            SCREEN_FIELDS.put(text, field2);
+            return field2;
+         } catch (NoSuchFieldException error) {
          }
       }
 
-      throw new NoSuchFieldException(var1);
+      throw new NoSuchFieldException(text);
    }
 
-   private static void fill(Object var0, int var1, int var2, int var3, int var4, int var5) throws ReflectiveOperationException {
+   private static void fill(Object value, int number, int number2, int value2, int number3, int value3) throws ReflectiveOperationException {
       if (fillMethod == null) {
-         fillMethod = findMethod(var0.getClass(), new String[]{"method_25294", "fill"}, 5);
+         fillMethod = findMethod(value.getClass(), new String[]{"method_25294", "fill"}, 5);
       }
 
-      fillMethod.invoke(var0, var1, var2, var3, var4, var5);
+      fillMethod.invoke(value, number, number2, value2, number3, value3);
    }
 
-   private static void drawString(Object var0, Object var1, String var2, int var3, int var4, int var5) throws ReflectiveOperationException {
+   private static void drawString(Object value, Object value2, String text, int number, int number2, int number3) throws ReflectiveOperationException {
       if (textRendererField == null) {
-         textRendererField = findField(var0.getClass(), new String[]{"field_22793", "textRenderer"});
+         textRendererField = findField(value.getClass(), new String[]{"field_22793", "textRenderer"});
       }
 
-      Object var6 = textRendererField.get(var0);
+      Object value3 = textRendererField.get(value);
       if (drawStringMethod == null) {
-         drawStringMethod = findStringDrawMethod(var1.getClass(), var6.getClass());
+         drawStringMethod = findStringDrawMethod(value2.getClass(), value3.getClass());
       }
 
-      drawStringMethod.invoke(var1, var6, var2, var3, var4, var5);
+      drawStringMethod.invoke(value2, value3, text, number, number2, number3);
    }
 
-   private static Method findMethod(Class<?> var0, String[] var1, int var2) throws NoSuchMethodException {
-      for (String var6 : var1) {
-         for (Method var10 : var0.getMethods()) {
-            if (var10.getName().equals(var6) && var10.getParameterCount() == var2) {
-               boolean var11 = true;
+   private static Method findMethod(Class<?> type, String[] texts, int number) throws NoSuchMethodException {
+      for (String text : texts) {
+         for (Method method : type.getMethods()) {
+            if (method.getName().equals(text) && method.getParameterCount() == number) {
+               boolean flag = true;
 
-               for (Class var15 : var10.getParameterTypes()) {
-                  if (var15 != int.class) {
-                     var11 = false;
+               for (Class value : method.getParameterTypes()) {
+                  if (value != int.class) {
+                     flag = false;
                      break;
                   }
                }
 
-               if (var11) {
-                  var10.setAccessible(true);
-                  return var10;
+               if (flag) {
+                  method.setAccessible(true);
+                  return method;
                }
             }
          }
       }
 
-      throw new NoSuchMethodException(String.join("/", var1));
+      throw new NoSuchMethodException(String.join("/", texts));
    }
 
-   private static Method findStringDrawMethod(Class<?> var0, Class<?> var1) throws NoSuchMethodException {
-      for (Method var5 : var0.getMethods()) {
-         String var6 = var5.getName();
-         Class[] var7 = var5.getParameterTypes();
-         if ((var6.equals("method_25303") || var6.equals("drawTextWithShadow") || var6.equals("drawText"))
-            && var7.length == 5
-            && var7[0].isAssignableFrom(var1)
-            && var7[1] == String.class
-            && var7[2] == int.class
-            && var7[3] == int.class
-            && var7[4] == int.class) {
-            var5.setAccessible(true);
-            return var5;
+   private static Method findStringDrawMethod(Class<?> type, Class<?> value) throws NoSuchMethodException {
+      for (Method method : type.getMethods()) {
+         String name = method.getName();
+         Class[] parameterTypes = method.getParameterTypes();
+         if ((name.equals("method_25303") || name.equals("drawTextWithShadow") || name.equals("drawText"))
+            && parameterTypes.length == 5
+            && parameterTypes[0].isAssignableFrom(value)
+            && parameterTypes[1] == String.class
+            && parameterTypes[2] == int.class
+            && parameterTypes[3] == int.class
+            && parameterTypes[4] == int.class) {
+            method.setAccessible(true);
+            return method;
          }
       }
 
       throw new NoSuchMethodException("string draw");
    }
 
-   private static Field findField(Class<?> var0, String[] var1) throws NoSuchFieldException {
-      for (Class var2 = var0; var2 != null; var2 = var2.getSuperclass()) {
-         for (String var6 : var1) {
+   private static Field findField(Class<?> type, String[] texts) throws NoSuchFieldException {
+      for (Class value = type; value != null; value = value.getSuperclass()) {
+         for (String text : texts) {
             try {
-               Field var7 = var2.getDeclaredField(var6);
-               var7.setAccessible(true);
-               return var7;
-            } catch (NoSuchFieldException var8) {
+               Field field = value.getDeclaredField(text);
+               field.setAccessible(true);
+               return field;
+            } catch (NoSuchFieldException error) {
             }
          }
       }
 
-      throw new NoSuchFieldException(String.join("/", var1));
+      throw new NoSuchFieldException(String.join("/", texts));
    }
 
-   private static double loadScale(Path var0, double var1, double var3, double var5, double var7) {
+   private static double loadScale(Path path, double amount, double value, double amount2, double value2) {
       try {
-         return !Files.exists(var0) ? var1 : snap(Double.parseDouble(Files.readString(var0, StandardCharsets.UTF_8).trim()), var3, var5, var7);
-      } catch (Throwable var10) {
-         return var1;
+         return !Files.exists(path) ? amount : snap(Double.parseDouble(Files.readString(path, StandardCharsets.UTF_8).trim()), value, amount2, value2);
+      } catch (Throwable error) {
+         return amount;
       }
    }
 
-   private static void saveScale(Path var0, double var1) {
+   private static void saveScale(Path path, double amount) {
       try {
-         Path var3 = var0.getParent();
-         if (var3 != null) {
-            Files.createDirectories(var3);
+         Path parent = path.getParent();
+         if (parent != null) {
+            Files.createDirectories(parent);
          }
 
-         Files.writeString(var0, formatScale(var1), StandardCharsets.UTF_8);
-      } catch (Throwable var4) {
+         Files.writeString(path, formatScale(amount), StandardCharsets.UTF_8);
+      } catch (Throwable error) {
       }
    }
 
-   private static double snap(double var0, double var2, double var4, double var6) {
-      double var8 = Math.max(var2, Math.min(var4, var0));
-      double var10 = var2 + Math.round((var8 - var2) / var6) * var6;
-      return Math.max(var2, Math.min(var4, Math.round(var10 * 10.0) / 10.0));
+   private static double snap(double amount, double value, double amount2, double value2) {
+      double max = Math.max(value, Math.min(amount2, amount));
+      double amount3 = value + Math.round((max - value) / value2) * value2;
+      return Math.max(value, Math.min(amount2, Math.round(amount3 * 10.0) / 10.0));
    }
 
-   private static String formatScale(double var0) {
-      return String.format(Locale.ROOT, "%.1f", var0);
+   private static String formatScale(double amount) {
+      return String.format(Locale.ROOT, "%.1f", amount);
    }
 
    private enum DragTarget {

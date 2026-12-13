@@ -50,22 +50,22 @@ public final class TomStorageBridge {
    private TomStorageBridge() {
    }
 
-   public static boolean isTomTerminalScreen(Object var0) {
-      if (var0 == null) {
+   public static boolean isTomTerminalScreen(Object value) {
+      if (value == null) {
          return false;
       }
 
-      for (Class var1 = var0.getClass(); var1 != null; var1 = var1.getSuperclass()) {
-         String var2 = var1.getName();
-         if (var2.equals("com.tom.storagemod.screen.AbstractStorageTerminalScreen")) {
+      for (Class type = value.getClass(); type != null; type = type.getSuperclass()) {
+         String name = type.getName();
+         if (name.equals("com.tom.storagemod.screen.AbstractStorageTerminalScreen")) {
             return true;
          }
 
-         if (var2.equals("com.tom.storagemod.screen.StorageTerminalScreen")) {
+         if (name.equals("com.tom.storagemod.screen.StorageTerminalScreen")) {
             return true;
          }
 
-         if (var2.equals("com.tom.storagemod.screen.CraftingTerminalScreen")) {
+         if (name.equals("com.tom.storagemod.screen.CraftingTerminalScreen")) {
             return true;
          }
       }
@@ -73,101 +73,101 @@ public final class TomStorageBridge {
       return false;
    }
 
-   public static void installTerminalOpenButton(Object var0, Object var1, int var2, int var3) {
-      if (isTomTerminalScreen(var1)) {
+   public static void installTerminalOpenButton(Object value, Object value2, int number, int number2) {
+      if (isTomTerminalScreen(value2)) {
          try {
-            int var4 = intFieldAny(var1, var2 / 2 - 97, "field_2776", "x");
-            int var5 = intFieldAny(var1, var3 / 2 - 101, "field_2800", "y");
-            int var6 = intFieldAny(var1, 194, "field_2792", "backgroundWidth");
-            int var7 = Math.max(4, Math.min(var2 - 24, var4 + var6 + 4));
-            int var8 = Math.max(4, Math.min(var3 - 24, var5 + 4));
-            Class var9 = Class.forName("dev.hayshin.pokesnackcalc.client.PokeSnackIconButton");
-            Constructor var10 = Arrays.stream(var9.getConstructors()).filter(var0x -> var0x.getParameterCount() == 3).findFirst().orElseThrow();
-            Class var11 = var10.getParameterTypes()[2];
-            Object var12 = actionProxy(var11, () -> openCalculator(var0, var1));
-            Object var13 = var10.newInstance(var7, var8, var12);
-            Method var14 = Arrays.stream(var9.getMethods())
-               .filter(var0x -> var0x.getName().equals("anchorRightOf") && var0x.getParameterCount() == 2)
+            int intFieldAny = intFieldAny(value2, number / 2 - 97, "field_2776", "x");
+            int intFieldAny2 = intFieldAny(value2, number2 / 2 - 101, "field_2800", "y");
+            int intFieldAny3 = intFieldAny(value2, 194, "field_2792", "backgroundWidth");
+            int max2 = Math.max(4, Math.min(number - 24, intFieldAny + intFieldAny3 + 4));
+            int max3 = Math.max(4, Math.min(number2 - 24, intFieldAny2 + 4));
+            Class type = Class.forName("dev.hayshin.pokesnackcalc.client.PokeSnackIconButton");
+            Constructor constructor = Arrays.stream(type.getConstructors()).filter(item2 -> item2.getParameterCount() == 3).findFirst().orElseThrow();
+            Class type2 = constructor.getParameterTypes()[2];
+            Object actionProxy = actionProxy(type2, () -> openCalculator(value, value2));
+            Object value3 = constructor.newInstance(max2, max3, actionProxy);
+            Method method = Arrays.stream(type.getMethods())
+               .filter(item2 -> item2.getName().equals("anchorRightOf") && item2.getParameterCount() == 2)
                .findFirst()
                .orElseThrow();
-            addDrawableChild(var1, var13);
-            var14.invoke(var13, var1, var2);
-         } catch (Throwable var15) {
+            addDrawableChild(value2, value3);
+            method.invoke(value3, value2, number);
+         } catch (Throwable error) {
          }
       }
    }
 
-   public static void installCalculatorButtons(Object var0) {
-      if (var0 != null) {
+   public static void installCalculatorButtons(Object value) {
+      if (value != null) {
          try {
-            int var1 = intFieldAny(var0, 0, "rightPanelX");
-            int var2 = intFieldAny(var0, 250, "rightPanelWidth");
-            int var3 = intFieldAny(var0, 24, "uiTop");
-            int var4 = var3 + 36;
-            int var5 = Math.max(125, Math.min(190, var2 - 138));
-            int var6 = var1 + 20 + var5 + 20;
-            int var7 = Math.max(105, var2 - var5 - 20 - 26);
-            Object var8 = makeButton("Clear inputs", var6, var4 + 28, var7, 20, () -> clearInputs(var0));
-            setTooltip(var8, "Clear all seasonings and the selected biome");
-            addDrawableChild(var0, var8);
-            Object var9 = objectFieldAny(var0, "parent");
-            if (!isTomTerminalScreen(var9)) {
+            int intFieldAny = intFieldAny(value, 0, "rightPanelX");
+            int number = intFieldAny(value, 250, "rightPanelWidth");
+            int intFieldAny2 = intFieldAny(value, 24, "uiTop");
+            int number2 = intFieldAny2 + 36;
+            int max2 = Math.max(125, Math.min(190, number - 138));
+            int value2 = intFieldAny + 20 + max2 + 20;
+            int max3 = Math.max(105, number - max2 - 20 - 26);
+            Object makeButton = makeButton("Clear inputs", value2, number2 + 28, max3, 20, () -> clearInputs(value));
+            setTooltip(makeButton, "Clear all seasonings and the selected biome");
+            addDrawableChild(value, makeButton);
+            Object objectFieldAny = objectFieldAny(value, "parent");
+            if (!isTomTerminalScreen(objectFieldAny)) {
                return;
             }
 
-            int var10 = intFieldAny(var0, 0, "resultsY");
-            int var11 = intFieldAny(var0, 100, "resultsHeight");
-            int var12 = Math.max(72, var11 - 26);
-            setFieldAny(var0, var12, "resultsHeight");
-            int var13 = var10 + var12 + 8;
-            int var14 = Math.max(200, var2 - 24);
-            int var15 = Math.max(104, Math.min(130, var14 / 2));
-            Object var16 = makeButton("Pull ingredients", var1 + 12, var13, var15, 20, () -> beginPull(var0));
-            setTooltip(var16, "Pull PokéSnack ingredients from this Tom's storage network");
-            addDrawableChild(var0, var16);
-            int var17 = var1 + 12 + var15 + 8;
-            int var18 = Math.max(92, var1 + var2 - 12 - var17);
-            Object var19 = makeCheckbox(var0, "Pull full recipe", var17, var13, var18, pullFullRecipeAmount, var0x -> pullFullRecipeAmount = var0x);
-            setTooltip(var19, "When checked, pull a complete additional recipe batch instead of only topping up what your inventory is missing");
-            addDrawableChild(var0, var19);
-         } catch (Throwable var20) {
-            setStatus(var0, "Could not initialize Tom's storage integration: " + shortError(var20));
+            int intFieldAny3 = intFieldAny(value, 0, "resultsY");
+            int number3 = intFieldAny(value, 100, "resultsHeight");
+            int value3 = Math.max(72, number3 - 26);
+            setFieldAny(value, value3, "resultsHeight");
+            int number4 = intFieldAny3 + value3 + 8;
+            int max4 = Math.max(200, number - 24);
+            int value4 = Math.max(104, Math.min(130, max4 / 2));
+            Object makeButton2 = makeButton("Pull ingredients", intFieldAny + 12, number4, value4, 20, () -> beginPull(value));
+            setTooltip(makeButton2, "Pull PokéSnack ingredients from this Tom's storage network");
+            addDrawableChild(value, makeButton2);
+            int number5 = intFieldAny + 12 + value4 + 8;
+            int max5 = Math.max(92, intFieldAny + number - 12 - number5);
+            Object makeCheckbox = makeCheckbox(value, "Pull full recipe", number5, number4, max5, pullFullRecipeAmount, item2 -> pullFullRecipeAmount = item2);
+            setTooltip(makeCheckbox, "When checked, pull a complete additional recipe batch instead of only topping up what your inventory is missing");
+            addDrawableChild(value, makeCheckbox);
+         } catch (Throwable error) {
+            setStatus(value, "Could not initialize Tom's storage integration: " + shortError(error));
          }
       }
    }
 
-   public static void tick(Object var0) {
+   public static void tick(Object value) {
       if (!PENDING.isEmpty()) {
          try {
-            int var1 = 0;
+            int number = 0;
 
-            while (var1 < 8) {
-               TomStorageBridge.TransferOp var2 = PENDING.peek();
-               if (var2 == null) {
+            while (number < 8) {
+               TomStorageBridge.TransferOp transferOp = PENDING.peek();
+               if (transferOp == null) {
                   break;
                }
 
-               if (var2 instanceof TomStorageBridge.PullPacket var3) {
-                  sendPull(var3);
+               if (transferOp instanceof TomStorageBridge.PullPacket pullPacket) {
+                  sendPull(pullPacket);
                   PENDING.poll();
-                  var1++;
+                  number++;
                   sentPackets++;
                } else {
-                  if (!(var2 instanceof TomStorageBridge.PlaceCursorOp var6)) {
+                  if (!(transferOp instanceof TomStorageBridge.PlaceCursorOp placeCursorOp)) {
                      throw new IllegalStateException("Unknown Tom's transfer operation");
                   }
 
-                  TomStorageBridge.PlaceResult var4 = placeCursorInMainInventory(var6);
-                  if (var4 == TomStorageBridge.PlaceResult.WAITING) {
+                  TomStorageBridge.PlaceResult placeCursorInMainInventory = placeCursorInMainInventory(placeCursorOp);
+                  if (placeCursorInMainInventory == TomStorageBridge.PlaceResult.WAITING) {
                      break;
                   }
 
-                  if (var4 != TomStorageBridge.PlaceResult.DONE) {
+                  if (placeCursorInMainInventory != TomStorageBridge.PlaceResult.DONE) {
                      throw new IllegalStateException("Could not place pulled ingredients into the main inventory");
                   }
 
                   PENDING.poll();
-                  var1++;
+                  number++;
                   sentPackets++;
                }
             }
@@ -200,10 +200,10 @@ public final class TomStorageBridge {
 
                resetTransferState();
             }
-         } catch (Throwable var5) {
+         } catch (Throwable error) {
             PENDING.clear();
             if (transferOwner != null) {
-               setStatus(transferOwner, "Tom's storage transfer stopped: " + shortError(var5));
+               setStatus(transferOwner, "Tom's storage transfer stopped: " + shortError(error));
             }
 
             clearCursorSafely();
@@ -212,255 +212,255 @@ public final class TomStorageBridge {
       }
    }
 
-   public static void clearInputs(Object var0) {
+   public static void clearInputs(Object value) {
       try {
-         Field var1 = findField(var0.getClass(), "selected");
-         var1.setAccessible(true);
-         if (var1.get(var0) instanceof Object[] var3) {
-            Class var4 = Class.forName("dev.hayshin.pokesnackcalc.calc.Seasoning");
-            Object var5 = var4.getField("NONE").get(null);
-            Arrays.fill(var3, var5);
+         Field field = findField(value.getClass(), "selected");
+         field.setAccessible(true);
+         if (field.get(value) instanceof Object[] values) {
+            Class type = Class.forName("dev.hayshin.pokesnackcalc.calc.Seasoning");
+            Object value2 = type.getField("NONE").get(null);
+            Arrays.fill(values, value2);
          }
 
-         setFieldAny(var0, null, "selectedBiomeId");
-         setStatus(var0, "Cleared seasonings and biome.");
-         invokeNoArg(var0, "refreshButtonLabels");
-         invokeNoArg(var0, "saveRememberedState");
-      } catch (Throwable var6) {
-         setStatus(var0, "Could not clear inputs: " + shortError(var6));
+         setFieldAny(value, null, "selectedBiomeId");
+         setStatus(value, "Cleared seasonings and biome.");
+         invokeNoArg(value, "refreshButtonLabels");
+         invokeNoArg(value, "saveRememberedState");
+      } catch (Throwable error) {
+         setStatus(value, "Could not clear inputs: " + shortError(error));
       }
    }
 
-   public static void beginPull(Object var0) {
-      if (var0 != null) {
+   public static void beginPull(Object value) {
+      if (value != null) {
          if (PENDING.isEmpty() && transferOwner == null) {
             try {
-               Object var1 = objectFieldAny(var0, "parent");
-               if (!isTomTerminalScreen(var1)) {
-                  setStatus(var0, "Open PokeSnack Calculator from a Tom's Storage Terminal to pull ingredients.");
+               Object objectFieldAny = objectFieldAny(value, "parent");
+               if (!isTomTerminalScreen(objectFieldAny)) {
+                  setStatus(value, "Open PokeSnack Calculator from a Tom's Storage Terminal to pull ingredients.");
                   return;
                }
 
-               Object var2 = terminalMenu(var1);
-               if (var2 == null) {
+               Object terminalMenu = terminalMenu(objectFieldAny);
+               if (terminalMenu == null) {
                   throw new IllegalStateException("Tom's terminal menu is unavailable");
                }
 
-               Boolean var3 = booleanFieldAny(var2, "itemsLoaded");
-               if (var3 != null && !var3) {
-                  setStatus(var0, "Tom's storage is still syncing. Try again in a moment.");
+               Boolean booleanFieldAny = booleanFieldAny(terminalMenu, "itemsLoaded");
+               if (booleanFieldAny != null && !booleanFieldAny) {
+                  setStatus(value, "Tom's storage is still syncing. Try again in a moment.");
                   return;
                }
 
-               Object var4 = minecraftClient();
-               Object var5 = clientPlayer(var4);
-               if (var4 == null || var5 == null || clientInteractionManager(var4) == null) {
-                  setStatus(var0, "Join a world/server first.");
+               Object minecraftClient = minecraftClient();
+               Object clientPlayer = clientPlayer(minecraftClient);
+               if (minecraftClient == null || clientPlayer == null || clientInteractionManager(minecraftClient) == null) {
+                  setStatus(value, "Join a world/server first.");
                   return;
                }
 
-               Object var6 = handlerCursorStack(var2);
-               if (var6 == null || !isEmptyStack(var6)) {
-                  setStatus(var0, "Put down the item on your cursor before pulling ingredients.");
+               Object handlerCursorStack = handlerCursorStack(terminalMenu);
+               if (handlerCursorStack == null || !isEmptyStack(handlerCursorStack)) {
+                  setStatus(value, "Put down the item on your cursor before pulling ingredients.");
                   return;
                }
 
-               Object var7 = publicOrDeclaredField(var2, "sync").get(var2);
-               if (var7 == null) {
+               Object value2 = publicOrDeclaredField(terminalMenu, "sync").get(terminalMenu);
+               if (value2 == null) {
                   throw new IllegalStateException("Tom's terminal sync is unavailable");
                }
 
-               List var8 = (List)var7.getClass().getMethod("getAsList").invoke(var7);
-               List var9 = readStorageSources(var8);
-               List var10 = playerMainInventory(var2);
-               int var11 = Math.max(1, intFieldAny(var0, 1, "giveAmount"));
-               boolean var12 = pullFullRecipeAmount;
-               Map<String, TomStorageBridge.Requirement> var13 = new LinkedHashMap<>();
-               addExact(var13, "minecraft:honey_bottle", "Honey Bottle", 2 * var11);
-               addExact(var13, "cobblemon:vivichoke", "Vivichoke", var11);
-               addExact(var13, "cobblemon:hearty_grains", "Hearty Grains", 3 * var11);
-               if (objectFieldAny(var0, "selected") instanceof Object[] var15) {
-                  for (Object var19 : var15) {
-                     if (var19 != null && !var19.toString().equals("NONE")) {
-                        Method var20 = var19.getClass().getMethod("itemId");
-                        String var21 = (String)var20.invoke(var19);
-                        if (var21 != null && !var21.isBlank()) {
-                           String var22 = friendlyItemLabel(var21);
-                           addExact(var13, var21, var22, var11);
+               List list = (List)value2.getClass().getMethod("getAsList").invoke(value2);
+               List storageSources = readStorageSources(list);
+               List playerMainInventory = playerMainInventory(terminalMenu);
+               int number = Math.max(1, intFieldAny(value, 1, "giveAmount"));
+               boolean flag = pullFullRecipeAmount;
+               Map<String, TomStorageBridge.Requirement> requirementByKey = new LinkedHashMap<>();
+               addExact(requirementByKey, "minecraft:honey_bottle", "Honey Bottle", 2 * number);
+               addExact(requirementByKey, "cobblemon:vivichoke", "Vivichoke", number);
+               addExact(requirementByKey, "cobblemon:hearty_grains", "Hearty Grains", 3 * number);
+               if (objectFieldAny(value, "selected") instanceof Object[] values) {
+                  for (Object value4 : values) {
+                     if (value4 != null && !value4.toString().equals("NONE")) {
+                        Method method = value4.getClass().getMethod("itemId");
+                        String text = (String)method.invoke(value4);
+                        if (text != null && !text.isBlank()) {
+                           String friendlyItemLabel = friendlyItemLabel(text);
+                           addExact(requirementByKey, text, friendlyItemLabel, number);
                         }
                      }
                   }
                }
 
-               int var28 = 3 * var11;
-               List<String> var29 = discoverItemTagValues("c:drinks/milk", MILK_FALLBACK_IDS);
-               List<TomStorageBridge.Allocation> var30 = new ArrayList<>();
-               List<TomStorageBridge.MissingItem> var31 = new ArrayList<>();
-               int var32 = var12 ? 0 : countInventoryAnyIds(var10, var29);
-               int var33 = var12 ? var28 : Math.max(0, var28 - var32);
-               if (var33 > 0) {
-                  int var34 = allocateAlternativeIds("Milk", var29, var33, var9, var30);
-                  if (var34 > 0) {
-                     String var37 = var29.stream()
+               int number2 = 3 * number;
+               List<String> discoverItemTagValues = discoverItemTagValues("c:drinks/milk", MILK_FALLBACK_IDS);
+               List<TomStorageBridge.Allocation> allocations = new ArrayList<>();
+               List<TomStorageBridge.MissingItem> missingItems = new ArrayList<>();
+               int number3 = flag ? 0 : countInventoryAnyIds(playerMainInventory, discoverItemTagValues);
+               int value3 = flag ? number2 : Math.max(0, number2 - number3);
+               if (value3 > 0) {
+                  int allocateAlternativeIds = allocateAlternativeIds("Milk", discoverItemTagValues, value3, storageSources, allocations);
+                  if (allocateAlternativeIds > 0) {
+                     String text = discoverItemTagValues.stream()
                         .map(TomStorageBridge::friendlyItemLabel)
                         .distinct()
-                        .reduce((var0x, var1x) -> var0x + " or " + var1x)
+                        .reduce((item2, item3) -> item2 + " or " + item3)
                         .orElse("Milk");
-                     var31.add(new TomStorageBridge.MissingItem(var34, "Milk", var37));
+                     missingItems.add(new TomStorageBridge.MissingItem(allocateAlternativeIds, "Milk", text));
                   }
                }
 
-               for (TomStorageBridge.Requirement var38 : var13.values()) {
-                  int var23 = var12 ? 0 : countInventoryId(var10, var38.itemId);
-                  int var24 = var12 ? var38.count : Math.max(0, var38.count - var23);
-                  if (var24 > 0) {
-                     int var25 = allocateExact(var38, var24, var9, var30);
-                     if (var25 > 0) {
-                        var31.add(new TomStorageBridge.MissingItem(var25, var38.label, null));
+               for (TomStorageBridge.Requirement requirement : requirementByKey.values()) {
+                  int number4 = flag ? 0 : countInventoryId(playerMainInventory, requirement.itemId);
+                  int value4 = flag ? requirement.count : Math.max(0, requirement.count - number4);
+                  if (value4 > 0) {
+                     int allocateExact = allocateExact(requirement, value4, storageSources, allocations);
+                     if (allocateExact > 0) {
+                        missingItems.add(new TomStorageBridge.MissingItem(allocateExact, requirement.label, null));
                      }
                   }
                }
 
-               if (!var31.isEmpty()) {
-                  sendMissingChat(var11, var31, var12);
+               if (!missingItems.isEmpty()) {
+                  sendMissingChat(number, missingItems, flag);
                }
 
-               int var36 = var30.stream().mapToInt(var0x -> var0x.count).sum();
-               if (var36 == 0) {
-                  if (var31.isEmpty()) {
+               int total = allocations.stream().mapToInt(allocation -> allocation.count).sum();
+               if (total == 0) {
+                  if (missingItems.isEmpty()) {
                      setStatus(
-                        var0,
-                        var12
+                        value,
+                        flag
                            ? "No additional recipe ingredients were available to pull from Tom's storage."
-                           : "You already have all ingredients for " + var11 + " PokéSnack" + (var11 == 1 ? "" : "s") + " in your inventory."
+                           : "You already have all ingredients for " + number + " PokéSnack" + (number == 1 ? "" : "s") + " in your inventory."
                      );
                   } else {
-                     setStatus(var0, "Nothing available to pull. Missing items are listed in chat.");
+                     setStatus(value, "Nothing available to pull. Missing items are listed in chat.");
                      closeCalculatorToWorld();
                   }
 
                   return;
                }
 
-               if (!inventoryCanFit(var10, var30)) {
-                  setStatus(var0, "Not enough main-inventory space for the available PokéSnack ingredients. Nothing was pulled.");
+               if (!inventoryCanFit(playerMainInventory, allocations)) {
+                  setStatus(value, "Not enough main-inventory space for the available PokéSnack ingredients. Nothing was pulled.");
                   sendInventoryFullChat();
                   return;
                }
 
-               List<TomStorageBridge.TransferOp> var39 = buildPackets(var7, var2, var30);
-               if (var39.isEmpty()) {
-                  setStatus(var0, "No Tom's storage transfers were required.");
+               List<TomStorageBridge.TransferOp> packets = buildPackets(value2, terminalMenu, allocations);
+               if (packets.isEmpty()) {
+                  setStatus(value, "No Tom's storage transfers were required.");
                   return;
                }
 
                transferExpectedInventory.clear();
-               Map<String, Integer> var40 = new LinkedHashMap<>();
+               Map<String, Integer> numberByKey = new LinkedHashMap<>();
 
-               for (TomStorageBridge.Allocation var43 : var30) {
-                  var40.merge(var43.source.itemId, var43.count, Integer::sum);
+               for (TomStorageBridge.Allocation allocation : allocations) {
+                  numberByKey.merge(allocation.source.itemId, allocation.count, Integer::sum);
                }
 
-               for (Entry<String, Integer> var44 : var40.entrySet()) {
-                  int var26 = countInventoryId(var10, var44.getKey());
-                  transferExpectedInventory.put(var44.getKey(), var26 + var44.getValue());
+               for (Entry<String, Integer> entry : numberByKey.entrySet()) {
+                  int countInventoryId = countInventoryId(playerMainInventory, entry.getKey());
+                  transferExpectedInventory.put(entry.getKey(), countInventoryId + entry.getValue());
                }
 
-               PENDING.addAll(var39);
-               transferOwner = var0;
-               transferMenu = var2;
-               transferItems = var36;
-               transferPackets = var39.size();
+               PENDING.addAll(packets);
+               transferOwner = value;
+               transferMenu = terminalMenu;
+               transferItems = total;
+               transferPackets = packets.size();
                sentPackets = 0;
                transferDeliveryWaitTicks = 0;
-               transferSummary = summarizeAllocations(var30);
-               transferHadMissing = !var31.isEmpty();
+               transferSummary = summarizeAllocations(allocations);
+               transferHadMissing = !missingItems.isEmpty();
                setStatus(
-                  var0,
+                  value,
                   transferHadMissing
                      ? (
-                        var12
+                        flag
                            ? "Pulling the available part of a full additional recipe batch… Missing items are listed in chat."
                            : "Pulling everything available from Tom's storage… Missing items are listed in chat."
                      )
                      : (
-                        var12
-                           ? "Pulling a full additional " + var11 + "-PokéSnack recipe batch: " + transferSummary
-                           : "Pulling " + var36 + " ingredient item" + (var36 == 1 ? "" : "s") + " from Tom's storage: " + transferSummary
+                        flag
+                           ? "Pulling a full additional " + number + "-PokéSnack recipe batch: " + transferSummary
+                           : "Pulling " + total + " ingredient item" + (total == 1 ? "" : "s") + " from Tom's storage: " + transferSummary
                      )
                );
-            } catch (Throwable var27) {
+            } catch (Throwable error) {
                PENDING.clear();
                resetTransferState();
-               setStatus(var0, "Could not pull from Tom's storage: " + shortError(var27));
+               setStatus(value, "Could not pull from Tom's storage: " + shortError(error));
             }
          } else {
-            setStatus(var0, "A Tom's storage ingredient transfer is already in progress.");
+            setStatus(value, "A Tom's storage ingredient transfer is already in progress.");
          }
       }
    }
 
-   private static void openCalculator(Object var0, Object var1) {
+   private static void openCalculator(Object value, Object value2) {
       try {
-         Class var2 = Class.forName("dev.hayshin.pokesnackcalc.client.SnackCalculatorScreen");
-         Constructor var3 = Arrays.stream(var2.getConstructors())
-            .filter(var1x -> var1x.getParameterCount() == 1 && var1x.getParameterTypes()[0].isAssignableFrom(var1.getClass()))
+         Class type = Class.forName("dev.hayshin.pokesnackcalc.client.SnackCalculatorScreen");
+         Constructor constructor = Arrays.stream(type.getConstructors())
+            .filter(item2 -> item2.getParameterCount() == 1 && item2.getParameterTypes()[0].isAssignableFrom(value2.getClass()))
             .findFirst()
-            .orElseGet(() -> Arrays.stream(var2.getConstructors()).filter(var0xx -> var0xx.getParameterCount() == 1).findFirst().orElse(null));
-         if (var3 == null) {
+            .orElseGet(() -> Arrays.stream(type.getConstructors()).filter(item2 -> item2.getParameterCount() == 1).findFirst().orElse(null));
+         if (constructor == null) {
             throw new NoSuchMethodException("SnackCalculatorScreen(Screen)");
          }
 
-         Object var4 = var3.newInstance(var1);
-         Method var5 = findMethodByNames(var0.getClass(), new String[]{"method_1507", "setScreen"}, 1);
-         var5.invoke(var0, var4);
-      } catch (Throwable var6) {
+         Object value3 = constructor.newInstance(value2);
+         Method methodByNames = findMethodByNames(value.getClass(), new String[]{"method_1507", "setScreen"}, 1);
+         methodByNames.invoke(value, value3);
+      } catch (Throwable error) {
       }
    }
 
-   private static List<TomStorageBridge.StorageSource> readStorageSources(List<?> var0) throws Exception {
-      ArrayList var1 = new ArrayList();
-      if (var0 == null) {
-         return var1;
+   private static List<TomStorageBridge.StorageSource> readStorageSources(List<?> values) throws Exception {
+      ArrayList arrayList = new ArrayList();
+      if (values == null) {
+         return arrayList;
       }
 
-      for (Object var3 : var0) {
-         if (var3 != null) {
-            Object var4 = var3.getClass().getMethod("getStack").invoke(var3);
-            long var5 = ((Number)var3.getClass().getMethod("getQuantity").invoke(var3)).longValue();
-            if (var4 != null && var5 > 0L) {
-               Object var7 = itemOf(var4);
-               String var8 = registryItemId(var7);
-               int var9 = ((Number)var3.getClass().getMethod("getMaxStackSize").invoke(var3)).intValue();
-               var1.add(new TomStorageBridge.StorageSource(var3, var4, var7, var8, var5, Math.max(1, var9)));
+      for (Object value : values) {
+         if (value != null) {
+            Object value2 = value.getClass().getMethod("getStack").invoke(value);
+            long longValue = ((Number)value.getClass().getMethod("getQuantity").invoke(value)).longValue();
+            if (value2 != null && longValue > 0L) {
+               Object itemOf = itemOf(value2);
+               String registryItemId = registryItemId(itemOf);
+               int intValue = ((Number)value.getClass().getMethod("getMaxStackSize").invoke(value)).intValue();
+               arrayList.add(new TomStorageBridge.StorageSource(value, value2, itemOf, registryItemId, longValue, Math.max(1, intValue)));
             }
          }
       }
 
-      return var1;
+      return arrayList;
    }
 
-   private static List<Object> playerMainInventory(Object var0) throws Exception {
-      Field var1 = findField(var0.getClass(), "pinv");
-      var1.setAccessible(true);
-      Object var2 = var1.get(var0);
-      if (var2 == null) {
+   private static List<Object> playerMainInventory(Object value) throws Exception {
+      Field field = findField(value.getClass(), "pinv");
+      field.setAccessible(true);
+      Object value2 = field.get(value);
+      if (value2 == null) {
          throw new IllegalStateException("Player inventory is unavailable");
       }
 
-      for (Class var3 = var2.getClass(); var3 != null; var3 = var3.getSuperclass()) {
-         for (Field var7 : var3.getDeclaredFields()) {
-            var7.setAccessible(true);
+      for (Class type = value2.getClass(); type != null; type = type.getSuperclass()) {
+         for (Field field2 : type.getDeclaredFields()) {
+            field2.setAccessible(true);
 
-            Object var8;
+            Object value3;
             try {
-               var8 = var7.get(var2);
-            } catch (Throwable var10) {
+               value3 = field2.get(value2);
+            } catch (Throwable error) {
                continue;
             }
 
-            if (var8 instanceof List var9 && var9.size() == 36) {
-               return new ArrayList<>(var9);
+            if (value3 instanceof List list && list.size() == 36) {
+               return new ArrayList<>(list);
             }
          }
       }
@@ -469,224 +469,224 @@ public final class TomStorageBridge {
    }
 
    private static int allocateAlternativeIds(
-      String var0, List<String> var1, int var2, List<TomStorageBridge.StorageSource> var3, List<TomStorageBridge.Allocation> var4
+      String text, List<String> texts, int number, List<TomStorageBridge.StorageSource> storageSources, List<TomStorageBridge.Allocation> allocations
    ) {
-      Set<String> var5 = new LinkedHashSet<>(var1);
-      List<TomStorageBridge.StorageSource> var6 = var3.stream()
-         .filter(var1x -> var1x.itemId != null && var5.contains(var1x.itemId))
+      Set<String> value = new LinkedHashSet<>(texts);
+      List<TomStorageBridge.StorageSource> storageSources2 = storageSources.stream()
+         .filter(storageSource -> storageSource.itemId != null && value.contains(storageSource.itemId))
          .sorted(
-            Comparator.<TomStorageBridge.StorageSource>comparingInt(var0x -> "cobblemon:moomoo_milk".equals(var0x.itemId) ? 0 : 1)
-               .thenComparing(Comparator.<TomStorageBridge.StorageSource>comparingInt(var0x -> var0x.maxStack).reversed())
-               .thenComparing(Comparator.<TomStorageBridge.StorageSource>comparingLong(var0x -> var0x.quantity).reversed())
+            Comparator.<TomStorageBridge.StorageSource>comparingInt(value2 -> "cobblemon:moomoo_milk".equals(value2.itemId) ? 0 : 1)
+               .thenComparing(Comparator.<TomStorageBridge.StorageSource>comparingInt(value2 -> value2.maxStack).reversed())
+               .thenComparing(Comparator.<TomStorageBridge.StorageSource>comparingLong(item2 -> item2.quantity).reversed())
          )
          .toList();
-      int var7 = var2;
+      int number2 = number;
 
-      for (TomStorageBridge.StorageSource var9 : var6) {
-         if (var7 <= 0) {
+      for (TomStorageBridge.StorageSource storageSource : storageSources2) {
+         if (number2 <= 0) {
             break;
          }
 
-         int var10 = (int)Math.min(var7, var9.remaining());
-         if (var10 > 0) {
-            var4.add(new TomStorageBridge.Allocation(var0, var9, var10));
-            var9.allocated += var10;
-            var7 -= var10;
+         int min = (int)Math.min(number2, storageSource.remaining());
+         if (min > 0) {
+            allocations.add(new TomStorageBridge.Allocation(text, storageSource, min));
+            storageSource.allocated += min;
+            number2 -= min;
          }
       }
 
-      return var7;
+      return number2;
    }
 
    private static int allocateExact(
-      TomStorageBridge.Requirement var0, int var1, List<TomStorageBridge.StorageSource> var2, List<TomStorageBridge.Allocation> var3
+      TomStorageBridge.Requirement requirement, int number, List<TomStorageBridge.StorageSource> storageSources, List<TomStorageBridge.Allocation> allocations
    ) {
-      int var4 = var1;
+      int value = number;
 
-      for (TomStorageBridge.StorageSource var6 : var2) {
-         if (var4 <= 0) {
+      for (TomStorageBridge.StorageSource storageSource : storageSources) {
+         if (value <= 0) {
             break;
          }
 
-         if (var6.itemId != null && var6.itemId.equals(var0.itemId)) {
-            int var7 = (int)Math.min(var4, var6.remaining());
-            if (var7 > 0) {
-               var3.add(new TomStorageBridge.Allocation(var0.label, var6, var7));
-               var6.allocated += var7;
-               var4 -= var7;
+         if (storageSource.itemId != null && storageSource.itemId.equals(requirement.itemId)) {
+            int min = (int)Math.min(value, storageSource.remaining());
+            if (min > 0) {
+               allocations.add(new TomStorageBridge.Allocation(requirement.label, storageSource, min));
+               storageSource.allocated += min;
+               value -= min;
             }
          }
       }
 
-      return var4;
+      return value;
    }
 
-   private static boolean inventoryCanFit(List<Object> var0, List<TomStorageBridge.Allocation> var1) throws Exception {
-      List<TomStorageBridge.VirtualSlot> var2 = new ArrayList<>(36);
+   private static boolean inventoryCanFit(List<Object> values, List<TomStorageBridge.Allocation> allocations) throws Exception {
+      List<TomStorageBridge.VirtualSlot> virtualSlots = new ArrayList<>(36);
 
-      for (Object var4 : var0) {
-         if (var4 != null && !isEmptyStack(var4)) {
-            var2.add(new TomStorageBridge.VirtualSlot(var4, stackCount(var4), stackMax(var4)));
+      for (Object value : values) {
+         if (value != null && !isEmptyStack(value)) {
+            virtualSlots.add(new TomStorageBridge.VirtualSlot(value, stackCount(value), stackMax(value)));
          } else {
-            var2.add(new TomStorageBridge.VirtualSlot(null, 0, 64));
+            virtualSlots.add(new TomStorageBridge.VirtualSlot(null, 0, 64));
          }
       }
 
-      for (TomStorageBridge.Allocation var11 : var1) {
-         int var5 = var11.count;
-         Object var6 = var11.source.stack;
+      for (TomStorageBridge.Allocation allocation : allocations) {
+         int number = allocation.count;
+         Object value = allocation.source.stack;
 
-         for (TomStorageBridge.VirtualSlot var8 : var2) {
-            if (var5 <= 0) {
+         for (TomStorageBridge.VirtualSlot virtualSlot : virtualSlots) {
+            if (number <= 0) {
                break;
             }
 
-            if (var8.stack != null && var8.count < var8.max && stacksCompatible(var8.stack, var6)) {
-               int var9 = Math.min(var5, var8.max - var8.count);
-               var8.count += var9;
-               var5 -= var9;
+            if (virtualSlot.stack != null && virtualSlot.count < virtualSlot.max && stacksCompatible(virtualSlot.stack, value)) {
+               int min = Math.min(number, virtualSlot.max - virtualSlot.count);
+               virtualSlot.count += min;
+               number -= min;
             }
          }
 
-         while (var5 > 0) {
-            TomStorageBridge.VirtualSlot var12 = var2.stream().filter(var0x -> var0x.stack == null).findFirst().orElse(null);
-            if (var12 == null) {
+         while (number > 0) {
+            TomStorageBridge.VirtualSlot virtualSlot = virtualSlots.stream().filter(virtualSlot2 -> virtualSlot2.stack == null).findFirst().orElse(null);
+            if (virtualSlot == null) {
                return false;
             }
 
-            int var13 = var11.source.maxStack;
-            int var14 = Math.min(var5, var13);
-            var12.stack = var6;
-            var12.max = var13;
-            var12.count = var14;
-            var5 -= var14;
+            int maxStack2 = allocation.source.maxStack;
+            int min = Math.min(number, maxStack2);
+            virtualSlot.stack = value;
+            virtualSlot.max = maxStack2;
+            virtualSlot.count = min;
+            number -= min;
          }
       }
 
       return true;
    }
 
-   private static List<TomStorageBridge.TransferOp> buildPackets(Object var0, Object var1, List<TomStorageBridge.Allocation> var2) {
-      ArrayList var3 = new ArrayList();
+   private static List<TomStorageBridge.TransferOp> buildPackets(Object value, Object value2, List<TomStorageBridge.Allocation> allocations) {
+      ArrayList arrayList = new ArrayList();
 
-      for (TomStorageBridge.Allocation var5 : var2) {
-         long var6 = var5.source.quantity;
-         int var8 = var5.count;
+      for (TomStorageBridge.Allocation allocation : allocations) {
+         long number = allocation.source.quantity;
+         int count2 = allocation.count;
 
-         while (var8 > 0) {
-            int var9 = (int)Math.min(var5.source.maxStack, var6);
-            if (var9 > 0 && var8 >= var9) {
-               var3.add(new TomStorageBridge.PullPacket(var0, var5.source.stored, "SHIFT_PULL", true));
-               var8 -= var9;
-               var6 -= var9;
+         while (count2 > 0) {
+            int min = (int)Math.min(allocation.source.maxStack, number);
+            if (min > 0 && count2 >= min) {
+               arrayList.add(new TomStorageBridge.PullPacket(value, allocation.source.stored, "SHIFT_PULL", true));
+               count2 -= min;
+               number -= min;
             } else {
-               int var10 = Math.max(1, var8);
+               int max2 = Math.max(1, count2);
 
-               for (int var11 = 0; var11 < var10; var11++) {
-                  var3.add(new TomStorageBridge.PullPacket(var0, var5.source.stored, "PULL_ONE", false));
+               for (int i = 0; i < max2; i++) {
+                  arrayList.add(new TomStorageBridge.PullPacket(value, allocation.source.stored, "PULL_ONE", false));
                }
 
-               var3.add(new TomStorageBridge.PlaceCursorOp(var1, var5.source.itemId, var10, false));
-               var8 = 0;
-               var6 = Math.max(0L, var6 - var10);
+               arrayList.add(new TomStorageBridge.PlaceCursorOp(value2, allocation.source.itemId, max2, false));
+               count2 = 0;
+               number = Math.max(0L, number - max2);
             }
          }
       }
 
-      return var3;
+      return arrayList;
    }
 
-   private static void sendPull(TomStorageBridge.PullPacket var0) throws Exception {
-      Class var1 = Class.forName("com.tom.storagemod.util.TerminalSyncManager$SlotAction");
-      Enum var2 = Enum.valueOf(var1.asSubclass(Enum.class), var0.action);
-      Method var3 = Arrays.stream(var0.sync.getClass().getMethods())
-         .filter(var0x -> var0x.getName().equals("sendInteract") && var0x.getParameterCount() == 3)
+   private static void sendPull(TomStorageBridge.PullPacket pullPacket) throws Exception {
+      Class type = Class.forName("com.tom.storagemod.util.TerminalSyncManager$SlotAction");
+      Enum value = Enum.valueOf(type.asSubclass(Enum.class), pullPacket.action);
+      Method method = Arrays.stream(pullPacket.sync.getClass().getMethods())
+         .filter(item2 -> item2.getName().equals("sendInteract") && item2.getParameterCount() == 3)
          .findFirst()
          .orElseThrow();
-      var3.invoke(var0.sync, var0.stored, var2, var0.shiftToInventory);
+      method.invoke(pullPacket.sync, pullPacket.stored, value, pullPacket.shiftToInventory);
    }
 
-   private static TomStorageBridge.PlaceResult placeCursorInMainInventory(TomStorageBridge.PlaceCursorOp var0) throws Exception {
-      Object var1 = handlerCursorStack(var0.menu);
-      if (var1 == null) {
+   private static TomStorageBridge.PlaceResult placeCursorInMainInventory(TomStorageBridge.PlaceCursorOp placeCursorOp) throws Exception {
+      Object handlerCursorStack = handlerCursorStack(placeCursorOp.menu);
+      if (handlerCursorStack == null) {
          return TomStorageBridge.PlaceResult.ERROR;
       }
 
-      if (!var0.started) {
-         if (isEmptyStack(var1)) {
-            return var0.bumpWait() ? TomStorageBridge.PlaceResult.WAITING : TomStorageBridge.PlaceResult.ERROR;
+      if (!placeCursorOp.started) {
+         if (isEmptyStack(handlerCursorStack)) {
+            return placeCursorOp.bumpWait() ? TomStorageBridge.PlaceResult.WAITING : TomStorageBridge.PlaceResult.ERROR;
          }
 
-         String var2 = registryItemId(itemOf(var1));
-         if (!var0.itemId.equals(var2)) {
+         String text = registryItemId(itemOf(handlerCursorStack));
+         if (!placeCursorOp.itemId.equals(text)) {
             return TomStorageBridge.PlaceResult.ERROR;
          }
 
-         if (stackCount(var1) < var0.expectedCount) {
-            return var0.bumpWait() ? TomStorageBridge.PlaceResult.WAITING : TomStorageBridge.PlaceResult.ERROR;
+         if (stackCount(handlerCursorStack) < placeCursorOp.expectedCount) {
+            return placeCursorOp.bumpWait() ? TomStorageBridge.PlaceResult.WAITING : TomStorageBridge.PlaceResult.ERROR;
          }
 
-         var0.started = true;
-         var0.waitTicks = 0;
+         placeCursorOp.started = true;
+         placeCursorOp.waitTicks = 0;
       }
 
-      if (isEmptyStack(var1)) {
+      if (isEmptyStack(handlerCursorStack)) {
          return TomStorageBridge.PlaceResult.DONE;
       }
 
-      String var5 = registryItemId(itemOf(var1));
-      if (!var0.itemId.equals(var5)) {
+      String registryItemId = registryItemId(itemOf(handlerCursorStack));
+      if (!placeCursorOp.itemId.equals(registryItemId)) {
          return TomStorageBridge.PlaceResult.ERROR;
       }
 
-      int var3 = stackCount(var1);
-      if (var0.clickPending) {
-         if (var3 >= var0.lastCursorCount) {
-            return var0.bumpWait() ? TomStorageBridge.PlaceResult.WAITING : TomStorageBridge.PlaceResult.ERROR;
+      int stackCount = stackCount(handlerCursorStack);
+      if (placeCursorOp.clickPending) {
+         if (stackCount >= placeCursorOp.lastCursorCount) {
+            return placeCursorOp.bumpWait() ? TomStorageBridge.PlaceResult.WAITING : TomStorageBridge.PlaceResult.ERROR;
          }
 
-         var0.clickPending = false;
-         var0.waitTicks = 0;
-         if (var3 <= 0 || isEmptyStack(var1)) {
+         placeCursorOp.clickPending = false;
+         placeCursorOp.waitTicks = 0;
+         if (stackCount <= 0 || isEmptyStack(handlerCursorStack)) {
             return TomStorageBridge.PlaceResult.DONE;
          }
       }
 
-      int var4 = findMainInventoryDestination(var0.menu, var1);
-      if (var4 < 0) {
+      int mainInventoryDestination = findMainInventoryDestination(placeCursorOp.menu, handlerCursorStack);
+      if (mainInventoryDestination < 0) {
          return TomStorageBridge.PlaceResult.ERROR;
       }
 
-      var0.lastCursorCount = var3;
-      clickMenuSlot(var0.menu, var4);
-      var0.clickPending = true;
+      placeCursorOp.lastCursorCount = stackCount;
+      clickMenuSlot(placeCursorOp.menu, mainInventoryDestination);
+      placeCursorOp.clickPending = true;
       return TomStorageBridge.PlaceResult.WAITING;
    }
 
-   private static int findMainInventoryDestination(Object var0, Object var1) throws Exception {
-      int var2 = intFieldAny(var0, -1, "playerSlotsStart");
-      if (var2 < 0) {
+   private static int findMainInventoryDestination(Object value, Object value2) throws Exception {
+      int intFieldAny = intFieldAny(value, -1, "playerSlotsStart");
+      if (intFieldAny < 0) {
          return -1;
       } else {
-         Field var3 = findField(var0.getClass(), "field_7761", "slots");
-         var3.setAccessible(true);
-         if (!(var3.get(var0) instanceof List var5)) {
+         Field field = findField(value.getClass(), "field_7761", "slots");
+         field.setAccessible(true);
+         if (!(field.get(value) instanceof List list)) {
             return -1;
          } else {
-            int var6 = var2 + 1;
-            int var7 = Math.min(var5.size(), var6 + 36);
+            int number = intFieldAny + 1;
+            int min = Math.min(list.size(), number + 36);
 
-            for (int var8 = var6; var8 < var7; var8++) {
-               Object var9 = slotStack(var5.get(var8));
-               if (var9 != null && !isEmptyStack(var9) && stacksCompatible(var9, var1) && stackCount(var9) < stackMax(var9)) {
-                  return var8;
+            for (int i = number; i < min; i++) {
+               Object slotStack = slotStack(list.get(i));
+               if (slotStack != null && !isEmptyStack(slotStack) && stacksCompatible(slotStack, value2) && stackCount(slotStack) < stackMax(slotStack)) {
+                  return i;
                }
             }
 
-            for (int var10 = var6; var10 < var7; var10++) {
-               Object var11 = slotStack(var5.get(var10));
-               if (var11 == null || isEmptyStack(var11)) {
-                  return var10;
+            for (int i = number; i < min; i++) {
+               Object slotStack = slotStack(list.get(i));
+               if (slotStack == null || isEmptyStack(slotStack)) {
+                  return i;
                }
             }
 
@@ -695,410 +695,410 @@ public final class TomStorageBridge {
       }
    }
 
-   private static Object slotStack(Object var0) throws Exception {
-      if (var0 == null) {
+   private static Object slotStack(Object value) throws Exception {
+      if (value == null) {
          return null;
       }
 
-      Method var1 = findMethodByNames(var0.getClass(), new String[]{"method_7677", "getStack"}, 0);
-      return var1.invoke(var0);
+      Method methodByNames = findMethodByNames(value.getClass(), new String[]{"method_7677", "getStack"}, 0);
+      return methodByNames.invoke(value);
    }
 
-   private static void clickMenuSlot(Object var0, int var1) throws Exception {
-      Object var2 = minecraftClient();
-      Object var3 = clientPlayer(var2);
-      Object var4 = clientInteractionManager(var2);
-      if (var2 != null && var3 != null && var4 != null) {
-         int var5 = intFieldAny(var0, -1, "field_7763", "syncId");
-         if (var5 < 0) {
+   private static void clickMenuSlot(Object value, int number) throws Exception {
+      Object minecraftClient = minecraftClient();
+      Object clientPlayer = clientPlayer(minecraftClient);
+      Object clientInteractionManager = clientInteractionManager(minecraftClient);
+      if (minecraftClient != null && clientPlayer != null && clientInteractionManager != null) {
+         int intFieldAny = intFieldAny(value, -1, "field_7763", "syncId");
+         if (intFieldAny < 0) {
             throw new IllegalStateException("Tom's terminal sync id unavailable");
          }
 
-         Class var6 = loadClass("net.minecraft.class_1713", "net.minecraft.screen.slot.SlotActionType");
-         Enum var7 = Enum.valueOf(var6.asSubclass(Enum.class), "PICKUP");
-         Method var8 = null;
+         Class type = loadClass("net.minecraft.class_1713", "net.minecraft.screen.slot.SlotActionType");
+         Enum enum2 = Enum.valueOf(type.asSubclass(Enum.class), "PICKUP");
+         Method method = null;
 
-         for (Class var9 = var4.getClass(); var9 != null && var8 == null; var9 = var9.getSuperclass()) {
-            for (Method var13 : var9.getDeclaredMethods()) {
-               Class[] var14 = var13.getParameterTypes();
-               if (var14.length == 5
-                  && var14[0] == int.class
-                  && var14[1] == int.class
-                  && var14[2] == int.class
-                  && var14[3].isInstance(var7)
-                  && var14[4].isInstance(var3)) {
-                  var13.setAccessible(true);
-                  var8 = var13;
+         for (Class type2 = clientInteractionManager.getClass(); type2 != null && method == null; type2 = type2.getSuperclass()) {
+            for (Method method2 : type2.getDeclaredMethods()) {
+               Class[] parameterTypes = method2.getParameterTypes();
+               if (parameterTypes.length == 5
+                  && parameterTypes[0] == int.class
+                  && parameterTypes[1] == int.class
+                  && parameterTypes[2] == int.class
+                  && parameterTypes[3].isInstance(enum2)
+                  && parameterTypes[4].isInstance(clientPlayer)) {
+                  method2.setAccessible(true);
+                  method = method2;
                   break;
                }
             }
          }
 
-         if (var8 == null) {
+         if (method == null) {
             throw new NoSuchMethodException("ClientPlayerInteractionManager.clickSlot");
          }
 
-         var8.invoke(var4, var5, var1, 0, var7, var3);
+         method.invoke(clientInteractionManager, intFieldAny, number, 0, enum2, clientPlayer);
       } else {
          throw new IllegalStateException("Client interaction manager unavailable");
       }
    }
 
-   private static Object handlerCursorStack(Object var0) throws Exception {
-      Method var1 = findMethodByNames(var0.getClass(), new String[]{"method_34255", "getCursorStack"}, 0);
-      return var1.invoke(var0);
+   private static Object handlerCursorStack(Object value) throws Exception {
+      Method methodByNames = findMethodByNames(value.getClass(), new String[]{"method_34255", "getCursorStack"}, 0);
+      return methodByNames.invoke(value);
    }
 
    private static Object minecraftClient() {
       try {
-         Class var0 = loadClass("net.minecraft.class_310", "net.minecraft.client.MinecraftClient");
-         Method var1 = findStaticMethodByNames(var0, new String[]{"method_1551", "getInstance"}, 0);
-         return var1.invoke(null);
-      } catch (Throwable var2) {
+         Class type = loadClass("net.minecraft.class_310", "net.minecraft.client.MinecraftClient");
+         Method staticMethodByNames = findStaticMethodByNames(type, new String[]{"method_1551", "getInstance"}, 0);
+         return staticMethodByNames.invoke(null);
+      } catch (Throwable error) {
          return null;
       }
    }
 
-   private static Object clientPlayer(Object var0) {
-      if (var0 == null) {
+   private static Object clientPlayer(Object value) {
+      if (value == null) {
          return null;
       }
 
       try {
-         Field var1 = findField(var0.getClass(), "field_1724", "player");
-         var1.setAccessible(true);
-         return var1.get(var0);
-      } catch (Throwable var2) {
+         Field field = findField(value.getClass(), "field_1724", "player");
+         field.setAccessible(true);
+         return field.get(value);
+      } catch (Throwable error) {
          return null;
       }
    }
 
-   private static Object clientInteractionManager(Object var0) {
-      if (var0 == null) {
+   private static Object clientInteractionManager(Object value) {
+      if (value == null) {
          return null;
       }
 
       try {
-         Field var1 = findField(var0.getClass(), "field_1761", "interactionManager");
-         var1.setAccessible(true);
-         return var1.get(var0);
-      } catch (Throwable var2) {
+         Field field = findField(value.getClass(), "field_1761", "interactionManager");
+         field.setAccessible(true);
+         return field.get(value);
+      } catch (Throwable error) {
          return null;
       }
    }
 
-   private static int countInventoryAnyIds(List<Object> var0, List<String> var1) throws Exception {
-      HashSet var2 = new HashSet(var1);
-      int var3 = 0;
+   private static int countInventoryAnyIds(List<Object> values, List<String> texts) throws Exception {
+      HashSet hashSet = new HashSet(texts);
+      int number = 0;
 
-      for (Object var5 : var0) {
-         if (var5 != null && !isEmptyStack(var5)) {
-            String var6 = registryItemId(itemOf(var5));
-            if (var6 != null && var2.contains(var6)) {
-               var3 += stackCount(var5);
+      for (Object value : values) {
+         if (value != null && !isEmptyStack(value)) {
+            String registryItemId = registryItemId(itemOf(value));
+            if (registryItemId != null && hashSet.contains(registryItemId)) {
+               number += stackCount(value);
             }
          }
       }
 
-      return var3;
+      return number;
    }
 
-   private static int countInventoryId(List<Object> var0, String var1) throws Exception {
-      int var2 = 0;
+   private static int countInventoryId(List<Object> values, String text) throws Exception {
+      int number = 0;
 
-      for (Object var4 : var0) {
-         if (var4 != null && !isEmptyStack(var4) && var1.equals(registryItemId(itemOf(var4)))) {
-            var2 += stackCount(var4);
+      for (Object value : values) {
+         if (value != null && !isEmptyStack(value) && text.equals(registryItemId(itemOf(value)))) {
+            number += stackCount(value);
          }
       }
 
-      return var2;
+      return number;
    }
 
-   private static void addExact(Map<String, TomStorageBridge.Requirement> var0, String var1, String var2, int var3) throws Exception {
-      if (var3 > 0 && var1 != null && !var1.isBlank()) {
-         Object var4 = resolveItem(var1);
-         TomStorageBridge.Requirement var5 = (TomStorageBridge.Requirement)var0.get(var1);
-         if (var5 == null) {
-            var0.put(var1, new TomStorageBridge.Requirement(var1, var4, var2, var3));
+   private static void addExact(Map<String, TomStorageBridge.Requirement> requirementByKey, String text, String value, int number) throws Exception {
+      if (number > 0 && text != null && !text.isBlank()) {
+         Object item2 = resolveItem(text);
+         TomStorageBridge.Requirement requirement = (TomStorageBridge.Requirement)requirementByKey.get(text);
+         if (requirement == null) {
+            requirementByKey.put(text, new TomStorageBridge.Requirement(text, item2, value, number));
          } else {
-            var0.put(var1, new TomStorageBridge.Requirement(var1, var4, var5.label, var5.count + var3));
+            requirementByKey.put(text, new TomStorageBridge.Requirement(text, item2, requirement.label, requirement.count + number));
          }
       }
    }
 
-   private static List<String> discoverItemTagValues(String var0, List<String> var1) {
-      LinkedHashSet<String> var2 = new LinkedHashSet<>();
-      expandItemTag(var0, var2, new HashSet<>());
-      if (var1 != null) {
-         var2.addAll(var1);
+   private static List<String> discoverItemTagValues(String text, List<String> texts) {
+      LinkedHashSet<String> value = new LinkedHashSet<>();
+      expandItemTag(text, value, new HashSet<>());
+      if (texts != null) {
+         value.addAll(texts);
       }
 
-      return List.copyOf(var2);
+      return List.copyOf(value);
    }
 
-   private static void expandItemTag(String var0, LinkedHashSet<String> var1, Set<String> var2) {
-      if (var0 != null && var2.add(var0)) {
-         String[] var3 = var0.split(":", 2);
-         if (var3.length == 2) {
-            List<String> var4 = List.of("data/" + var3[0] + "/tags/item/" + var3[1] + ".json", "data/" + var3[0] + "/tags/items/" + var3[1] + ".json");
-            ClassLoader var5 = TomStorageBridge.class.getClassLoader();
+   private static void expandItemTag(String text, LinkedHashSet<String> texts, Set<String> value) {
+      if (text != null && value.add(text)) {
+         String[] parts = text.split(":", 2);
+         if (parts.length == 2) {
+            List<String> texts2 = List.of("data/" + parts[0] + "/tags/item/" + parts[1] + ".json", "data/" + parts[0] + "/tags/items/" + parts[1] + ".json");
+            ClassLoader classLoader = TomStorageBridge.class.getClassLoader();
 
-            for (String var7 : var4) {
+            for (String text2 : texts2) {
                try {
-                  Enumeration<URL> var8 = var5.getResources(var7);
+                  Enumeration<URL> resources = classLoader.getResources(text2);
 
-                  while (var8.hasMoreElements()) {
-                     URL var9 = var8.nextElement();
+                  while (resources.hasMoreElements()) {
+                     URL nextElement = resources.nextElement();
 
-                     try (InputStream var10 = var9.openStream()) {
-                        String var11 = new String(var10.readAllBytes(), StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
-                        Matcher var12 = RESOURCE_ID.matcher(var11);
+                     try (InputStream openStream = nextElement.openStream()) {
+                        String lower = new String(openStream.readAllBytes(), StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
+                        Matcher matcher = RESOURCE_ID.matcher(lower);
 
-                        while (var12.find()) {
-                           String var13 = var12.group(1);
-                           if (var13.startsWith("#")) {
-                              expandItemTag(var13.substring(1), var1, var2);
+                        while (matcher.find()) {
+                           String group = matcher.group(1);
+                           if (group.startsWith("#")) {
+                              expandItemTag(group.substring(1), texts, value);
                            } else {
-                              var1.add(var13);
+                              texts.add(group);
                            }
                         }
                      }
                   }
-               } catch (Throwable var16) {
+               } catch (Throwable error) {
                }
             }
          }
       }
    }
 
-   private static String registryItemId(Object var0) {
-      if (var0 == null) {
+   private static String registryItemId(Object value) {
+      if (value == null) {
          return null;
       }
 
       try {
-         Class var1 = loadClass("net.minecraft.class_7923", "net.minecraft.registry.Registries");
-         Field var2 = findField(var1, "field_41178", "ITEM");
-         var2.setAccessible(true);
-         Object var3 = var2.get(null);
-         Method var4 = findMethodByNames(var3.getClass(), new String[]{"method_10221", "getId"}, 1);
-         Object var5 = var4.invoke(var3, var0);
-         return var5 == null ? null : var5.toString();
-      } catch (Throwable var6) {
+         Class type = loadClass("net.minecraft.class_7923", "net.minecraft.registry.Registries");
+         Field field = findField(type, "field_41178", "ITEM");
+         field.setAccessible(true);
+         Object value2 = field.get(null);
+         Method methodByNames = findMethodByNames(value2.getClass(), new String[]{"method_10221", "getId"}, 1);
+         Object value3 = methodByNames.invoke(value2, value);
+         return value3 == null ? null : value3.toString();
+      } catch (Throwable error) {
          return null;
       }
    }
 
-   private static String summarizeAllocations(List<TomStorageBridge.Allocation> var0) {
-      Map<String, Integer> var1 = new LinkedHashMap<>();
+   private static String summarizeAllocations(List<TomStorageBridge.Allocation> allocations) {
+      Map<String, Integer> numberByKey = new LinkedHashMap<>();
 
-      for (TomStorageBridge.Allocation var3 : var0) {
-         String var4 = var3.source.itemId == null ? var3.label : var3.source.itemId;
-         var1.merge(var4, var3.count, Integer::sum);
+      for (TomStorageBridge.Allocation allocation : allocations) {
+         String text = allocation.source.itemId == null ? allocation.label : allocation.source.itemId;
+         numberByKey.merge(text, allocation.count, Integer::sum);
       }
 
-      List<String> var5 = new ArrayList<>();
+      List<String> texts = new ArrayList<>();
 
-      for (Entry<String, Integer> var7 : var1.entrySet()) {
-         var5.add(var7.getValue() + "× " + (var7.getKey().contains(":") ? friendlyItemLabel(var7.getKey()) : var7.getKey()));
+      for (Entry<String, Integer> entry : numberByKey.entrySet()) {
+         texts.add(entry.getValue() + "× " + (entry.getKey().contains(":") ? friendlyItemLabel(entry.getKey()) : entry.getKey()));
       }
 
-      return String.join(", ", var5);
+      return String.join(", ", texts);
    }
 
-   private static Object resolveItem(String var0) throws Exception {
-      String[] var1 = var0.split(":", 2);
-      if (var1.length != 2) {
+   private static Object resolveItem(String text) throws Exception {
+      String[] parts = text.split(":", 2);
+      if (parts.length != 2) {
          return null;
       }
 
-      Class var2 = loadClass("net.minecraft.class_2960", "net.minecraft.util.Identifier");
-      Method var3 = findStaticMethodByNames(var2, new String[]{"method_60655", "of"}, 2);
-      Object var4 = var3.invoke(null, var1[0], var1[1]);
-      Class var5 = loadClass("net.minecraft.class_7923", "net.minecraft.registry.Registries");
-      Field var6 = findField(var5, "field_41178", "ITEM");
-      var6.setAccessible(true);
-      Object var7 = var6.get(null);
-      Method var8 = findMethodByNames(var7.getClass(), new String[]{"method_10223", "get"}, 1);
-      Object var9 = var8.invoke(var7, var4);
-      if (var9 == null) {
+      Class type = loadClass("net.minecraft.class_2960", "net.minecraft.util.Identifier");
+      Method staticMethodByNames = findStaticMethodByNames(type, new String[]{"method_60655", "of"}, 2);
+      Object value = staticMethodByNames.invoke(null, parts[0], parts[1]);
+      Class class2 = loadClass("net.minecraft.class_7923", "net.minecraft.registry.Registries");
+      Field field = findField(class2, "field_41178", "ITEM");
+      field.setAccessible(true);
+      Object value2 = field.get(null);
+      Method methodByNames = findMethodByNames(value2.getClass(), new String[]{"method_10223", "get"}, 1);
+      Object value3 = methodByNames.invoke(value2, value);
+      if (value3 == null) {
          return null;
       }
 
-      String var10 = var9.toString();
-      return !var10.equals("air") && !var10.endsWith(":air") ? var9 : null;
+      String text2 = value3.toString();
+      return !text2.equals("air") && !text2.endsWith(":air") ? value3 : null;
    }
 
-   private static Object itemOf(Object var0) throws Exception {
-      return findMethodByNames(var0.getClass(), new String[]{"method_7909", "getItem"}, 0).invoke(var0);
+   private static Object itemOf(Object value) throws Exception {
+      return findMethodByNames(value.getClass(), new String[]{"method_7909", "getItem"}, 0).invoke(value);
    }
 
-   private static boolean isEmptyStack(Object var0) throws Exception {
-      return (Boolean)findMethodByNames(var0.getClass(), new String[]{"method_7960", "isEmpty"}, 0).invoke(var0);
+   private static boolean isEmptyStack(Object value) throws Exception {
+      return (Boolean)findMethodByNames(value.getClass(), new String[]{"method_7960", "isEmpty"}, 0).invoke(value);
    }
 
-   private static int stackCount(Object var0) throws Exception {
-      return ((Number)findMethodByNames(var0.getClass(), new String[]{"method_7947", "getCount"}, 0).invoke(var0)).intValue();
+   private static int stackCount(Object value) throws Exception {
+      return ((Number)findMethodByNames(value.getClass(), new String[]{"method_7947", "getCount"}, 0).invoke(value)).intValue();
    }
 
-   private static int stackMax(Object var0) throws Exception {
-      return ((Number)findMethodByNames(var0.getClass(), new String[]{"method_7914", "getMaxCount"}, 0).invoke(var0)).intValue();
+   private static int stackMax(Object value) throws Exception {
+      return ((Number)findMethodByNames(value.getClass(), new String[]{"method_7914", "getMaxCount"}, 0).invoke(value)).intValue();
    }
 
-   private static boolean stacksCompatible(Object var0, Object var1) throws Exception {
-      Class var2 = var0.getClass();
-      Method var3 = findStaticMethodByNames(var2, new String[]{"method_31577", "areItemsAndComponentsEqual"}, 2);
-      return (Boolean)var3.invoke(null, var0, var1);
+   private static boolean stacksCompatible(Object value, Object value2) throws Exception {
+      Class type = value.getClass();
+      Method staticMethodByNames = findStaticMethodByNames(type, new String[]{"method_31577", "areItemsAndComponentsEqual"}, 2);
+      return (Boolean)staticMethodByNames.invoke(null, value, value2);
    }
 
-   private static Object terminalMenu(Object var0) throws Exception {
-      Field var1;
+   private static Object terminalMenu(Object value) throws Exception {
+      Field field;
       try {
-         var1 = findField(var0.getClass(), "field_2797", "handler");
-      } catch (NoSuchFieldException var4) {
+         field = findField(value.getClass(), "field_2797", "handler");
+      } catch (NoSuchFieldException error) {
          return null;
       }
 
-      var1.setAccessible(true);
-      Object var2 = var1.get(var0);
-      if (var2 == null) {
+      field.setAccessible(true);
+      Object value2 = field.get(value);
+      if (value2 == null) {
          return null;
       }
 
-      for (Class var3 = var2.getClass(); var3 != null; var3 = var3.getSuperclass()) {
-         if (var3.getName().equals("com.tom.storagemod.menu.StorageTerminalMenu")) {
-            return var2;
+      for (Class type = value2.getClass(); type != null; type = type.getSuperclass()) {
+         if (type.getName().equals("com.tom.storagemod.menu.StorageTerminalMenu")) {
+            return value2;
          }
       }
 
       return null;
    }
 
-   private static void sendMissingChat(int var0, List<TomStorageBridge.MissingItem> var1, boolean var2) {
-      if (var1 != null && !var1.isEmpty()) {
+   private static void sendMissingChat(int number, List<TomStorageBridge.MissingItem> missingItems, boolean flag) {
+      if (missingItems != null && !missingItems.isEmpty()) {
          try {
-            Object var3 = coloredText("[PokeSnack Calculator] ", "AQUA");
-            String var4 = var2
-               ? "Storage is missing for the extra " + var0 + " PokéSnack" + (var0 == 1 ? "" : "s") + " batch:"
-               : "Still needed for " + var0 + " PokéSnack" + (var0 == 1 ? "" : "s") + ":";
-            appendText(var3, coloredText(var4, "RED", "BOLD"));
-            sendClientChat(var3);
+            Object coloredText = coloredText("[PokeSnack Calculator] ", "AQUA");
+            String text = flag
+               ? "Storage is missing for the extra " + number + " PokéSnack" + (number == 1 ? "" : "s") + " batch:"
+               : "Still needed for " + number + " PokéSnack" + (number == 1 ? "" : "s") + ":";
+            appendText(coloredText, coloredText(text, "RED", "BOLD"));
+            sendClientChat(coloredText);
 
-            for (TomStorageBridge.MissingItem var6 : var1) {
-               Object var7 = coloredText("  • ", "DARK_GRAY");
-               appendText(var7, coloredText(var6.count + "× ", "YELLOW", "BOLD"));
-               appendText(var7, coloredText(var6.label, "GOLD"));
-               if (var6.alternatives != null && !var6.alternatives.isBlank() && !var6.alternatives.equals(var6.label)) {
-                  appendText(var7, coloredText(" (" + var6.alternatives + ")", "GRAY"));
+            for (TomStorageBridge.MissingItem missingItem : missingItems) {
+               Object value = coloredText("  • ", "DARK_GRAY");
+               appendText(value, coloredText(missingItem.count + "× ", "YELLOW", "BOLD"));
+               appendText(value, coloredText(missingItem.label, "GOLD"));
+               if (missingItem.alternatives != null && !missingItem.alternatives.isBlank() && !missingItem.alternatives.equals(missingItem.label)) {
+                  appendText(value, coloredText(" (" + missingItem.alternatives + ")", "GRAY"));
                }
 
-               sendClientChat(var7);
+               sendClientChat(value);
             }
 
             sendClientChat(coloredText("  Everything available will still be pulled from Tom's storage.", "GRAY"));
-         } catch (Throwable var8) {
+         } catch (Throwable error) {
          }
       }
    }
 
    private static void sendInventoryFullChat() {
       try {
-         Object var0 = coloredText("[PokeSnack Calculator] ", "AQUA");
-         appendText(var0, coloredText("Not enough main-inventory space. ", "RED", "BOLD"));
-         appendText(var0, coloredText("Nothing was pulled; the offhand is never used as storage space.", "GRAY"));
-         sendClientChat(var0);
-      } catch (Throwable var1) {
+         Object coloredText = coloredText("[PokeSnack Calculator] ", "AQUA");
+         appendText(coloredText, coloredText("Not enough main-inventory space. ", "RED", "BOLD"));
+         appendText(coloredText, coloredText("Nothing was pulled; the offhand is never used as storage space.", "GRAY"));
+         sendClientChat(coloredText);
+      } catch (Throwable error) {
       }
    }
 
-   private static Object coloredText(String var0, String... var1) throws Exception {
-      Class var2 = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
-      Object var3 = findStaticMethodByNames(var2, new String[]{"method_43470", "literal"}, 1).invoke(null, var0);
-      if (var1 != null && var1.length != 0) {
-         Class var4 = loadClass("net.minecraft.class_124", "net.minecraft.util.Formatting");
-         Method var5 = null;
-         Method var6 = null;
+   private static Object coloredText(String text, String... value) throws Exception {
+      Class type = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
+      Object value2 = findStaticMethodByNames(type, new String[]{"method_43470", "literal"}, 1).invoke(null, text);
+      if (value != null && value.length != 0) {
+         Class class2 = loadClass("net.minecraft.class_124", "net.minecraft.util.Formatting");
+         Method method = null;
+         Method method2 = null;
 
-         for (Class var7 = var3.getClass(); var7 != null && var5 == null && var6 == null; var7 = var7.getSuperclass()) {
-            for (Method var11 : var7.getDeclaredMethods()) {
-               if ((var11.getName().equals("method_27692") || var11.getName().equals("formatted")) && var11.getParameterCount() == 1) {
-                  Class var12 = var11.getParameterTypes()[0];
-                  if (var12 == var4) {
-                     var11.setAccessible(true);
-                     var5 = var11;
+         for (Class type2 = value2.getClass(); type2 != null && method == null && method2 == null; type2 = type2.getSuperclass()) {
+            for (Method method3 : type2.getDeclaredMethods()) {
+               if ((method3.getName().equals("method_27692") || method3.getName().equals("formatted")) && method3.getParameterCount() == 1) {
+                  Class type3 = method3.getParameterTypes()[0];
+                  if (type3 == class2) {
+                     method3.setAccessible(true);
+                     method = method3;
                      break;
                   }
 
-                  if (var12.isArray() && var12.getComponentType() == var4) {
-                     var11.setAccessible(true);
-                     var6 = var11;
+                  if (type3.isArray() && type3.getComponentType() == class2) {
+                     method3.setAccessible(true);
+                     method2 = method3;
                   }
                }
             }
          }
 
-         if (var5 != null) {
-            for (String var18 : var1) {
-               Enum var19 = Enum.valueOf(var4.asSubclass(Enum.class), var18);
-               var5.invoke(var3, var19);
+         if (method != null) {
+            for (String text2 : value) {
+               Enum enum2 = Enum.valueOf(class2.asSubclass(Enum.class), text2);
+               method.invoke(value2, enum2);
             }
-         } else if (var6 != null) {
-            Object var14 = Array.newInstance(var4, var1.length);
+         } else if (method2 != null) {
+            Object value3 = Array.newInstance(class2, value.length);
 
-            for (int var16 = 0; var16 < var1.length; var16++) {
-               Array.set(var14, var16, Enum.valueOf(var4.asSubclass(Enum.class), var1[var16]));
+            for (int i = 0; i < value.length; i++) {
+               Array.set(value3, i, Enum.valueOf(class2.asSubclass(Enum.class), value[i]));
             }
 
-            var6.invoke(var3, var14);
+            method2.invoke(value2, value3);
          }
 
-         return var3;
+         return value2;
       } else {
-         return var3;
+         return value2;
       }
    }
 
-   private static void appendText(Object var0, Object var1) throws Exception {
-      if (var0 != null && var1 != null) {
-         Method var2 = findMethodByNames(var0.getClass(), new String[]{"method_10852", "append"}, 1);
-         var2.invoke(var0, var1);
+   private static void appendText(Object value, Object value2) throws Exception {
+      if (value != null && value2 != null) {
+         Method methodByNames = findMethodByNames(value.getClass(), new String[]{"method_10852", "append"}, 1);
+         methodByNames.invoke(value, value2);
       }
    }
 
-   private static void sendClientChat(Object var0) throws Exception {
-      Object var1 = minecraftClient();
-      Object var2 = clientPlayer(var1);
-      if (var2 != null && var0 != null) {
-         Class var3 = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
-         Method var4 = null;
+   private static void sendClientChat(Object value) throws Exception {
+      Object minecraftClient = minecraftClient();
+      Object clientPlayer = clientPlayer(minecraftClient);
+      if (clientPlayer != null && value != null) {
+         Class type = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
+         Method method = null;
 
-         for (Class var5 = var2.getClass(); var5 != null && var4 == null; var5 = var5.getSuperclass()) {
-            for (Method var9 : var5.getDeclaredMethods()) {
-               Class[] var10 = var9.getParameterTypes();
-               if (var10.length == 2
-                  && var10[1] == boolean.class
-                  && var10[0].isAssignableFrom(var3)
-                  && (var9.getName().equals("method_7353") || var9.getName().equals("sendMessage"))) {
-                  var9.setAccessible(true);
-                  var4 = var9;
+         for (Class type2 = clientPlayer.getClass(); type2 != null && method == null; type2 = type2.getSuperclass()) {
+            for (Method method2 : type2.getDeclaredMethods()) {
+               Class[] parameterTypes = method2.getParameterTypes();
+               if (parameterTypes.length == 2
+                  && parameterTypes[1] == boolean.class
+                  && parameterTypes[0].isAssignableFrom(type)
+                  && (method2.getName().equals("method_7353") || method2.getName().equals("sendMessage"))) {
+                  method2.setAccessible(true);
+                  method = method2;
                   break;
                }
             }
          }
 
-         if (var4 == null) {
-            for (Method var14 : var2.getClass().getMethods()) {
-               Class[] var15 = var14.getParameterTypes();
-               if (var15.length == 2 && var15[1] == boolean.class && var15[0].isInstance(var0)) {
-                  var4 = var14;
+         if (method == null) {
+            for (Method method2 : clientPlayer.getClass().getMethods()) {
+               Class[] parameterTypes = method2.getParameterTypes();
+               if (parameterTypes.length == 2 && parameterTypes[1] == boolean.class && parameterTypes[0].isInstance(value)) {
+                  method = method2;
                   break;
                }
             }
          }
 
-         if (var4 != null) {
-            var4.invoke(var2, var0, false);
+         if (method != null) {
+            method.invoke(clientPlayer, value, false);
          }
       }
    }
@@ -1108,19 +1108,19 @@ public final class TomStorageBridge {
 
    private static void closeCalculatorToWorld() {
       try {
-         Object var0 = minecraftClient();
-         if (var0 == null) {
+         Object minecraftClient = minecraftClient();
+         if (minecraftClient == null) {
             return;
          }
 
-         Method var1 = findMethodByNames(var0.getClass(), new String[]{"method_1507", "setScreen"}, 1);
-         var1.invoke(var0, (Object)null);
+         Method methodByNames = findMethodByNames(minecraftClient.getClass(), new String[]{"method_1507", "setScreen"}, 1);
+         methodByNames.invoke(minecraftClient, (Object)null);
          DiskCacheStore.releaseRuntimeCaches();
          SessionDiagnostics.event("tom-storage-close", "result=success reason=missing-ingredients");
-      } catch (Throwable var2) {
+      } catch (Throwable error) {
          SessionDiagnostics.event(
             "tom-storage-close",
-            "result=failed type=" + var2.getClass().getSimpleName() + " message=" + String.valueOf(var2.getMessage())
+            "result=failed type=" + error.getClass().getSimpleName() + " message=" + String.valueOf(error.getMessage())
          );
       }
    }
@@ -1135,16 +1135,16 @@ public final class TomStorageBridge {
             return false;
          }
 
-         List var0 = playerMainInventory(transferMenu);
+         List playerMainInventory = playerMainInventory(transferMenu);
 
-         for (Entry var2 : transferExpectedInventory.entrySet()) {
-            if (countInventoryId(var0, (String)var2.getKey()) < (Integer)var2.getValue()) {
+         for (Entry entry : transferExpectedInventory.entrySet()) {
+            if (countInventoryId(playerMainInventory, (String)entry.getKey()) < (Integer)entry.getValue()) {
                return false;
             }
          }
 
          return true;
-      } catch (Throwable var3) {
+      } catch (Throwable error) {
          return false;
       }
    }
@@ -1161,222 +1161,222 @@ public final class TomStorageBridge {
       transferHadMissing = false;
    }
 
-   private static void setStatus(Object var0, String var1) {
+   private static void setStatus(Object value, String text) {
       try {
-         setFieldAny(var0, var1, "statusLine");
-      } catch (Throwable var3) {
+         setFieldAny(value, text, "statusLine");
+      } catch (Throwable error) {
       }
    }
 
-   private static Object makeButton(String var0, int var1, int var2, int var3, int var4, Runnable var5) throws Exception {
-      Class var6 = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
-      Object var7 = findStaticMethodByNames(var6, new String[]{"method_43470", "literal"}, 1).invoke(null, var0);
-      Class var8 = loadClass("net.minecraft.class_4185", "net.minecraft.client.gui.widget.ButtonWidget");
-      Method var9 = findStaticMethodByNames(var8, new String[]{"method_46430", "builder"}, 2);
-      Class var10 = var9.getParameterTypes()[1];
-      Object var11 = actionProxy(var10, var5);
-      Object var12 = var9.invoke(null, var7, var11);
-      Method var13 = findMethodByNames(var12.getClass(), new String[]{"method_46434", "dimensions"}, 4);
-      Object var14 = var13.invoke(var12, var1, var2, var3, var4);
-      return findMethodByNames(var14.getClass(), new String[]{"method_46431", "build"}, 0).invoke(var14);
+   private static Object makeButton(String text, int number, int value, int number2, int value2, Runnable task) throws Exception {
+      Class type = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
+      Object value3 = findStaticMethodByNames(type, new String[]{"method_43470", "literal"}, 1).invoke(null, text);
+      Class class2 = loadClass("net.minecraft.class_4185", "net.minecraft.client.gui.widget.ButtonWidget");
+      Method staticMethodByNames = findStaticMethodByNames(class2, new String[]{"method_46430", "builder"}, 2);
+      Class type2 = staticMethodByNames.getParameterTypes()[1];
+      Object actionProxy = actionProxy(type2, task);
+      Object value4 = staticMethodByNames.invoke(null, value3, actionProxy);
+      Method methodByNames = findMethodByNames(value4.getClass(), new String[]{"method_46434", "dimensions"}, 4);
+      Object value5 = methodByNames.invoke(value4, number, value, number2, value2);
+      return findMethodByNames(value5.getClass(), new String[]{"method_46431", "build"}, 0).invoke(value5);
    }
 
-   private static Object makeCheckbox(Object var0, String var1, int var2, int var3, int var4, boolean var5, Consumer<Boolean> var6) throws Exception {
-      Class var7 = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
-      Object var8 = findStaticMethodByNames(var7, new String[]{"method_43470", "literal"}, 1).invoke(null, var1);
-      Class var9 = loadClass("net.minecraft.class_4286", "net.minecraft.client.gui.widget.CheckboxWidget");
-      Class var10 = loadClass("net.minecraft.class_4286$class_8930", "net.minecraft.client.gui.widget.CheckboxWidget$Callback");
-      Object var11 = Proxy.newProxyInstance(
-         var10.getClassLoader(),
-         new Class[]{var10},
-         (var1x, var2x, var3x) -> {
-            if (var2x.getDeclaringClass() == Object.class) {
-               return switch (var2x.getName()) {
+   private static Object makeCheckbox(Object value, String text, int number, int number2, int value2, boolean flag, Consumer<Boolean> consumer) throws Exception {
+      Class type = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
+      Object value3 = findStaticMethodByNames(type, new String[]{"method_43470", "literal"}, 1).invoke(null, text);
+      Class class2 = loadClass("net.minecraft.class_4286", "net.minecraft.client.gui.widget.CheckboxWidget");
+      Class type2 = loadClass("net.minecraft.class_4286$class_8930", "net.minecraft.client.gui.widget.CheckboxWidget$Callback");
+      Object newProxyInstance = Proxy.newProxyInstance(
+         type2.getClassLoader(),
+         new Class[]{type2},
+         (item2, item3, item4) -> {
+            if (item3.getDeclaringClass() == Object.class) {
+               return switch (item3.getName()) {
                   case "toString" -> "PokeSnackCalcCheckboxCallback";
-                  case "hashCode" -> System.identityHashCode(var1x);
-                  case "equals" -> var1x == (var3x == null ? null : var3x[0]);
+                  case "hashCode" -> System.identityHashCode(item2);
+                  case "equals" -> item2 == (item4 == null ? null : item4[0]);
                   default -> null;
                };
             }
 
-            if (var3x != null && var3x.length >= 2 && var3x[1] instanceof Boolean var4x) {
-               var6.accept(var4x);
+            if (item4 != null && item4.length >= 2 && item4[1] instanceof Boolean flag2) {
+               consumer.accept(flag2);
             }
 
             return null;
          }
       );
-      Object var12 = objectFieldAny(var0, "field_22793", "textRenderer");
-      Constructor var13 = null;
+      Object objectFieldAny = objectFieldAny(value, "field_22793", "textRenderer");
+      Constructor constructor = null;
 
-      for (Constructor var17 : var9.getDeclaredConstructors()) {
-         Class[] var18 = var17.getParameterTypes();
-         if (var18.length == 7
-            && var18[0] == int.class
-            && var18[1] == int.class
-            && var18[2] == int.class
-            && var18[5] == boolean.class
-            && var18[6].isAssignableFrom(var10)) {
-            var13 = var17;
+      for (Constructor constructor2 : class2.getDeclaredConstructors()) {
+         Class[] parameterTypes = constructor2.getParameterTypes();
+         if (parameterTypes.length == 7
+            && parameterTypes[0] == int.class
+            && parameterTypes[1] == int.class
+            && parameterTypes[2] == int.class
+            && parameterTypes[5] == boolean.class
+            && parameterTypes[6].isAssignableFrom(type2)) {
+            constructor = constructor2;
             break;
          }
       }
 
-      if (var13 == null) {
+      if (constructor == null) {
          throw new NoSuchMethodException("CheckboxWidget constructor");
       }
 
-      var13.setAccessible(true);
-      return var13.newInstance(var2, var3, var4, var8, var12, var5, var11);
+      constructor.setAccessible(true);
+      return constructor.newInstance(number, number2, value2, value3, objectFieldAny, flag, newProxyInstance);
    }
 
-   private static void setTooltip(Object var0, String var1) {
+   private static void setTooltip(Object value, String text) {
       try {
-         Class var2 = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
-         Object var3 = findStaticMethodByNames(var2, new String[]{"method_43470", "literal"}, 1).invoke(null, var1);
-         Class var4 = loadClass("net.minecraft.class_7919", "net.minecraft.client.gui.tooltip.Tooltip");
-         Object var5 = findStaticMethodByNames(var4, new String[]{"method_47407", "of"}, 1).invoke(null, var3);
-         findMethodByNames(var0.getClass(), new String[]{"method_47400", "setTooltip"}, 1).invoke(var0, var5);
-      } catch (Throwable var6) {
+         Class type = loadClass("net.minecraft.class_2561", "net.minecraft.text.Text");
+         Object value2 = findStaticMethodByNames(type, new String[]{"method_43470", "literal"}, 1).invoke(null, text);
+         Class class2 = loadClass("net.minecraft.class_7919", "net.minecraft.client.gui.tooltip.Tooltip");
+         Object value3 = findStaticMethodByNames(class2, new String[]{"method_47407", "of"}, 1).invoke(null, value2);
+         findMethodByNames(value.getClass(), new String[]{"method_47400", "setTooltip"}, 1).invoke(value, value3);
+      } catch (Throwable error) {
       }
    }
 
-   private static Object actionProxy(Class<?> var0, Runnable var1) {
+   private static Object actionProxy(Class<?> type, Runnable task) {
       return Proxy.newProxyInstance(
-         var0.getClassLoader(),
-         new Class[]{var0},
-         (var1x, var2, var3) -> {
-            if (var2.getDeclaringClass() == Object.class) {
-               return switch (var2.getName()) {
+         type.getClassLoader(),
+         new Class[]{type},
+         (item2, item3, item4) -> {
+            if (item3.getDeclaringClass() == Object.class) {
+               return switch (item3.getName()) {
                   case "toString" -> "PokeSnackCalcButtonAction";
-                  case "hashCode" -> System.identityHashCode(var1x);
-                  case "equals" -> var1x == (var3 == null ? null : var3[0]);
+                  case "hashCode" -> System.identityHashCode(item2);
+                  case "equals" -> item2 == (item4 == null ? null : item4[0]);
                   default -> null;
                };
             }
 
-            var1.run();
+            task.run();
             return null;
          }
       );
    }
 
-   private static void addDrawableChild(Object var0, Object var1) throws Exception {
-      Method var2 = findMethodByNames(var0.getClass(), new String[]{"method_37063", "addDrawableChild"}, 1);
-      var2.setAccessible(true);
-      var2.invoke(var0, var1);
+   private static void addDrawableChild(Object value, Object value2) throws Exception {
+      Method methodByNames = findMethodByNames(value.getClass(), new String[]{"method_37063", "addDrawableChild"}, 1);
+      methodByNames.setAccessible(true);
+      methodByNames.invoke(value, value2);
    }
 
-   private static void invokeNoArg(Object var0, String var1) throws Exception {
-      Method var2 = findMethodByNames(var0.getClass(), new String[]{var1}, 0);
-      var2.setAccessible(true);
-      var2.invoke(var0);
+   private static void invokeNoArg(Object value, String text) throws Exception {
+      Method methodByNames = findMethodByNames(value.getClass(), new String[]{text}, 0);
+      methodByNames.setAccessible(true);
+      methodByNames.invoke(value);
    }
 
-   private static Object objectFieldAny(Object var0, String... var1) throws Exception {
-      Field var2 = findField(var0.getClass(), var1);
-      var2.setAccessible(true);
-      return var2.get(var0);
+   private static Object objectFieldAny(Object value, String... text) throws Exception {
+      Field field = findField(value.getClass(), text);
+      field.setAccessible(true);
+      return field.get(value);
    }
 
-   private static int intFieldAny(Object var0, int var1, String... var2) {
+   private static int intFieldAny(Object value, int number, String... text) {
       try {
-         Field var3 = findField(var0.getClass(), var2);
-         var3.setAccessible(true);
-         return ((Number)var3.get(var0)).intValue();
-      } catch (Throwable var4) {
-         return var1;
+         Field field = findField(value.getClass(), text);
+         field.setAccessible(true);
+         return ((Number)field.get(value)).intValue();
+      } catch (Throwable error) {
+         return number;
       }
    }
 
-   private static Boolean booleanFieldAny(Object var0, String... var1) {
+   private static Boolean booleanFieldAny(Object value, String... text) {
       try {
-         Field var2 = findField(var0.getClass(), var1);
-         var2.setAccessible(true);
-         return (Boolean)var2.get(var0);
-      } catch (Throwable var3) {
+         Field field = findField(value.getClass(), text);
+         field.setAccessible(true);
+         return (Boolean)field.get(value);
+      } catch (Throwable error) {
          return null;
       }
    }
 
-   private static Field publicOrDeclaredField(Object var0, String... var1) throws Exception {
-      Field var2 = findField(var0.getClass(), var1);
-      var2.setAccessible(true);
-      return var2;
+   private static Field publicOrDeclaredField(Object value, String... text) throws Exception {
+      Field field = findField(value.getClass(), text);
+      field.setAccessible(true);
+      return field;
    }
 
-   private static void setFieldAny(Object var0, Object var1, String... var2) throws Exception {
-      Field var3 = findField(var0.getClass(), var2);
-      var3.setAccessible(true);
-      var3.set(var0, var1);
+   private static void setFieldAny(Object value, Object value2, String... text) throws Exception {
+      Field field = findField(value.getClass(), text);
+      field.setAccessible(true);
+      field.set(value, value2);
    }
 
-   private static Field findField(Class<?> var0, String... var1) throws NoSuchFieldException {
-      for (Class var2 = var0; var2 != null; var2 = var2.getSuperclass()) {
-         for (String var6 : var1) {
+   private static Field findField(Class<?> type, String... text) throws NoSuchFieldException {
+      for (Class value = type; value != null; value = value.getSuperclass()) {
+         for (String text2 : text) {
             try {
-               return var2.getDeclaredField(var6);
-            } catch (NoSuchFieldException var8) {
+               return value.getDeclaredField(text2);
+            } catch (NoSuchFieldException error) {
             }
          }
       }
 
-      throw new NoSuchFieldException(Arrays.toString(var1));
+      throw new NoSuchFieldException(Arrays.toString(text));
    }
 
-   private static Method findMethodByNames(Class<?> var0, String[] var1, int var2) throws NoSuchMethodException {
-      for (Class var3 = var0; var3 != null; var3 = var3.getSuperclass()) {
-         for (Method var7 : var3.getDeclaredMethods()) {
-            if (var7.getParameterCount() == var2) {
-               for (String var11 : var1) {
-                  if (var7.getName().equals(var11)) {
-                     var7.setAccessible(true);
-                     return var7;
+   private static Method findMethodByNames(Class<?> type, String[] texts, int number) throws NoSuchMethodException {
+      for (Class value = type; value != null; value = value.getSuperclass()) {
+         for (Method method : value.getDeclaredMethods()) {
+            if (method.getParameterCount() == number) {
+               for (String text : texts) {
+                  if (method.getName().equals(text)) {
+                     method.setAccessible(true);
+                     return method;
                   }
                }
             }
          }
       }
 
-      for (Method var15 : var0.getMethods()) {
-         if (var15.getParameterCount() == var2) {
-            for (String var19 : var1) {
-               if (var15.getName().equals(var19)) {
-                  return var15;
+      for (Method method : type.getMethods()) {
+         if (method.getParameterCount() == number) {
+            for (String text : texts) {
+               if (method.getName().equals(text)) {
+                  return method;
                }
             }
          }
       }
 
-      throw new NoSuchMethodException(var0.getName() + " " + Arrays.toString(var1) + "/" + var2);
+      throw new NoSuchMethodException(type.getName() + " " + Arrays.toString(texts) + "/" + number);
    }
 
-   private static Method findStaticMethodByNames(Class<?> var0, String[] var1, int var2) throws NoSuchMethodException {
-      for (Method var6 : var0.getDeclaredMethods()) {
-         if (Modifier.isStatic(var6.getModifiers()) && var6.getParameterCount() == var2) {
-            for (String var10 : var1) {
-               if (var6.getName().equals(var10)) {
-                  var6.setAccessible(true);
-                  return var6;
+   private static Method findStaticMethodByNames(Class<?> type, String[] texts, int number) throws NoSuchMethodException {
+      for (Method method : type.getDeclaredMethods()) {
+         if (Modifier.isStatic(method.getModifiers()) && method.getParameterCount() == number) {
+            for (String text : texts) {
+               if (method.getName().equals(text)) {
+                  method.setAccessible(true);
+                  return method;
                }
             }
          }
       }
 
-      throw new NoSuchMethodException(var0.getName() + " static " + Arrays.toString(var1) + "/" + var2);
+      throw new NoSuchMethodException(type.getName() + " static " + Arrays.toString(texts) + "/" + number);
    }
 
-   private static Class<?> loadClass(String var0, String var1) throws ClassNotFoundException {
+   private static Class<?> loadClass(String text, String value) throws ClassNotFoundException {
       try {
-         return Class.forName(var0);
-      } catch (ClassNotFoundException var3) {
-         return Class.forName(var1);
+         return Class.forName(text);
+      } catch (ClassNotFoundException error) {
+         return Class.forName(value);
       }
    }
 
-   private static boolean containsIdentity(List<Object> var0, Object var1) {
-      for (Object var3 : var0) {
-         if (var3 == var1) {
+   private static boolean containsIdentity(List<Object> values, Object value) {
+      for (Object value2 : values) {
+         if (value2 == value) {
             return true;
          }
       }
@@ -1384,38 +1384,38 @@ public final class TomStorageBridge {
       return false;
    }
 
-   private static String friendlyItemLabel(String var0) {
-      String var1 = var0.contains(":") ? var0.substring(var0.indexOf(58) + 1) : var0;
-      String[] var2 = var1.split("_");
-      StringBuilder var3 = new StringBuilder();
+   private static String friendlyItemLabel(String text) {
+      String value = text.contains(":") ? text.substring(text.indexOf(58) + 1) : text;
+      String[] parts = value.split("_");
+      StringBuilder builder = new StringBuilder();
 
-      for (String var7 : var2) {
-         if (!var7.isEmpty()) {
-            if (!var3.isEmpty()) {
-               var3.append(' ');
+      for (String text2 : parts) {
+         if (!text2.isEmpty()) {
+            if (!builder.isEmpty()) {
+               builder.append(' ');
             }
 
-            var3.append(Character.toUpperCase(var7.charAt(0))).append(var7.substring(1));
+            builder.append(Character.toUpperCase(text2.charAt(0))).append(text2.substring(1));
          }
       }
 
-      return var3.toString();
+      return builder.toString();
    }
 
-   private static String shortError(Throwable var0) {
-      Throwable var1 = var0;
+   private static String shortError(Throwable error) {
+      Throwable value = error;
 
-      while (var1 instanceof InvocationTargetException) {
-         InvocationTargetException var2 = (InvocationTargetException)var1;
-         if (var2.getCause() == null) {
+      while (value instanceof InvocationTargetException) {
+         InvocationTargetException error2 = (InvocationTargetException)value;
+         if (error2.getCause() == null) {
             break;
          }
 
-         var1 = var2.getCause();
+         value = error2.getCause();
       }
 
-      String var3 = var1.getMessage();
-      return var3 != null && !var3.isBlank() ? var3 : var1.getClass().getSimpleName();
+      String message = value.getMessage();
+      return message != null && !message.isBlank() ? message : value.getClass().getSimpleName();
    }
 
    private record Allocation(String label, TomStorageBridge.StorageSource source, int count) {
@@ -1433,11 +1433,11 @@ public final class TomStorageBridge {
       int lastCursorCount;
       int waitTicks;
 
-      PlaceCursorOp(Object var1, String var2, int var3, boolean var4) {
-         this.menu = var1;
-         this.itemId = var2;
-         this.expectedCount = var3;
-         this.started = var4;
+      PlaceCursorOp(Object menu, String itemId, int expectedCount, boolean started) {
+         this.menu = menu;
+         this.itemId = itemId;
+         this.expectedCount = expectedCount;
+         this.started = started;
       }
 
       boolean bumpWait() {
@@ -1466,13 +1466,13 @@ public final class TomStorageBridge {
       final int maxStack;
       long allocated;
 
-      StorageSource(Object var1, Object var2, Object var3, String var4, long var5, int var7) {
-         this.stored = var1;
-         this.stack = var2;
-         this.item = var3;
-         this.itemId = var4;
-         this.quantity = var5;
-         this.maxStack = var7;
+      StorageSource(Object stored, Object stack, Object item, String itemId, long quantity, int maxStack) {
+         this.stored = stored;
+         this.stack = stack;
+         this.item = item;
+         this.itemId = itemId;
+         this.quantity = quantity;
+         this.maxStack = maxStack;
       }
 
       long remaining() {
@@ -1488,10 +1488,10 @@ public final class TomStorageBridge {
       int count;
       int max;
 
-      VirtualSlot(Object var1, int var2, int var3) {
-         this.stack = var1;
-         this.count = var2;
-         this.max = Math.max(1, var3);
+      VirtualSlot(Object stack, int count, int number) {
+         this.stack = stack;
+         this.count = count;
+         this.max = Math.max(1, number);
       }
    }
 }
