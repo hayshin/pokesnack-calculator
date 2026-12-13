@@ -30,7 +30,8 @@ public final class SpawnCalculator {
     * Odds of every species for one snack.
     *
     * @param profile the target route's conditions; competitors that can't share its spot are left out. Without a
-    *     profile, structure-only spawns are left out and conditional weight multipliers are ignored.
+    *     profile, spawns that need a structure or special nearby blocks are left out and conditional weight
+    *     multipliers are ignored.
     */
    public SimulationResult simulate(BiomeMatcher biome, List<Seasoning> seasonings, SpawnEnvironmentProfile profile) {
       SnackRecipe recipe = SnackRecipe.of(seasonings);
@@ -53,7 +54,7 @@ public final class SpawnCalculator {
          }
 
          boolean compatible = profile == null
-            ? !entry.hasStructureConstraint()
+            ? !entry.hasStructureConstraint() && entry.conditions.stream().allMatch(condition -> condition.neededNearbyBlocks.isEmpty())
             : profile.isCompatible(entry) && StructureSelectorPolicy.routeIsAvailable(entry);
          if (!compatible) {
             filteredByConditions++;

@@ -1,14 +1,14 @@
-tier=0 eligible=23 filtered=8 extra=23 unknown=0 empty=0.000000 seconds=136.5 shiny=0.000122
-  purrloin       0.358522 entries=2 extra=true
-  blitzle        0.164069 entries=1 extra=true
-  phanpy         0.164069 entries=1 extra=true
+tier=0 eligible=24 filtered=10 extra=24 unknown=0 empty=0.000000 seconds=136.5 shiny=0.000122
+  blitzle        0.258362 entries=1 extra=true
+  phanpy         0.258362 entries=1 extra=true
   dedenne        0.109351 entries=1 extra=true
-  litleo         0.054690 entries=1 extra=true
-  poochyena      0.054690 entries=1 extra=true
+  litleo         0.086121 entries=1 extra=true
+  poochyena      0.086121 entries=1 extra=true
+  purrloin       0.086121 entries=1 extra=true
   ditto          0.034040 entries=2 extra=true
+  donphan        0.028707 entries=1 extra=true
+  lokix          0.028707 entries=1 extra=true
   kangaskhan     0.020625 entries=1 extra=true
-  donphan        0.018230 entries=1 extra=true
-  lokix          0.018230 entries=1 extra=true
   luxio          0.003149 entries=1 extra=true
   tapukoko       0.000224 entries=1 extra=true
   okidogi        0.000112 entries=1 extra=true

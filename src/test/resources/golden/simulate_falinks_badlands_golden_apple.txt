@@ -1,5 +1,5 @@
 target=falinks chance=0.162687
-tier=1 eligible=13 filtered=6 extra=13 unknown=0 empty=0.000000 seconds=68.3 shiny=0.000366
+tier=1 eligible=14 filtered=7 extra=14 unknown=0 empty=0.000000 seconds=68.3 shiny=0.000366
   poochyena      0.600561 entries=1 extra=true
   falinks        0.162687 entries=2 extra=true
   phanpy         0.150140 entries=1 extra=true

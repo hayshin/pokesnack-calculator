@@ -135,6 +135,10 @@ public final class SpawnEnvironmentProfile {
          return false;
       }
 
+      if (!blocksMayBeShared(this.targetEntry, entry)) {
+         return false;
+      }
+
       for (SpawnCondition condition : entry.conditions) {
          if (!this.compatible(condition)) {
             return false;
@@ -255,6 +259,43 @@ public final class SpawnEnvironmentProfile {
    }
 
    private static final String OVERWORLD = "minecraft:overworld";
+
+   /**
+    * Biome mode assumes nothing special is built or generated next to the snack. A spawn that needs particular
+    * nearby blocks (Meltan next to an iron block, Darmanitan next to desert pyramid blocks) competes only when the
+    * target route needs matching nearby blocks too. Required base blocks must also be able to match the target's.
+    */
+   static boolean blocksMayBeShared(SpawnEntry target, SpawnEntry competitor) {
+      List<String> targetNearby = new ArrayList<>();
+      target.conditions.forEach(condition -> targetNearby.addAll(condition.neededNearbyBlocks));
+      for (SpawnCondition condition : competitor.conditions) {
+         if (!condition.neededNearbyBlocks.isEmpty() && !anySelectorOverlaps(condition.neededNearbyBlocks, targetNearby)) {
+            return false;
+         }
+
+         if (!condition.neededBaseBlocks.isEmpty()) {
+            for (SpawnCondition targetCondition : target.conditions) {
+               if (!targetCondition.neededBaseBlocks.isEmpty() && !anySelectorOverlaps(condition.neededBaseBlocks, targetCondition.neededBaseBlocks)) {
+                  return false;
+               }
+            }
+         }
+      }
+
+      return true;
+   }
+
+   private static boolean anySelectorOverlaps(List<String> first, List<String> second) {
+      for (String a : first) {
+         for (String b : second) {
+            if (selectorMayOverlap(a, b)) {
+               return true;
+            }
+         }
+      }
+
+      return false;
+   }
 
    private static Set<String> dimensions(SpawnEntry entry) {
       Set<String> dimensions = new java.util.HashSet<>();

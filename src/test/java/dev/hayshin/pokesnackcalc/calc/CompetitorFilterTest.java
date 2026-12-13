@@ -27,6 +27,15 @@ class CompetitorFilterTest {
       assertFalse(species.contains("golett"), "Golett only spawns in a structure: " + species);
    }
 
+   /** Like Cobbleverse's Meltan (iron block nearby) or pyramid Darmanitan: needs blocks a plain savanna lacks. */
+   @Test
+   void spawnsNeedingSpecialNearbyBlocksDoNotCompete() {
+      SpawnCalculator.TargetedSimulationResult result = new SpawnCalculator(Fixtures.index())
+         .simulateForTarget(Fixtures.biome("savanna"), List.of(Seasoning.NONE, Seasoning.NONE, Seasoning.NONE), "okidogi");
+      Set<String> species = result.simulation().results().stream().map(SpawnCalculator.SpeciesChance::speciesKey).collect(Collectors.toSet());
+      assertFalse(species.contains("terrakion"), "the synthetic Terrakion route needs an iron block nearby: " + species);
+   }
+
    @Test
    void plainSimulationLeavesStructureSpawnsOut() {
       SpawnCalculator.SimulationResult result = new SpawnCalculator(Fixtures.index())

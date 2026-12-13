@@ -2262,7 +2262,7 @@ public final class SnackCalculatorScreen extends Screen {
 
    /** What the biome model assumes; shown under every biome result. */
    private static final String BIOME_MODEL_ASSUMPTIONS =
-      "Assumes the snack sits fully inside this biome, only this route's spawn spot type is nearby (e.g. no water for a land route), it is not in a structure, a player stays within 64 blocks, and randomTickSpeed is 3.";
+      "Assumes the snack sits fully inside this biome, only this route's spawn spot type is nearby (e.g. no water for a land route), no special blocks are nearby (iron blocks, pyramid blocks), it is not in a structure, a player stays within 64 blocks, and randomTickSpeed is 3.";
 
    /** Result lines for a snack: chance per attempt, expected rate, attempt interval and shiny odds. */
    private static List<String> snackOutcomeLines(List<Seasoning> seasonings, double chancePerAttempt, boolean shinyMode) {

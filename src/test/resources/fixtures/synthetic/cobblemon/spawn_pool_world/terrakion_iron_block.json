@@ -1,0 +1,22 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "synthetic-terrakion-near-iron-block",
+      "pokemon": "terrakion",
+      "presets": ["natural"],
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "ultra-rare",
+      "level": "38-48",
+      "weight": 5.5,
+      "condition": {
+        "canSeeSky": true,
+        "biomes": ["#cobblemon:is_overworld"],
+        "neededNearbyBlocks": ["minecraft:iron_block"]
+      }
+    }
+  ]
+}
