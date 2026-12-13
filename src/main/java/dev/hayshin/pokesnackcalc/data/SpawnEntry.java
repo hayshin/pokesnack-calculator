@@ -18,54 +18,54 @@ public final class SpawnEntry {
    public String source;
 
    public SpawnEntry(
-      String text,
-      String value,
-      String text2,
-      String value2,
-      String text3,
-      double amount,
-      List<SpawnCondition> conditions2,
-      List<SpawnCondition> conditions3,
-      List<SpawnEntry.WeightMultiplier> multipliers
+      String id,
+      String pokemonExpression,
+      String speciesKey,
+      String context,
+      String bucket,
+      double weight,
+      List<SpawnCondition> conditions,
+      List<SpawnCondition> antiConditions,
+      List<SpawnEntry.WeightMultiplier> weightMultipliers
    ) {
-      this(text, value, text2, value2, text3, amount, conditions2, conditions3, multipliers, "unknown");
+      this(id, pokemonExpression, speciesKey, context, bucket, weight, conditions, antiConditions, weightMultipliers, "unknown");
    }
 
    public SpawnEntry(
       String id,
       String pokemonExpression,
       String speciesKey,
-      String text,
+      String context,
       String bucket,
       double weight,
-      List<SpawnCondition> value,
-      List<SpawnCondition> conditions2,
-      List<SpawnEntry.WeightMultiplier> multipliers,
-      String text2
+      List<SpawnCondition> conditions,
+      List<SpawnCondition> antiConditions,
+      List<SpawnEntry.WeightMultiplier> weightMultipliers,
+      String source
    ) {
       this.id = id;
       this.pokemonExpression = pokemonExpression;
       this.speciesKey = speciesKey;
       this.bucket = bucket;
       this.weight = weight;
-      this.conditions = List.copyOf(value);
-      this.antiConditions = List.copyOf(conditions2);
-      this.weightMultipliers = List.copyOf(multipliers);
-      String value2 = text != null && !text.isBlank() ? text.toLowerCase(Locale.ROOT) : "grounded";
-      this.context = this.conditions.stream().anyMatch(condition -> !condition.rodTypes.isEmpty()) ? "fishing" : value2;
-      this.source = text2 != null && !text2.isBlank() ? text2 : "unknown";
-      this.hasUnknownConditions = value.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
-         || conditions2.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
-         || multipliers.stream()
+      this.conditions = List.copyOf(conditions);
+      this.antiConditions = List.copyOf(antiConditions);
+      this.weightMultipliers = List.copyOf(weightMultipliers);
+      String positionType = context != null && !context.isBlank() ? context.toLowerCase(Locale.ROOT) : "grounded";
+      this.context = this.conditions.stream().anyMatch(condition -> !condition.rodTypes.isEmpty()) ? "fishing" : positionType;
+      this.source = source != null && !source.isBlank() ? source : "unknown";
+      this.hasUnknownConditions = conditions.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
+         || antiConditions.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
+         || weightMultipliers.stream()
             .anyMatch(
-               item -> item.conditions.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
-                  || item.antiConditions.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
+               multiplier -> multiplier.conditions.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
+                  || multiplier.antiConditions.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
             );
    }
 
-   public void setSource(String text) {
-      if (text != null && !text.isBlank()) {
-         this.source = text;
+   public void setSource(String source) {
+      if (source != null && !source.isBlank()) {
+         this.source = source;
       }
    }
 
@@ -77,7 +77,7 @@ public final class SpawnEntry {
       } else {
          return this.antiConditions.stream().anyMatch(SpawnCondition::hasNonBiomeConstraint)
             ? true
-            : this.weightMultipliers.stream().anyMatch(item -> !item.conditions.isEmpty() || !item.antiConditions.isEmpty());
+            : this.weightMultipliers.stream().anyMatch(multiplier -> !multiplier.conditions.isEmpty() || !multiplier.antiConditions.isEmpty());
       }
    }
 
@@ -101,14 +101,14 @@ public final class SpawnEntry {
       return !this.isFishingRoute() && this.hasPositiveBiomeConstraint() && !this.hasStructureConstraint();
    }
 
-   public boolean explicitlyTargetsBiome(String text) {
-      if (text != null && !text.isBlank()) {
-         String lower = text.toLowerCase(Locale.ROOT);
+   public boolean explicitlyTargetsBiome(String biomeId) {
+      if (biomeId != null && !biomeId.isBlank()) {
+         String wantedBiome = biomeId.toLowerCase(Locale.ROOT);
 
          for (SpawnCondition condition : this.conditions) {
-            for (String value : condition.biomes) {
-               String lower2 = value.toLowerCase(Locale.ROOT);
-               if (lower2.equals(lower) || lower2.contains("ultra") || lower2.contains("void")) {
+            for (String selector : condition.biomes) {
+               String normalizedSelector = selector.toLowerCase(Locale.ROOT);
+               if (normalizedSelector.equals(wantedBiome) || normalizedSelector.contains("ultra") || normalizedSelector.contains("void")) {
                   return true;
                }
             }
@@ -122,9 +122,13 @@ public final class SpawnEntry {
 
    public boolean explicitlyTargetsAquaticBiome() {
       for (SpawnCondition condition : this.conditions) {
-         for (String text : condition.biomes) {
-            String lower = text.toLowerCase(Locale.ROOT);
-            if (lower.contains("ocean") || lower.contains("river") || lower.contains("coast") || lower.contains("beach") || lower.contains("swamp")) {
+         for (String selector : condition.biomes) {
+            String normalizedSelector = selector.toLowerCase(Locale.ROOT);
+            if (normalizedSelector.contains("ocean")
+               || normalizedSelector.contains("river")
+               || normalizedSelector.contains("coast")
+               || normalizedSelector.contains("beach")
+               || normalizedSelector.contains("swamp")) {
                return true;
             }
          }
@@ -134,9 +138,9 @@ public final class SpawnEntry {
    }
 
    public List<String> requirementSummaryParts() {
-      ArrayList arrayList = new ArrayList();
+      List<String> parts = new ArrayList<>();
 
-      arrayList.add(switch (this.context) {
+      parts.add(switch (this.context) {
          case "submerged" -> "Underwater/submerged";
          case "surface" -> "Water/lava surface";
          case "seafloor" -> "Seafloor";
@@ -147,14 +151,14 @@ public final class SpawnEntry {
       });
 
       for (SpawnCondition condition : this.conditions) {
-         arrayList.addAll(condition.conciseSummaryParts());
+         parts.addAll(condition.conciseSummaryParts());
       }
 
       for (SpawnCondition condition : this.antiConditions) {
-         arrayList.addAll(condition.conciseAvoidSummaryParts());
+         parts.addAll(condition.conciseAvoidSummaryParts());
       }
 
-      return arrayList;
+      return parts;
    }
 
    public record WeightMultiplier(double multiplier, List<SpawnCondition> conditions, List<SpawnCondition> antiConditions) {
