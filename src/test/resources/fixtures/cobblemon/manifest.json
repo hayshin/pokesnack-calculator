@@ -1,0 +1,23 @@
+{
+  "species": [
+    "okidogi",
+    "tapukoko",
+    "terrakion",
+    "ragingbolt",
+    "kangaskhan",
+    "lokix",
+    "dedenne",
+    "luxio",
+    "purrloin",
+    "blitzle",
+    "litleo",
+    "phanpy",
+    "donphan",
+    "poochyena",
+    "entei",
+    "falinks",
+    "golett",
+    "ditto"
+  ],
+  "source": "Cobblemon 1.8.4 (common/src/main/resources/data/cobblemon)"
+}

@@ -13,11 +13,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import net.minecraft.client.resource.language.I18n;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
-import net.minecraft.world.biome.Biome;
 
 public final class BiomeCatalog {
    private static final Map<String, List<String>> SPECIES_BIOME_CACHE = new ConcurrentHashMap<>();
@@ -31,20 +28,19 @@ public final class BiomeCatalog {
       NATURAL_BIOME_CACHE.clear();
    }
 
-   public static List<String> allBiomeIds(Registry<Biome> var0) {
+   public static List<String> allBiomeIds(BiomeLookup var0) {
       BiomeReplacementPolicy.refreshForCurrentConnection();
-      return var0.getKeys()
+      return var0.ids()
          .stream()
-         .map(RegistryKey::getValue)
          .map(Object::toString)
          .filter(var1 -> !BiomeReplacementPolicy.isReplacedSource(var0, var1))
          .sorted(String.CASE_INSENSITIVE_ORDER)
          .toList();
    }
 
-   public static List<String> naturallySupportedBiomeIds(Registry<Biome> var0, DataIndex var1) {
+   public static List<String> naturallySupportedBiomeIds(BiomeLookup var0, DataIndex var1) {
       List<String> var2 = allBiomeIds(var0);
-      int var3 = var0.getKeys().size();
+      int var3 = var0.ids().size();
       int var4 = Math.max(0, var3 - var2.size());
       String var5 = BiomeReplacementPolicy.cacheIdentity();
       String var6 = System.identityHashCode(var1) + ":" + var5 + ":" + var2.hashCode();
@@ -93,15 +89,15 @@ public final class BiomeCatalog {
       return var1.contains("ultrabeast") || var1.contains("ultra_void");
    }
 
-   public static List<String> possibleBiomesForSpecies(Registry<Biome> var0, DataIndex var1, SpeciesInfo var2) {
+   public static List<String> possibleBiomesForSpecies(BiomeLookup var0, DataIndex var1, SpeciesInfo var2) {
       return possibleBiomesForSpecies(var0, var1, var2, null, true);
    }
 
-   public static List<String> possibleBiomesForSpecies(Registry<Biome> var0, DataIndex var1, SpeciesInfo var2, String var3) {
+   public static List<String> possibleBiomesForSpecies(BiomeLookup var0, DataIndex var1, SpeciesInfo var2, String var3) {
       return possibleBiomesForSpecies(var0, var1, var2, var3, true);
    }
 
-   public static List<String> possibleBiomesForSpecies(Registry<Biome> var0, DataIndex var1, SpeciesInfo var2, String var3, boolean var4) {
+   public static List<String> possibleBiomesForSpecies(BiomeLookup var0, DataIndex var1, SpeciesInfo var2, String var3, boolean var4) {
       if (var2 == null) {
          return allBiomeIds(var0);
       }

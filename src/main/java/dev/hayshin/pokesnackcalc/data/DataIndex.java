@@ -31,6 +31,7 @@ import java.util.Map.Entry;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -46,6 +47,7 @@ public final class DataIndex {
    private int inactiveSpawnRuleFileCount;
    private int excludedSpawnRouteCount;
    private final List<String> excludedSpawnRoutes = new ArrayList<>();
+   private Predicate<String> isModLoaded = modId -> FabricLoader.getInstance().isModLoaded(modId);
    private volatile List<SpeciesInfo> browserSpecies;
    private volatile Map<String, List<DataIndex.FormSpawnOption>> spawnFormOptionsBySpecies;
    private static final String BASE_FORM_KEY = "__base__";
@@ -575,6 +577,22 @@ public final class DataIndex {
       }
    }
 
+   /**
+    * Builds an index from plain data roots (directories laid out as {@code <namespace>/<category>/...}), applied in
+    * order so later roots override earlier ones, like datapacks do. Used by tests; does not touch Fabric or caches.
+    */
+   public static DataIndex fromDataRoots(List<Path> dataRoots, Predicate<String> isModLoaded) {
+      DataIndex index = new DataIndex();
+      index.isModLoaded = isModLoaded;
+      LinkedHashMap<String, DataIndex.ResourceJson> resources = new LinkedHashMap<>();
+      for (Path root : dataRoots) {
+         scanDataRoot(root, resources, index.warnings, "test " + root.getFileName());
+      }
+
+      index.parseResources(resources);
+      return index;
+   }
+
    private static DataIndex load() {
       DataIndex var0 = new DataIndex();
       LinkedHashMap<String, DataIndex.ResourceJson> var1 = new LinkedHashMap<>();
@@ -601,6 +619,13 @@ public final class DataIndex {
       scanConfiguredDatapackLocation(var13.resolve("global_packs").resolve("required_data"), var1, var0.warnings, var14);
       scanConfiguredDatapackLocation(var13.resolve("global_packs").resolve("optional_data"), var1, var0.warnings, var14);
       scanGlobalPacksConfig(var13, var1, var0.warnings, var14);
+      var0.parseResources(var1);
+      DataAuditSourceStore.save(var0);
+      return var0;
+   }
+
+   private void parseResources(LinkedHashMap<String, DataIndex.ResourceJson> var1) {
+      DataIndex var0 = this;
       Map<String, DataIndex.SpawnPreset> var7 = new HashMap<>();
 
       for (Entry<String, DataIndex.ResourceJson> var9 : var1.entrySet()) {
@@ -641,9 +666,6 @@ public final class DataIndex {
       if (var0.excludedSpawnRouteCount > 0) {
          var0.warnings.add("Ignored " + var0.excludedSpawnRouteCount + " inactive spawn route(s), including disabled pools and non-positive weights.");
       }
-
-      DataAuditSourceStore.save(var0);
-      return var0;
    }
 
    private static int scanEnabledResourcePacks(Path var0, LinkedHashMap<String, DataIndex.ResourceJson> var1, List<String> var2, Set<Path> var3) {
@@ -1210,16 +1232,14 @@ public final class DataIndex {
    }
 
    private boolean modsSatisfied(JsonObject var1) {
-      FabricLoader var2 = FabricLoader.getInstance();
-
       for (String var4 : stringList(var1.get("neededInstalledMods"))) {
-         if (!var2.isModLoaded(var4)) {
+         if (!this.isModLoaded.test(var4)) {
             return false;
          }
       }
 
       for (String var6 : stringList(var1.get("neededUninstalledMods"))) {
-         if (var2.isModLoaded(var6)) {
+         if (this.isModLoaded.test(var6)) {
             return false;
          }
       }

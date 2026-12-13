@@ -5,96 +5,90 @@ import dev.hayshin.pokesnackcalc.data.SpawnEntry;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry.Reference;
-import net.minecraft.registry.tag.TagKey;
+import java.util.function.Predicate;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.biome.Biome;
 
+/** Answers biome questions for a single biome: does it match a selector like {@code #cobblemon:is_savanna}? */
 public final class BiomeMatcher {
    private final Identifier biomeId;
-   private final Reference<Biome> biomeEntry;
+   private final Predicate<Identifier> tagMembership;
 
-   private BiomeMatcher(Identifier var1, Reference<Biome> var2) {
-      this.biomeId = var1;
-      this.biomeEntry = var2;
+   private BiomeMatcher(Identifier biomeId, Predicate<Identifier> tagMembership) {
+      this.biomeId = biomeId;
+      this.tagMembership = tagMembership;
    }
 
-   public static Optional<BiomeMatcher> create(Registry<Biome> var0, String var1) {
-      String var3 = var1 == null ? "" : var1.trim().toLowerCase(Locale.ROOT);
-      if (var3.isBlank()) {
+   /**
+    * Creates a matcher for a biome id such as {@code savanna} or {@code terralith:shrubland}. Ids without a
+    * namespace default to {@code minecraft}. Returns empty when the id is invalid or the biome is unknown.
+    */
+   public static Optional<BiomeMatcher> create(BiomeLookup biomes, String rawBiomeId) {
+      String normalized = rawBiomeId == null ? "" : rawBiomeId.trim().toLowerCase(Locale.ROOT);
+      if (normalized.isBlank()) {
          return Optional.empty();
       }
 
-      if (!var3.contains(":")) {
-         var3 = "minecraft:" + var3;
+      if (!normalized.contains(":")) {
+         normalized = "minecraft:" + normalized;
       }
 
-      Identifier var2;
-      if ((var2 = Identifier.tryParse(var3)) == null) {
+      Identifier biomeId = Identifier.tryParse(normalized);
+      if (biomeId == null) {
          return Optional.empty();
       }
 
-      RegistryKey var5 = RegistryKey.of(RegistryKeys.BIOME, var2);
-      Optional var6 = var0.getEntry(var5);
-      return var6.map(var1x -> new BiomeMatcher(var2, (Reference<Biome>)var1x));
+      return biomes.tagMembership(biomeId).map(tags -> new BiomeMatcher(biomeId, tags));
    }
 
    public Identifier biomeId() {
       return this.biomeId;
    }
 
-   public boolean matchesSelector(String var1) {
-      if (var1 != null && !var1.isBlank()) {
-         String var3 = var1.trim().toLowerCase(Locale.ROOT);
-         if (var3.startsWith("#")) {
-            String var5 = var3.substring(1);
-            if (!var5.contains(":")) {
-               var5 = "cobblemon:" + var5;
-            }
-
-            Identifier var4;
-            return (var4 = Identifier.tryParse(var5)) != null && this.biomeEntry.isIn(TagKey.of(RegistryKeys.BIOME, var4));
-         } else {
-            if (!var3.contains(":")) {
-               var3 = "minecraft:" + var3;
-            }
-
-            Identifier var2;
-            return (var2 = Identifier.tryParse(var3)) != null && this.biomeId.equals(var2);
-         }
-      } else {
+   /**
+    * Matches a spawn-file biome selector. Tag selectors start with {@code #} and default to the {@code cobblemon}
+    * namespace; plain ids default to {@code minecraft}.
+    */
+   public boolean matchesSelector(String selector) {
+      if (selector == null || selector.isBlank()) {
          return false;
       }
+
+      String normalized = selector.trim().toLowerCase(Locale.ROOT);
+      if (normalized.startsWith("#")) {
+         String tag = normalized.substring(1);
+         if (!tag.contains(":")) {
+            tag = "cobblemon:" + tag;
+         }
+
+         Identifier tagId = Identifier.tryParse(tag);
+         return tagId != null && this.tagMembership.test(tagId);
+      }
+
+      if (!normalized.contains(":")) {
+         normalized = "minecraft:" + normalized;
+      }
+
+      Identifier selectedId = Identifier.tryParse(normalized);
+      return selectedId != null && this.biomeId.equals(selectedId);
    }
 
-   public boolean satisfiesEntryBiome(SpawnEntry var1) {
-      for (SpawnCondition var3 : var1.conditions) {
-         if (!var3.biomes.isEmpty() && var3.biomes.stream().noneMatch(this::matchesSelector)) {
-            return false;
-         }
-      }
-
-      for (SpawnCondition var5 : var1.antiConditions) {
-         if (var5.isBiomeOnly() && var5.biomes.stream().anyMatch(this::matchesSelector)) {
-            return false;
-         }
-      }
-
-      return true;
+   public boolean satisfiesEntryBiome(SpawnEntry entry) {
+      return this.satisfiesConditionsBiomeOnly(entry.conditions, entry.antiConditions);
    }
 
-   public boolean satisfiesConditionsBiomeOnly(List<SpawnCondition> var1, List<SpawnCondition> var2) {
-      for (SpawnCondition var4 : var1) {
-         if (!var4.biomes.isEmpty() && var4.biomes.stream().noneMatch(this::matchesSelector)) {
+   /**
+    * Checks only the biome part of the conditions: every condition that lists biomes must include this one, and no
+    * biome-only anticondition may include it.
+    */
+   public boolean satisfiesConditionsBiomeOnly(List<SpawnCondition> conditions, List<SpawnCondition> antiConditions) {
+      for (SpawnCondition condition : conditions) {
+         if (!condition.biomes.isEmpty() && condition.biomes.stream().noneMatch(this::matchesSelector)) {
             return false;
          }
       }
 
-      for (SpawnCondition var6 : var2) {
-         if (var6.isBiomeOnly() && var6.biomes.stream().anyMatch(this::matchesSelector)) {
+      for (SpawnCondition antiCondition : antiConditions) {
+         if (antiCondition.isBiomeOnly() && antiCondition.biomes.stream().anyMatch(this::matchesSelector)) {
             return false;
          }
       }
@@ -103,18 +97,20 @@ public final class BiomeMatcher {
    }
 
    public boolean isAquaticDominant() {
-      String var1 = this.biomeId.getPath().toLowerCase(Locale.ROOT);
-      return !var1.contains("ocean") && !var1.contains("river")
-         ? this.matchesSelector("#minecraft:is_ocean")
-            || this.matchesSelector("#minecraft:is_river")
-            || this.matchesSelector("#cobblemon:is_ocean")
-            || this.matchesSelector("#cobblemon:is_river")
-         : true;
+      String path = this.biomeId.getPath().toLowerCase(Locale.ROOT);
+      if (path.contains("ocean") || path.contains("river")) {
+         return true;
+      }
+
+      return this.matchesSelector("#minecraft:is_ocean")
+         || this.matchesSelector("#minecraft:is_river")
+         || this.matchesSelector("#cobblemon:is_ocean")
+         || this.matchesSelector("#cobblemon:is_river");
    }
 
    public boolean isOceanBiome() {
-      String var1 = this.biomeId.getPath().toLowerCase(Locale.ROOT);
-      return var1.contains("ocean")
+      String path = this.biomeId.getPath().toLowerCase(Locale.ROOT);
+      return path.contains("ocean")
          || this.matchesSelector("#minecraft:is_ocean")
          || this.matchesSelector("#cobblemon:is_ocean");
    }
@@ -124,10 +120,9 @@ public final class BiomeMatcher {
          return true;
       }
 
-      String var1 = this.biomeId.getPath().toLowerCase(Locale.ROOT);
-
-      for (String var3 : List.of("beach", "coast", "swamp", "marsh", "wetland", "lake", "mangrove", "bayou", "reef", "lagoon", "freshwater", "waterway")) {
-         if (var1.contains(var3)) {
+      String path = this.biomeId.getPath().toLowerCase(Locale.ROOT);
+      for (String fragment : List.of("beach", "coast", "swamp", "marsh", "wetland", "lake", "mangrove", "bayou", "reef", "lagoon", "freshwater", "waterway")) {
+         if (path.contains(fragment)) {
             return true;
          }
       }
@@ -143,10 +138,9 @@ public final class BiomeMatcher {
    }
 
    public boolean isLavaFriendly() {
-      String var1 = this.biomeId.getPath().toLowerCase(Locale.ROOT);
-
-      for (String var3 : List.of("volcan", "lava", "magma", "basalt", "infernal")) {
-         if (var1.contains(var3)) {
+      String path = this.biomeId.getPath().toLowerCase(Locale.ROOT);
+      for (String fragment : List.of("volcan", "lava", "magma", "basalt", "infernal")) {
+         if (path.contains(fragment)) {
             return true;
          }
       }
@@ -155,10 +149,9 @@ public final class BiomeMatcher {
    }
 
    public boolean isCaveLike() {
-      String var1 = this.biomeId.getPath().toLowerCase(Locale.ROOT);
-
-      for (String var3 : List.of("cave", "cavern", "grotto", "underground", "subterranean", "deep_dark", "deepdark")) {
-         if (var1.contains(var3)) {
+      String path = this.biomeId.getPath().toLowerCase(Locale.ROOT);
+      for (String fragment : List.of("cave", "cavern", "grotto", "underground", "subterranean", "deep_dark", "deepdark")) {
+         if (path.contains(fragment)) {
             return true;
          }
       }

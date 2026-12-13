@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "synthetic-okidogi-savanna",
+      "pokemon": "okidogi",
+      "presets": ["natural"],
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "ultra-rare",
+      "level": "50-60",
+      "weight": 0.5,
+      "condition": { "canSeeSky": true, "biomes": ["#cobblemon:is_savanna"] }
+    }
+  ]
+}

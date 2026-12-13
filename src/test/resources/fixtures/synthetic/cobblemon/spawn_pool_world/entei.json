@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "synthetic-entei-structure-only",
+      "pokemon": "entei",
+      "presets": ["natural"],
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "ultra-rare",
+      "level": "50-60",
+      "weight": 30.0,
+      "condition": { "structures": ["synthetic:burned_tower"] }
+    }
+  ]
+}

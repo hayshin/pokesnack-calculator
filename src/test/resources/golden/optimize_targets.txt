@@ -1,0 +1,17 @@
+== okidogi biomes=1 routes=1
+  minecraft:savanna      0.416379 [KELPSY, ENCHANTED_GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE] rank=1
+== ditto biomes=5 routes=10
+  minecraft:desert       1.000000 [POMEG, CHILAN, ENCHANTED_GOLDEN_APPLE] rank=1
+  minecraft:jungle       1.000000 [POMEG, CHILAN, ENCHANTED_GOLDEN_APPLE] rank=1
+  minecraft:plains       1.000000 [POMEG, CHILAN, ENCHANTED_GOLDEN_APPLE] rank=1
+  minecraft:badlands     0.658503 [POMEG, ENCHANTED_GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE] rank=1
+  minecraft:savanna      0.526802 [POMEG, ENCHANTED_GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE] rank=1
+== purrloin biomes=3 routes=6
+  minecraft:jungle       1.000000 [TAMATO, COLBUR, ENCHANTED_GOLDEN_APPLE] rank=1
+  minecraft:plains       1.000000 [TAMATO, COLBUR, ENCHANTED_GOLDEN_APPLE] rank=1
+  minecraft:savanna      0.877145 [TAMATO, COLBUR, NONE] rank=1
+== kangaskhan biomes=1 routes=1
+  minecraft:savanna      0.257004 [POMEG, LUM, ENCHANTED_GOLDEN_APPLE] rank=1
+== golett biomes=2 routes=2
+  minecraft:jungle       1.000000 [KELPSY, ENCHANTED_GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE] rank=1
+  minecraft:desert       0.893449 [KELPSY, KASIB, NONE] rank=1

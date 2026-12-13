@@ -4,6 +4,7 @@ import dev.hayshin.pokesnackcalc.cache.DiskCacheStore;
 import dev.hayshin.pokesnackcalc.cache.SessionDiagnostics;
 import dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer;
 import dev.hayshin.pokesnackcalc.calc.BiomeCatalog;
+import dev.hayshin.pokesnackcalc.calc.BiomeLookup;
 import dev.hayshin.pokesnackcalc.calc.BiomeMatcher;
 import dev.hayshin.pokesnackcalc.calc.BiomeReplacementPolicy;
 import dev.hayshin.pokesnackcalc.calc.HabitatPolicy;
@@ -1791,7 +1792,7 @@ public final class SnackCalculatorScreen extends Screen {
             this.selectedSpawnForm = null;
          }
 
-         Registry var3 = var2.world.getRegistryManager().get(RegistryKeys.BIOME);
+         BiomeLookup var3 = BiomeLookup.of(var2.world.getRegistryManager().get(RegistryKeys.BIOME));
          this.availableBiomes = this.selectedPokemon == null
             ? BiomeCatalog.naturallySupportedBiomeIds(var3, DataIndex.get())
             : BiomeCatalog.possibleBiomesForSpecies(var3, DataIndex.get(), this.selectedPokemon, this.selectedSpawnFilter(), MenuStateStore.practicalHabitats());
@@ -1966,7 +1967,7 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       if (this.selectedBiomeId != null && !this.selectedBiomeId.isBlank()) {
-         Registry var2 = var1.world.getRegistryManager().get(RegistryKeys.BIOME);
+         BiomeLookup var2 = BiomeLookup.of(var1.world.getRegistryManager().get(RegistryKeys.BIOME));
          Optional var3 = BiomeMatcher.create(var2, this.selectedBiomeId);
          if (var3.isEmpty()) {
             this.statusLine = "Biome is no longer present in the synced registry: " + this.selectedBiomeId;
@@ -2045,7 +2046,7 @@ public final class SnackCalculatorScreen extends Screen {
                String var3 = this.selectedTargetDisplayName();
                DataIndex var4 = DataIndex.get();
                StructureSelectorPolicy.logAudit(var4);
-                Registry<Biome> var5 = var1.world.getRegistryManager().get(RegistryKeys.BIOME);
+                BiomeLookup var5 = BiomeLookup.of(var1.world.getRegistryManager().get(RegistryKeys.BIOME));
                boolean var6 = MenuStateStore.requireBiteReducer();
                boolean var7 = MenuStateStore.practicalHabitats();
                boolean var8 = MenuStateStore.avoidEnchantedGoldenApple();

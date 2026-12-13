@@ -13,8 +13,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.registry.Registry;
-import net.minecraft.world.biome.Biome;
 
 public final class BestPokeSnackOptimizer {
    private static final List<String> BUCKETS = List.of("common", "uncommon", "rare", "ultrarare");
@@ -36,24 +34,24 @@ public final class BestPokeSnackOptimizer {
       preparedIndex = null;
    }
 
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(Registry<Biome> var1, String var2, int var3) {
+   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(BiomeLookup var1, String var2, int var3) {
       return this.optimizeAllBiomes(var1, var2, null, var3, false, true);
    }
 
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(Registry<Biome> var1, String var2, int var3, boolean var4) {
+   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(BiomeLookup var1, String var2, int var3, boolean var4) {
       return this.optimizeAllBiomes(var1, var2, null, var3, var4, true);
    }
 
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(Registry<Biome> var1, String var2, String var3, int var4, boolean var5) {
+   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(BiomeLookup var1, String var2, String var3, int var4, boolean var5) {
       return this.optimizeAllBiomes(var1, var2, var3, var4, var5, true);
    }
 
-   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(Registry<Biome> var1, String var2, String var3, int var4, boolean var5, boolean var6) {
+   public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(BiomeLookup var1, String var2, String var3, int var4, boolean var5, boolean var6) {
       return this.optimizeAllBiomes(var1, var2, var3, var4, var5, var6, false, false);
    }
 
    public BestPokeSnackOptimizer.OptimizationResult optimizeAllBiomes(
-      Registry<Biome> var1, String var2, String var3, int var4, boolean var5, boolean var6, boolean var7, boolean var8
+      BiomeLookup var1, String var2, String var3, int var4, boolean var5, boolean var6, boolean var7, boolean var8
    ) {
       long var9 = System.nanoTime();
       SpeciesInfo var11 = this.data.findSpecies(var2);

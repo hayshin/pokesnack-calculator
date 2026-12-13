@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "synthetic-tapukoko-savanna",
+      "pokemon": "tapukoko",
+      "presets": ["natural"],
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "ultra-rare",
+      "level": "50-60",
+      "weight": 1.0,
+      "condition": { "biomes": ["#cobblemon:is_savanna"] }
+    }
+  ]
+}

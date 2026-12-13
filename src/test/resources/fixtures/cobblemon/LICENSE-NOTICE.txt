@@ -1,0 +1,2 @@
+Files under this directory are copied from Cobblemon (https://gitlab.com/cable-mc/cobblemon)
+and are licensed under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/

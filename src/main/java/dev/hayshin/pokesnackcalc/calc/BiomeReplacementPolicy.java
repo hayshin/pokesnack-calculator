@@ -18,9 +18,7 @@ import java.util.Optional;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ServerInfo;
-import net.minecraft.registry.Registry;
 import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.world.biome.Biome;
 
 public final class BiomeReplacementPolicy {
    private static final Object LOCK = new Object();
@@ -73,7 +71,7 @@ public final class BiomeReplacementPolicy {
       return state.sourceSelectors();
    }
 
-   public static boolean isReplacedSource(Registry<Biome> var0, String var1) {
+   public static boolean isReplacedSource(BiomeLookup var0, String var1) {
       List<String> var2 = state.sourceSelectors();
       if (var2.isEmpty()) {
          return false;

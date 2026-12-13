@@ -1,0 +1,17 @@
+tier=0 eligible=23 filtered=0 extra=23 unknown=0
+  poochyena      0.418986 entries=2 extra=true
+  purrloin       0.204237 entries=4 extra=true
+  golett         0.144811 entries=2 extra=true
+  ditto          0.063729 entries=3 extra=true
+  dedenne        0.050670 entries=1 extra=true
+  blitzle        0.040547 entries=1 extra=true
+  phanpy         0.040547 entries=1 extra=true
+  litleo         0.013516 entries=1 extra=true
+  kangaskhan     0.006436 entries=1 extra=true
+  donphan        0.004505 entries=1 extra=true
+  lokix          0.004505 entries=1 extra=true
+  entei          0.003311 entries=1 extra=true
+  falinks        0.002574 entries=1 extra=true
+  luxio          0.001459 entries=1 extra=true
+  tapukoko       0.000110 entries=1 extra=true
+  okidogi        0.000055 entries=1 extra=true

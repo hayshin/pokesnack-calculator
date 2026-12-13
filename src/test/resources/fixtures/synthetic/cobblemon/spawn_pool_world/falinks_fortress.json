@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "synthetic-falinks-fortress-only",
+      "pokemon": "falinks",
+      "presets": ["natural"],
+      "type": "pokemon",
+      "spawnablePositionType": "grounded",
+      "bucket": "rare",
+      "level": "20-40",
+      "weight": 40.0,
+      "condition": { "maxY": 75, "structures": ["minecraft:fortress"] }
+    }
+  ]
+}

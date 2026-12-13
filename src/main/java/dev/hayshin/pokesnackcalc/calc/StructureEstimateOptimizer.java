@@ -13,8 +13,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import net.minecraft.registry.Registry;
-import net.minecraft.world.biome.Biome;
 
 public final class StructureEstimateOptimizer {
    private static final List<String> BUCKETS = List.of("common", "uncommon", "rare", "ultrarare");
@@ -24,7 +22,7 @@ public final class StructureEstimateOptimizer {
       this.data = var1;
    }
 
-   public StructureEstimateOptimizer.Result optimize(Registry<Biome> var1, String var2, String var3, boolean var4, boolean var5, boolean var6, boolean var7) {
+   public StructureEstimateOptimizer.Result optimize(BiomeLookup var1, String var2, String var3, boolean var4, boolean var5, boolean var6, boolean var7) {
       long var8 = System.nanoTime();
       SpeciesInfo var10 = this.data.findSpecies(var2);
       if (var10 == null) {
