@@ -8,8 +8,8 @@ public final class HabitatPolicy {
    private HabitatPolicy() {
    }
 
-   public static boolean allows(BiomeMatcher biome, SpawnEntry entry, boolean flag) {
-      if (!flag || biome == null || entry == null) {
+   public static boolean allows(BiomeMatcher biome, SpawnEntry entry, boolean practicalHabitats) {
+      if (!practicalHabitats || biome == null || entry == null) {
          return true;
       }
 
@@ -18,12 +18,12 @@ public final class HabitatPolicy {
          && !hasCaveSkyConflict(biome.isCaveLike(), entry);
    }
 
-   static boolean hasGroundedOceanConflict(boolean flag, String text) {
-      return flag && "grounded".equals(normalizeContext(text));
+   static boolean hasGroundedOceanConflict(boolean oceanBiome, String context) {
+      return oceanBiome && "grounded".equals(normalizeContext(context));
    }
 
-   static boolean hasCaveSkyConflict(boolean flag, SpawnEntry entry) {
-      if (!flag || entry == null) {
+   static boolean hasCaveSkyConflict(boolean caveBiome, SpawnEntry entry) {
+      if (!caveBiome || entry == null) {
          return false;
       }
 
@@ -51,29 +51,29 @@ public final class HabitatPolicy {
          : 1;
    }
 
-   static boolean allows(boolean flag, String text, boolean value) {
-      return !flag || !"grounded".equals(normalizeContext(text)) || value;
+   static boolean allows(boolean practicalHabitats, String context, boolean groundedAllowed) {
+      return !practicalHabitats || !"grounded".equals(normalizeContext(context)) || groundedAllowed;
    }
 
-   static int rankForSignals(boolean flag, boolean value, boolean flag2, boolean value2, boolean flag3, String text, boolean value3, boolean flag4) {
-      String normalizeContext = normalizeContext(text);
-      if ("grounded".equals(normalizeContext)) {
-         if (flag) {
-            return flag3 ? 0 : 3;
+   static int rankForSignals(boolean aquaticDominant, boolean aquaticFriendly, boolean lavaFriendly, boolean matchedSpecificSelector, boolean matchedAquaticSelector, String context, boolean requiresWater, boolean requiresLava) {
+      String normalizedContext = normalizeContext(context);
+      if ("grounded".equals(normalizedContext)) {
+         if (aquaticDominant) {
+            return matchedAquaticSelector ? 0 : 3;
          } else {
-            return flag3 ? 0 : 1;
+            return matchedAquaticSelector ? 0 : 1;
          }
-      } else if (!isAquaticContext(normalizeContext)) {
+      } else if (!isAquaticContext(normalizedContext)) {
          return 1;
-      } else if (flag4) {
-         return !flag2 && !value2 ? 2 : 0;
+      } else if (requiresLava) {
+         return !lavaFriendly && !matchedSpecificSelector ? 2 : 0;
       } else {
-         return !value && !value2 ? 2 : 0;
+         return !aquaticFriendly && !matchedSpecificSelector ? 2 : 0;
       }
    }
 
-   static boolean isAquaticContext(String text) {
-      return switch (normalizeContext(text)) {
+   static boolean isAquaticContext(String context) {
+      return switch (normalizeContext(context)) {
          case "submerged", "surface", "seafloor" -> true;
          default -> false;
       };
@@ -81,8 +81,8 @@ public final class HabitatPolicy {
 
    private static boolean hasMatchedSpecificBiomeSelector(BiomeMatcher biome, SpawnEntry entry) {
       for (SpawnCondition condition : entry.conditions) {
-         for (String text : condition.biomes) {
-            if (!isBroadBiomeSelector(text) && biome.matchesSelector(text)) {
+         for (String selector : condition.biomes) {
+            if (!isBroadBiomeSelector(selector) && biome.matchesSelector(selector)) {
                return true;
             }
          }
@@ -93,11 +93,11 @@ public final class HabitatPolicy {
 
    private static boolean hasMatchedAquaticSelector(BiomeMatcher biome, SpawnEntry entry) {
       for (SpawnCondition condition : entry.conditions) {
-         for (String text : condition.biomes) {
-            String value = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
-            if (biome.matchesSelector(text)
+         for (String selector : condition.biomes) {
+            String normalizedSelector = selector == null ? "" : selector.trim().toLowerCase(Locale.ROOT);
+            if (biome.matchesSelector(selector)
                && containsAny(
-                  value,
+                  normalizedSelector,
                   "ocean",
                   "river",
                   "water",
@@ -122,19 +122,19 @@ public final class HabitatPolicy {
       return false;
    }
 
-   private static boolean isBroadBiomeSelector(String text) {
-      if (text == null) {
+   private static boolean isBroadBiomeSelector(String selector) {
+      if (selector == null) {
          return true;
       }
 
-      String lower = text.trim().toLowerCase(Locale.ROOT);
-      return lower.isBlank() || lower.equals("#is_overworld") || lower.endsWith(":is_overworld");
+      String normalized = selector.trim().toLowerCase(Locale.ROOT);
+      return normalized.isBlank() || normalized.equals("#is_overworld") || normalized.endsWith(":is_overworld");
    }
 
-   private static boolean requiresFluid(SpawnEntry entry, String text) {
+   private static boolean requiresFluid(SpawnEntry entry, String fluidName) {
       for (SpawnCondition condition : entry.conditions) {
-         for (String value : condition.fluid) {
-            if (value != null && value.toLowerCase(Locale.ROOT).contains(text)) {
+         for (String fluid : condition.fluid) {
+            if (fluid != null && fluid.toLowerCase(Locale.ROOT).contains(fluidName)) {
                return true;
             }
          }
@@ -143,9 +143,9 @@ public final class HabitatPolicy {
       return false;
    }
 
-   private static boolean containsAny(String text, String... value) {
-      for (String text2 : value) {
-         if (text.contains(text2)) {
+   private static boolean containsAny(String haystack, String... needles) {
+      for (String needle : needles) {
+         if (haystack.contains(needle)) {
             return true;
          }
       }
@@ -153,7 +153,7 @@ public final class HabitatPolicy {
       return false;
    }
 
-   private static String normalizeContext(String text) {
-      return text == null ? "grounded" : text.trim().toLowerCase(Locale.ROOT);
+   private static String normalizeContext(String context) {
+      return context == null ? "grounded" : context.trim().toLowerCase(Locale.ROOT);
    }
 }

@@ -33,122 +33,122 @@ public final class BiomeCatalog {
       return biomeLookup.ids()
          .stream()
          .map(Object::toString)
-         .filter(text -> !BiomeReplacementPolicy.isReplacedSource(biomeLookup, text))
+         .filter(biomeId -> !BiomeReplacementPolicy.isReplacedSource(biomeLookup, biomeId))
          .sorted(String.CASE_INSENSITIVE_ORDER)
          .toList();
    }
 
    public static List<String> naturallySupportedBiomeIds(BiomeLookup biomeLookup, DataIndex index) {
-      List<String> allBiomeIds = allBiomeIds(biomeLookup);
-      int size = biomeLookup.ids().size();
-      int max = Math.max(0, size - allBiomeIds.size());
+      List<String> accessibleBiomes = allBiomeIds(biomeLookup);
+      int registeredCount = biomeLookup.ids().size();
+      int replacedCount = Math.max(0, registeredCount - accessibleBiomes.size());
       String cacheIdentity = BiomeReplacementPolicy.cacheIdentity();
-      String text = System.identityHashCode(index) + ":" + cacheIdentity + ":" + allBiomeIds.hashCode();
-      List<String> texts = NATURAL_BIOME_CACHE.get(text);
-      if (texts != null) {
-         return texts;
+      String cacheKey = System.identityHashCode(index) + ":" + cacheIdentity + ":" + accessibleBiomes.hashCode();
+      List<String> cached = NATURAL_BIOME_CACHE.get(cacheKey);
+      if (cached != null) {
+         return cached;
       }
 
-      List<SpawnEntry> entries = index.spawns().stream().filter(SpawnEntry::isBiomeRankable).toList();
-      List<String> value = new ArrayList<>();
-      List<String> texts2 = new ArrayList<>();
+      List<SpawnEntry> rankableSpawns = index.spawns().stream().filter(SpawnEntry::isBiomeRankable).toList();
+      List<String> supported = new ArrayList<>();
+      List<String> unsupported = new ArrayList<>();
 
-      for (String text2 : allBiomeIds) {
-         boolean specialSpawnBiome = isSpecialSpawnBiome(text2);
-         boolean flag = BiomeMatcher.create(biomeLookup, text2)
-            .map(biome -> entries.stream().anyMatch(entry -> biome.satisfiesEntryBiome(entry) && (!specialSpawnBiome || entry.explicitlyTargetsBiome(text2))))
+      for (String biomeId : accessibleBiomes) {
+         boolean specialBiome = isSpecialSpawnBiome(biomeId);
+         boolean hasNaturalRoute = BiomeMatcher.create(biomeLookup, biomeId)
+            .map(biome -> rankableSpawns.stream().anyMatch(entry -> biome.satisfiesEntryBiome(entry) && (!specialBiome || entry.explicitlyTargetsBiome(biomeId))))
             .orElse(false);
-         (flag ? value : texts2).add(text2);
+         (hasNaturalRoute ? supported : unsupported).add(biomeId);
       }
 
-      List<String> value2 = List.copyOf(value);
-      NATURAL_BIOME_CACHE.put(text, value2);
+      List<String> result = List.copyOf(supported);
+      NATURAL_BIOME_CACHE.put(cacheKey, result);
       SessionDiagnostics.event(
          "biome-coverage",
          "registry="
-            + size
+            + registeredCount
             + " accessible="
-            + allBiomeIds.size()
+            + accessibleBiomes.size()
             + " replaced="
-            + max
+            + replacedCount
             + " supported="
-            + value2.size()
+            + result.size()
             + " noNaturalRoutes="
-            + texts2.size()
+            + unsupported.size()
             + " ids="
-            + String.join(",", texts2)
+            + String.join(",", unsupported)
       );
       SessionDiagnostics.event(
-         "biome-labels", "count=" + value2.size() + " ids=" + value2.stream().map(item -> item + "=" + friendlyName(item)).collect(Collectors.joining("|"))
+         "biome-labels", "count=" + result.size() + " ids=" + result.stream().map(biomeId -> biomeId + "=" + friendlyName(biomeId)).collect(Collectors.joining("|"))
       );
-      return value2;
+      return result;
    }
 
-   private static boolean isSpecialSpawnBiome(String text) {
-      String value = text == null ? "" : text.toLowerCase(Locale.ROOT);
-      return value.contains("ultrabeast") || value.contains("ultra_void");
+   private static boolean isSpecialSpawnBiome(String biomeId) {
+      String lower = biomeId == null ? "" : biomeId.toLowerCase(Locale.ROOT);
+      return lower.contains("ultrabeast") || lower.contains("ultra_void");
    }
 
    public static List<String> possibleBiomesForSpecies(BiomeLookup biomeLookup, DataIndex index, SpeciesInfo species) {
       return possibleBiomesForSpecies(biomeLookup, index, species, null, true);
    }
 
-   public static List<String> possibleBiomesForSpecies(BiomeLookup biomeLookup, DataIndex index, SpeciesInfo species, String text) {
-      return possibleBiomesForSpecies(biomeLookup, index, species, text, true);
+   public static List<String> possibleBiomesForSpecies(BiomeLookup biomeLookup, DataIndex index, SpeciesInfo species, String formFilter) {
+      return possibleBiomesForSpecies(biomeLookup, index, species, formFilter, true);
    }
 
-   public static List<String> possibleBiomesForSpecies(BiomeLookup biomeLookup, DataIndex index, SpeciesInfo species, String text, boolean flag) {
+   public static List<String> possibleBiomesForSpecies(BiomeLookup biomeLookup, DataIndex index, SpeciesInfo species, String formFilter, boolean practicalHabitats) {
       if (species == null) {
          return allBiomeIds(biomeLookup);
       }
 
-      List<String> naturallySupportedBiomeIds = naturallySupportedBiomeIds(biomeLookup, index);
-      String value = text == null ? "" : SpeciesInfo.normalize(text);
-      String text2 = System.identityHashCode(index)
+      List<String> candidateBiomes = naturallySupportedBiomeIds(biomeLookup, index);
+      String normalizedForm = formFilter == null ? "" : SpeciesInfo.normalize(formFilter);
+      String cacheKey = System.identityHashCode(index)
          + ":"
          + BiomeReplacementPolicy.cacheIdentity()
          + ":"
          + species.key()
          + ":form="
-         + value
+         + normalizedForm
          + ":habitat="
-         + flag
+         + practicalHabitats
          + ":"
-         + naturallySupportedBiomeIds.hashCode();
-      List<String> texts = SPECIES_BIOME_CACHE.get(text2);
-      if (texts != null) {
-         return texts;
+         + candidateBiomes.hashCode();
+      List<String> cached = SPECIES_BIOME_CACHE.get(cacheKey);
+      if (cached != null) {
+         return cached;
       }
 
-      List<SpawnEntry> spawnsForSpecies = index.spawnsForSpecies(species.key(), text);
-      if (spawnsForSpecies.isEmpty()) {
+      List<SpawnEntry> speciesSpawns = index.spawnsForSpecies(species.key(), formFilter);
+      if (speciesSpawns.isEmpty()) {
          return List.of();
       }
 
-      LinkedHashSet<String> texts2 = new LinkedHashSet<>();
+      LinkedHashSet<String> matching = new LinkedHashSet<>();
 
-      for (String text3 : naturallySupportedBiomeIds) {
-         BiomeMatcher.create(biomeLookup, text3).ifPresent(item -> {
-            for (SpawnEntry entry : spawnsForSpecies) {
-               if (entry.isBiomeRankable() && item.satisfiesEntryBiome(entry) && HabitatPolicy.allows(item, entry, flag)) {
-                  texts2.add(text3);
+      for (String biomeId : candidateBiomes) {
+         BiomeMatcher.create(biomeLookup, biomeId).ifPresent(biome -> {
+            for (SpawnEntry entry : speciesSpawns) {
+               if (entry.isBiomeRankable() && biome.satisfiesEntryBiome(entry) && HabitatPolicy.allows(biome, entry, practicalHabitats)) {
+                  matching.add(biomeId);
                   break;
                }
             }
          });
       }
 
-      List<String> value2 = new ArrayList<>(texts2);
-      value2.sort(Comparator.comparing(BiomeCatalog::friendlyName, String.CASE_INSENSITIVE_ORDER));
-      List<String> texts3 = List.copyOf(value2);
-      SPECIES_BIOME_CACHE.put(text2, texts3);
-      return texts3;
+      List<String> sorted = new ArrayList<>(matching);
+      sorted.sort(Comparator.comparing(BiomeCatalog::friendlyName, String.CASE_INSENSITIVE_ORDER));
+      List<String> result = List.copyOf(sorted);
+      SPECIES_BIOME_CACHE.put(cacheKey, result);
+      return result;
    }
 
-   public static String friendlyName(String text) {
-      if (text != null && !text.isBlank()) {
+   public static String friendlyName(String biomeId) {
+      if (biomeId != null && !biomeId.isBlank()) {
          try {
-            Identifier id = Identifier.of(text);
+            Identifier id = Identifier.of(biomeId);
             String translationKey = Util.createTranslationKey("biome", id);
             if (I18n.hasTranslation(translationKey)) {
                return I18n.translate(translationKey);
@@ -156,29 +156,29 @@ public final class BiomeCatalog {
          } catch (Throwable error) {
          }
 
-         String value = text;
-         int index = value.indexOf(58);
-         if (index >= 0 && index + 1 < value.length()) {
-            value = value.substring(index + 1);
+         String path = biomeId;
+         int namespaceEnd = path.indexOf(':');
+         if (namespaceEnd >= 0 && namespaceEnd + 1 < path.length()) {
+            path = path.substring(namespaceEnd + 1);
          }
 
-         String[] parts = value.replace('-', '_').split("_");
+         String[] words = path.replace('-', '_').split("_");
          StringBuilder builder = new StringBuilder();
 
-         for (String text2 : parts) {
-            if (!text2.isBlank()) {
+         for (String word : words) {
+            if (!word.isBlank()) {
                if (!builder.isEmpty()) {
                   builder.append(' ');
                }
 
-               builder.append(text2.substring(0, 1).toUpperCase(Locale.ROOT));
-               if (text2.length() > 1) {
-                  builder.append(text2.substring(1));
+               builder.append(word.substring(0, 1).toUpperCase(Locale.ROOT));
+               if (word.length() > 1) {
+                  builder.append(word.substring(1));
                }
             }
          }
 
-         return (String)(builder.isEmpty() ? text : builder.toString());
+         return builder.isEmpty() ? biomeId : builder.toString();
       } else {
          return "Unknown biome";
       }

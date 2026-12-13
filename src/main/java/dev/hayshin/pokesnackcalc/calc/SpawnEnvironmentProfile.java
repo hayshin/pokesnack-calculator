@@ -31,81 +31,81 @@ public final class SpawnEnvironmentProfile {
    private SpawnEnvironmentProfile(SpawnEntry targetEntry) {
       this.targetEntry = targetEntry;
       this.context = targetEntry.context;
-      SpawnEnvironmentProfile.MutableRange mutableRange = new SpawnEnvironmentProfile.MutableRange(0, 15);
-      SpawnEnvironmentProfile.MutableRange value = new SpawnEnvironmentProfile.MutableRange(0, 15);
-      SpawnEnvironmentProfile.MutableRange mutableRange2 = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange value2 = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange mutableRange3 = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange value3 = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange mutableRange4 = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange value4 = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      Boolean flag = null;
-      Boolean flag2 = null;
-      Boolean flag3 = null;
-      Boolean flag4 = null;
-      Boolean flag5 = null;
-      Integer number = null;
-      List<List<String>> textses = new ArrayList<>();
-      List<String> texts = new ArrayList<>();
+      SpawnEnvironmentProfile.MutableRange skyLightRange = new SpawnEnvironmentProfile.MutableRange(0, 15);
+      SpawnEnvironmentProfile.MutableRange lightRange = new SpawnEnvironmentProfile.MutableRange(0, 15);
+      SpawnEnvironmentProfile.MutableRange yRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
+      SpawnEnvironmentProfile.MutableRange widthRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
+      SpawnEnvironmentProfile.MutableRange heightRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
+      SpawnEnvironmentProfile.MutableRange depthRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
+      SpawnEnvironmentProfile.MutableRange xRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
+      SpawnEnvironmentProfile.MutableRange zRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
+      Boolean needsSky = null;
+      Boolean needsRain = null;
+      Boolean needsThunder = null;
+      Boolean needsSlimeChunk = null;
+      Boolean needsSourceFluid = null;
+      Integer requiredMoonPhase = null;
+      List<List<String>> fluidSelectorGroups = new ArrayList<>();
+      List<String> requiredTimeRanges = new ArrayList<>();
 
       for (SpawnCondition condition : targetEntry.conditions) {
-         mutableRange.apply(condition.minSkyLight, condition.maxSkyLight);
-         value.apply(condition.minLight, condition.maxLight);
-         mutableRange2.apply(condition.minY, condition.maxY);
-         value2.apply(condition.minWidth, condition.maxWidth);
-         mutableRange3.apply(condition.minHeight, condition.maxHeight);
-         value3.apply(condition.minDepth, condition.maxDepth);
-         mutableRange4.apply(condition.minX, condition.maxX);
-         value4.apply(condition.minZ, condition.maxZ);
+         skyLightRange.apply(condition.minSkyLight, condition.maxSkyLight);
+         lightRange.apply(condition.minLight, condition.maxLight);
+         yRange.apply(condition.minY, condition.maxY);
+         widthRange.apply(condition.minWidth, condition.maxWidth);
+         heightRange.apply(condition.minHeight, condition.maxHeight);
+         depthRange.apply(condition.minDepth, condition.maxDepth);
+         xRange.apply(condition.minX, condition.maxX);
+         zRange.apply(condition.minZ, condition.maxZ);
          if (condition.canSeeSky != null) {
-            flag = mergeBoolean(flag, condition.canSeeSky);
+            needsSky = mergeBoolean(needsSky, condition.canSeeSky);
          }
 
          if (condition.isRaining != null) {
-            flag2 = mergeBoolean(flag2, condition.isRaining);
+            needsRain = mergeBoolean(needsRain, condition.isRaining);
          }
 
          if (condition.isThundering != null) {
-            flag3 = mergeBoolean(flag3, condition.isThundering);
+            needsThunder = mergeBoolean(needsThunder, condition.isThundering);
          }
 
          if (condition.isSlimeChunk != null) {
-            flag4 = mergeBoolean(flag4, condition.isSlimeChunk);
+            needsSlimeChunk = mergeBoolean(needsSlimeChunk, condition.isSlimeChunk);
          }
 
          if (condition.fluidIsSource != null) {
-            flag5 = mergeBoolean(flag5, condition.fluidIsSource);
+            needsSourceFluid = mergeBoolean(needsSourceFluid, condition.fluidIsSource);
          }
 
-         if (number == null && condition.moonPhase != null) {
-            number = condition.moonPhase;
+         if (requiredMoonPhase == null && condition.moonPhase != null) {
+            requiredMoonPhase = condition.moonPhase;
          }
 
          if (!condition.fluid.isEmpty()) {
-            textses.add(condition.fluid);
+            fluidSelectorGroups.add(condition.fluid);
          }
 
          if (condition.timeRange != null && !condition.timeRange.isBlank()) {
-            texts.add(condition.timeRange);
+            requiredTimeRanges.add(condition.timeRange);
          }
       }
 
-      this.skyLight = mutableRange.toRange();
-      this.light = value.toRange();
-      this.x = mutableRange4.toRange();
-      this.y = mutableRange2.toRange();
-      this.z = value4.toRange();
-      this.width = value2.toRange();
-      this.height = mutableRange3.toRange();
-      this.depth = value3.toRange();
-      this.canSeeSky = flag;
-      this.isRaining = flag2;
-      this.isThundering = flag3;
-      this.isSlimeChunk = flag4;
-      this.fluidIsSource = flag5;
-      this.moonPhase = number;
-      this.fluidGroups = List.copyOf(textses);
-      this.timeRanges = List.copyOf(texts);
+      this.skyLight = skyLightRange.toRange();
+      this.light = lightRange.toRange();
+      this.x = xRange.toRange();
+      this.y = yRange.toRange();
+      this.z = zRange.toRange();
+      this.width = widthRange.toRange();
+      this.height = heightRange.toRange();
+      this.depth = depthRange.toRange();
+      this.canSeeSky = needsSky;
+      this.isRaining = needsRain;
+      this.isThundering = needsThunder;
+      this.isSlimeChunk = needsSlimeChunk;
+      this.fluidIsSource = needsSourceFluid;
+      this.moonPhase = requiredMoonPhase;
+      this.fluidGroups = List.copyOf(fluidSelectorGroups);
+      this.timeRanges = List.copyOf(requiredTimeRanges);
    }
 
    public static SpawnEnvironmentProfile fromTarget(SpawnEntry entry) {
@@ -225,23 +225,23 @@ public final class SpawnEnvironmentProfile {
    }
 
    public String summary() {
-      List<String> requirementSummaryParts = this.targetEntry.requirementSummaryParts();
-      return requirementSummaryParts.isEmpty() ? "No extra conditions" : String.join(" • ", requirementSummaryParts);
+      List<String> parts = this.targetEntry.requirementSummaryParts();
+      return parts.isEmpty() ? "No extra conditions" : String.join(" • ", parts);
    }
 
-   private boolean fluidMayOverlap(List<String> texts) {
-      for (List<String> value : this.fluidGroups) {
-         boolean flag = false;
+   private boolean fluidMayOverlap(List<String> otherSelectors) {
+      for (List<String> group : this.fluidGroups) {
+         boolean groupOverlaps = false;
 
-         for (String text : value) {
-            for (String text2 : texts) {
-               if (selectorMayOverlap(text, text2)) {
-                  flag = true;
+         for (String selector : group) {
+            for (String otherSelector : otherSelectors) {
+               if (selectorMayOverlap(selector, otherSelector)) {
+                  groupOverlaps = true;
                }
             }
          }
 
-         if (!flag) {
+         if (!groupOverlaps) {
             return false;
          }
       }
@@ -249,9 +249,9 @@ public final class SpawnEnvironmentProfile {
       return true;
    }
 
-   private boolean timeRangesMayOverlap(String text) {
-      for (String value : this.timeRanges) {
-         if (!simpleTimeOverlap(value, text)) {
+   private boolean timeRangesMayOverlap(String otherRange) {
+      for (String ownRange : this.timeRanges) {
+         if (!simpleTimeOverlap(ownRange, otherRange)) {
             return false;
          }
       }
@@ -259,33 +259,33 @@ public final class SpawnEnvironmentProfile {
       return true;
    }
 
-   private static boolean simpleTimeOverlap(String text, String value) {
-      String trimmed = text.toLowerCase(Locale.ROOT).trim();
-      String trimmed2 = value.toLowerCase(Locale.ROOT).trim();
-      if (trimmed.equals(trimmed2)) {
+   private static boolean simpleTimeOverlap(String first, String second) {
+      String firstRange = first.toLowerCase(Locale.ROOT).trim();
+      String secondRange = second.toLowerCase(Locale.ROOT).trim();
+      if (firstRange.equals(secondRange)) {
          return true;
       }
 
-      Set set = Set.of("day", "morning", "dawn", "noon");
-      Set set2 = Set.of("night", "midnight");
-      return set.contains(trimmed) && set2.contains(trimmed2) ? false : !set2.contains(trimmed) || !set.contains(trimmed2);
+      Set<String> daytime = Set.of("day", "morning", "dawn", "noon");
+      Set<String> nighttime = Set.of("night", "midnight");
+      return daytime.contains(firstRange) && nighttime.contains(secondRange) ? false : !nighttime.contains(firstRange) || !daytime.contains(secondRange);
    }
 
-   private static boolean selectorMayOverlap(String text, String value) {
-      if (text != null && value != null) {
-         String lower = text.toLowerCase(Locale.ROOT);
-         String lower2 = value.toLowerCase(Locale.ROOT);
-         return lower.equals(lower2) ? true : lower.startsWith("#") || lower2.startsWith("#");
+   private static boolean selectorMayOverlap(String first, String second) {
+      if (first != null && second != null) {
+         String firstLower = first.toLowerCase(Locale.ROOT);
+         String secondLower = second.toLowerCase(Locale.ROOT);
+         return firstLower.equals(secondLower) ? true : firstLower.startsWith("#") || secondLower.startsWith("#");
       } else {
          return true;
       }
    }
 
-   private static Boolean mergeBoolean(Boolean flag, Boolean value) {
-      if (flag == null) {
-         return value;
+   private static Boolean mergeBoolean(Boolean current, Boolean next) {
+      if (current == null) {
+         return next;
       } else {
-         return flag.equals(value) ? flag : flag;
+         return current.equals(next) ? current : current;
       }
    }
 
@@ -298,13 +298,13 @@ public final class SpawnEnvironmentProfile {
          this.max = max;
       }
 
-      void apply(Integer number, Integer value) {
-         if (number != null) {
-            this.min = Math.max(this.min, number);
+      void apply(Integer lowerBound, Integer upperBound) {
+         if (lowerBound != null) {
+            this.min = Math.max(this.min, lowerBound);
          }
 
-         if (value != null) {
-            this.max = Math.min(this.max, value);
+         if (upperBound != null) {
+            this.max = Math.min(this.max, upperBound);
          }
       }
 
@@ -314,16 +314,16 @@ public final class SpawnEnvironmentProfile {
    }
 
    private record Range(int min, int max) {
-      boolean overlaps(Integer number, Integer value) {
-         int number2 = number == null ? Integer.MIN_VALUE : number;
-         int value2 = value == null ? Integer.MAX_VALUE : value;
-         return this.max >= number2 && value2 >= this.min;
+      boolean overlaps(Integer otherMin, Integer otherMax) {
+         int lower = otherMin == null ? Integer.MIN_VALUE : otherMin;
+         int upper = otherMax == null ? Integer.MAX_VALUE : otherMax;
+         return this.max >= lower && upper >= this.min;
       }
 
-      boolean isWithin(Integer number, Integer value) {
-         int number2 = number == null ? Integer.MIN_VALUE : number;
-         int value2 = value == null ? Integer.MAX_VALUE : value;
-         return this.min >= number2 && this.max <= value2;
+      boolean isWithin(Integer otherMin, Integer otherMax) {
+         int lower = otherMin == null ? Integer.MIN_VALUE : otherMin;
+         int upper = otherMax == null ? Integer.MAX_VALUE : otherMax;
+         return this.min >= lower && this.max <= upper;
       }
    }
 }
