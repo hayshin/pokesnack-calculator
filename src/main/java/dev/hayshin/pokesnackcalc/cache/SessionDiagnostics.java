@@ -39,7 +39,6 @@ public final class SessionDiagnostics {
 
    public static void start() {
       if (STARTED.compareAndSet(false, true)) {
-         Object value = LOCK;
          synchronized (LOCK) {
             try {
                Path logPath = logPath();
@@ -152,14 +151,13 @@ public final class SessionDiagnostics {
       event("ERROR-" + text, error == null ? "unknown" : error.getClass().getName() + ": " + error.getMessage());
    }
 
-   public static void event(String text, String value) {
+   public static void event(String tag, String message) {
       start();
-      Object value2 = LOCK;
       synchronized (LOCK) {
          if (!capped) {
             try {
-               String text2 = Instant.now() + " [" + text + "] " + (value == null ? "" : value) + System.lineSeparator();
-               appendRaw(text2);
+               String line = Instant.now() + " [" + tag + "] " + (message == null ? "" : message) + System.lineSeparator();
+               appendRaw(line);
             } catch (Throwable error) {
             }
          }
@@ -216,19 +214,19 @@ public final class SessionDiagnostics {
    public static void memorySnapshot(String text) {
       start();
       Runtime runtime = Runtime.getRuntime();
-      long number = runtime.totalMemory() - runtime.freeMemory();
+      long usedMemory = runtime.totalMemory() - runtime.freeMemory();
       long totalMemory = runtime.totalMemory();
       long maxMemory = runtime.maxMemory();
-      long value = 0L;
-      long number2 = 0L;
+      long gcCount = 0L;
+      long gcMillis = 0L;
 
-      for (GarbageCollectorMXBean garbageCollectorMXBean : ManagementFactory.getGarbageCollectorMXBeans()) {
-         if (garbageCollectorMXBean.getCollectionCount() > 0L) {
-            value += garbageCollectorMXBean.getCollectionCount();
+      for (GarbageCollectorMXBean collector : ManagementFactory.getGarbageCollectorMXBeans()) {
+         if (collector.getCollectionCount() > 0L) {
+            gcCount += collector.getCollectionCount();
          }
 
-         if (garbageCollectorMXBean.getCollectionTime() > 0L) {
-            number2 += garbageCollectorMXBean.getCollectionTime();
+         if (collector.getCollectionTime() > 0L) {
+            gcMillis += collector.getCollectionTime();
          }
       }
 
@@ -237,15 +235,15 @@ public final class SessionDiagnostics {
          "reason="
             + text
             + " usedMiB="
-            + mib(number)
+            + mib(usedMemory)
             + " committedMiB="
             + mib(totalMemory)
             + " maxMiB="
             + mib(maxMemory)
             + " gcCount="
-            + value
+            + gcCount
             + " gcTimeMs="
-            + number2
+            + gcMillis
             + " "
             + cacheSizes()
       );

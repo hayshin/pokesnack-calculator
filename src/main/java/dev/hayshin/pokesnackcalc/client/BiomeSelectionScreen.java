@@ -36,8 +36,8 @@ public final class BiomeSelectionScreen extends Screen {
    private static final int SEARCH_CLEAR_SIZE = 14;
    private boolean draggingScrollbar;
 
-   public BiomeSelectionScreen(Screen parent, List<String> texts, String selectedBiome, Consumer<String> onSelected) {
-      this(parent, "biome", texts, selectedBiome, BiomeCatalog::friendlyName, onSelected);
+   public BiomeSelectionScreen(Screen parent, List<String> biomes, String selectedBiome, Consumer<String> onSelected) {
+      this(parent, "biome", biomes, selectedBiome, BiomeCatalog::friendlyName, onSelected);
    }
 
    /**
@@ -58,12 +58,12 @@ public final class BiomeSelectionScreen extends Screen {
 
    @Override
    protected void init() {
-      int number = this.sourceBiomes.stream().map(this.labeler).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(120);
-      int min = Math.min(this.width - 24, Math.max(180, number + 22));
-      int value = (this.width - min) / 2;
-      this.boxWidth = min;
-      this.left = value;
-      this.searchField = new TextFieldWidget(this.textRenderer, value, 34, min, 18, Text.literal("Search " + this.noun + "s"));
+      int widestLabel = this.sourceBiomes.stream().map(this.labeler).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(120);
+      int width = Math.min(this.width - 24, Math.max(180, widestLabel + 22));
+      int x = (this.width - width) / 2;
+      this.boxWidth = width;
+      this.left = x;
+      this.searchField = new TextFieldWidget(this.textRenderer, x, 34, width, 18, Text.literal("Search " + this.noun + "s"));
       this.searchField.setMaxLength(100);
       this.searchField.setPlaceholder(Text.literal("Search " + this.noun + " names..."));
       this.searchField.setChangedListener(item -> {
@@ -71,19 +71,19 @@ public final class BiomeSelectionScreen extends Screen {
          this.rebuildFilter();
       });
       this.addDrawableChild(this.searchField);
-      this.searchClearX = value + min - 14 - 2;
+      this.searchClearX = x + width - 14 - 2;
       this.searchClearY = 36;
-      byte number2 = 58;
-      int max = Math.max(number2 + 18, this.height - 58);
-      this.listTop = number2;
-      this.listBottom = max;
-      this.visibleRows = Math.max(1, (max - number2) / 18);
+      byte rowsTop = 58;
+      int rowsBottom = Math.max(rowsTop + 18, this.height - 58);
+      this.listTop = rowsTop;
+      this.listBottom = rowsBottom;
+      this.visibleRows = Math.max(1, (rowsBottom - rowsTop) / 18);
       this.rowButtons.clear();
 
       for (int i = 0; i < this.visibleRows; i++) {
-         int value2 = i;
-         ButtonWidget button = ButtonWidget.builder(Text.empty(), item -> this.selectRow(value2))
-            .dimensions(value, number2 + i * 18, Math.max(20, min - 7), 16)
+         int row = i;
+         ButtonWidget button = ButtonWidget.builder(Text.empty(), item -> this.selectRow(row))
+            .dimensions(x, rowsTop + i * 18, Math.max(20, width - 7), 16)
             .build();
          this.rowButtons.add(button);
          this.addDrawableChild(button);
@@ -95,13 +95,13 @@ public final class BiomeSelectionScreen extends Screen {
    }
 
    private void rebuildFilter() {
-      String text = this.searchField == null ? "" : this.searchField.getText().trim().toLowerCase(Locale.ROOT);
+      String query = this.searchField == null ? "" : this.searchField.getText().trim().toLowerCase(Locale.ROOT);
       this.filtered = this.sourceBiomes
          .stream()
          .filter(
-            item -> text.isBlank()
-               || item.toLowerCase(Locale.ROOT).contains(text)
-               || this.labeler.apply(item).toLowerCase(Locale.ROOT).contains(text)
+            item -> query.isBlank()
+               || item.toLowerCase(Locale.ROOT).contains(query)
+               || this.labeler.apply(item).toLowerCase(Locale.ROOT).contains(query)
          )
          .toList();
       this.scrollOffset = Math.min(this.scrollOffset, Math.max(0, this.filtered.size() - this.visibleRows));
@@ -112,11 +112,11 @@ public final class BiomeSelectionScreen extends Screen {
       if (!this.rowButtons.isEmpty()) {
          for (int i = 0; i < this.visibleRows; i++) {
             ButtonWidget button = this.rowButtons.get(i);
-            int number = this.scrollOffset + i;
-            if (number < this.filtered.size()) {
-               String text = this.filtered.get(number);
-               String value = text.equals(this.selectedBiome) ? "✓ " : "";
-               button.setMessage(Text.literal(value + this.labeler.apply(text)));
+            int index = this.scrollOffset + i;
+            if (index < this.filtered.size()) {
+               String id = this.filtered.get(index);
+               String mark = id.equals(this.selectedBiome) ? "✓ " : "";
+               button.setMessage(Text.literal(mark + this.labeler.apply(id)));
                button.visible = true;
                button.active = true;
             } else {
@@ -127,12 +127,12 @@ public final class BiomeSelectionScreen extends Screen {
       }
    }
 
-   private void selectRow(int number) {
-      int value = this.scrollOffset + number;
-      if (value >= 0 && value < this.filtered.size()) {
-         String text = this.filtered.get(value);
+   private void selectRow(int row) {
+      int index = this.scrollOffset + row;
+      if (index >= 0 && index < this.filtered.size()) {
+         String id = this.filtered.get(index);
          if (this.onSelected != null) {
-            this.onSelected.accept(text);
+            this.onSelected.accept(id);
          }
 
          MinecraftClient.getInstance().setScreen(this.parent);
@@ -142,8 +142,8 @@ public final class BiomeSelectionScreen extends Screen {
    @Override
    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
       if (!this.filtered.isEmpty() && verticalAmount != 0.0) {
-         int max = Math.max(0, this.filtered.size() - this.visibleRows);
-         this.scrollOffset = Math.max(0, Math.min(max, this.scrollOffset + (verticalAmount < 0.0 ? 3 : -3)));
+         int maxOffset = Math.max(0, this.filtered.size() - this.visibleRows);
+         this.scrollOffset = Math.max(0, Math.min(maxOffset, this.scrollOffset + (verticalAmount < 0.0 ? 3 : -3)));
          this.updateRows();
          return true;
       } else {
@@ -224,37 +224,37 @@ public final class BiomeSelectionScreen extends Screen {
       return Math.max(0, this.filtered.size() - this.visibleRows);
    }
 
-   private boolean isOnScrollbar(double amount, double value) {
-      int number = this.left + this.boxWidth - 5;
-      return amount >= number && amount <= number + 4 && value >= this.listTop && value <= this.listBottom;
+   private boolean isOnScrollbar(double mouseX, double mouseY) {
+      int barX = this.left + this.boxWidth - 5;
+      return mouseX >= barX && mouseX <= barX + 4 && mouseY >= this.listTop && mouseY <= this.listBottom;
    }
 
    private int scrollbarThumbHeight() {
-      int max = Math.max(1, this.listBottom - this.listTop);
-      int number = Math.max(1, this.filtered.size());
-      return Math.max(18, Math.min(max, (int)Math.round(max * ((double)this.visibleRows / number))));
+      int trackHeight = Math.max(1, this.listBottom - this.listTop);
+      int rows = Math.max(1, this.filtered.size());
+      return Math.max(18, Math.min(trackHeight, (int)Math.round(trackHeight * ((double)this.visibleRows / rows))));
    }
 
-   private void setScrollFromMouse(double amount) {
+   private void setScrollFromMouse(double mouseY) {
       int maxScrollOffset = this.maxScrollOffset();
       if (maxScrollOffset > 0) {
-         int max = Math.max(1, this.listBottom - this.listTop);
+         int trackHeight = Math.max(1, this.listBottom - this.listTop);
          int scrollbarThumbHeight = this.scrollbarThumbHeight();
-         double value = Math.max(1, max - scrollbarThumbHeight);
-         double amount2 = (amount - this.listTop - scrollbarThumbHeight / 2.0) / value;
-         this.scrollOffset = (int)Math.round(Math.max(0.0, Math.min(1.0, amount2)) * maxScrollOffset);
+         double travel = Math.max(1, trackHeight - scrollbarThumbHeight);
+         double fraction = (mouseY - this.listTop - scrollbarThumbHeight / 2.0) / travel;
+         this.scrollOffset = (int)Math.round(Math.max(0.0, Math.min(1.0, fraction)) * maxScrollOffset);
          this.updateRows();
       }
    }
 
    private void renderScrollbar(DrawContext context) {
-      int number = this.left + this.boxWidth - 5;
-      context.fill(number, this.listTop, number + 4, this.listBottom, 1345664309);
+      int barX = this.left + this.boxWidth - 5;
+      context.fill(barX, this.listTop, barX + 4, this.listBottom, 1345664309);
       int maxScrollOffset = this.maxScrollOffset();
       if (maxScrollOffset > 0) {
          int scrollbarThumbHeight = this.scrollbarThumbHeight();
-         int value = this.listTop + (int)Math.round((this.listBottom - this.listTop - scrollbarThumbHeight) * ((double)this.scrollOffset / maxScrollOffset));
-         context.fill(number, value, number + 4, value + scrollbarThumbHeight, this.draggingScrollbar ? -2039584 : -5592406);
+         int thumbY = this.listTop + (int)Math.round((this.listBottom - this.listTop - scrollbarThumbHeight) * ((double)this.scrollOffset / maxScrollOffset));
+         context.fill(barX, thumbY, barX + 4, thumbY + scrollbarThumbHeight, this.draggingScrollbar ? -2039584 : -5592406);
       }
    }
 
@@ -262,14 +262,14 @@ public final class BiomeSelectionScreen extends Screen {
       return this.searchField != null && !this.searchField.getText().isBlank();
    }
 
-   private boolean insideSearchClear(double amount, double value) {
-      return amount >= this.searchClearX && amount < this.searchClearX + 14 && value >= this.searchClearY && value < this.searchClearY + 14;
+   private boolean insideSearchClear(double mouseX, double mouseY) {
+      return mouseX >= this.searchClearX && mouseX < this.searchClearX + 14 && mouseY >= this.searchClearY && mouseY < this.searchClearY + 14;
    }
 
-   private void renderSearchClear(DrawContext context, int number, int value) {
+   private void renderSearchClear(DrawContext context, int mouseX, int mouseY) {
       if (this.searchClearVisible()) {
-         boolean insideSearchClear = this.insideSearchClear(number, value);
-         context.fill(this.searchClearX, this.searchClearY, this.searchClearX + 14, this.searchClearY + 14, insideSearchClear ? -8947849 : -11250604);
+         boolean hovered = this.insideSearchClear(mouseX, mouseY);
+         context.fill(this.searchClearX, this.searchClearY, this.searchClearX + 14, this.searchClearY + 14, hovered ? -8947849 : -11250604);
          context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("×"), this.searchClearX + 7, this.searchClearY + 3, 16777215);
       }
    }

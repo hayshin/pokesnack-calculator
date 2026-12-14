@@ -31,7 +31,6 @@ public final class PerformanceWarmup {
                SessionDiagnostics.error("startup-cache", error);
             }
 
-            Class<PerformanceWarmup> type = PerformanceWarmup.class;
             synchronized (PerformanceWarmup.class) {
                if (number == generation && list != null) {
                   species = list;
@@ -55,7 +54,6 @@ public final class PerformanceWarmup {
    public static List<SpeciesInfo> species() {
       if (!dataReady) {
          start();
-         Class<PerformanceWarmup> type = PerformanceWarmup.class;
 
          while (loading && !dataReady) {
             try {

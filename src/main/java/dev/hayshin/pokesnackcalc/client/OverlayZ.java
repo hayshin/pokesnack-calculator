@@ -12,55 +12,55 @@ public final class OverlayZ {
    private OverlayZ() {
    }
 
-   public static void push(Object value) {
-      if (value != null) {
+   public static void push(Object context) {
+      if (context != null) {
          try {
-            Object value2 = find(value.getClass(), "method_51448", "getMatrices", 0).invoke(value);
-            find(value2.getClass(), "method_22903", "push", 0).invoke(value2);
-            find(value2.getClass(), "method_46416", "translate", 3).invoke(value2, 0.0F, 0.0F, 900.0F);
+            Object matrices = find(context.getClass(), "method_51448", "getMatrices", 0).invoke(context);
+            find(matrices.getClass(), "method_22903", "push", 0).invoke(matrices);
+            find(matrices.getClass(), "method_46416", "translate", 3).invoke(matrices, 0.0F, 0.0F, 900.0F);
             PUSH_DEPTH.set(PUSH_DEPTH.get() + 1);
          } catch (Throwable error) {
          }
       }
    }
 
-   public static void pop(Object value) {
-      int number = PUSH_DEPTH.get();
-      if (value != null && number > 0) {
+   public static void pop(Object context) {
+      int depth = PUSH_DEPTH.get();
+      if (context != null && depth > 0) {
          try {
-            Object value2 = find(value.getClass(), "method_51448", "getMatrices", 0).invoke(value);
-            find(value2.getClass(), "method_22909", "pop", 0).invoke(value2);
+            Object matrices = find(context.getClass(), "method_51448", "getMatrices", 0).invoke(context);
+            find(matrices.getClass(), "method_22909", "pop", 0).invoke(matrices);
          } catch (Throwable error) {
          } finally {
-            PUSH_DEPTH.set(Math.max(0, number - 1));
+            PUSH_DEPTH.set(Math.max(0, depth - 1));
          }
       }
    }
 
-   private static Method find(Class<?> type, String text, String value, int number) throws NoSuchMethodException {
-      String text2 = type.getName() + "#" + text + "/" + value + "/" + number;
-      Method method = METHOD_CACHE.get(text2);
-      if (method != null) {
-         return method;
+   private static Method find(Class<?> type, String intermediaryName, String yarnName, int parameterCount) throws NoSuchMethodException {
+      String cacheKey = type.getName() + "#" + intermediaryName + "/" + yarnName + "/" + parameterCount;
+      Method cached = METHOD_CACHE.get(cacheKey);
+      if (cached != null) {
+         return cached;
       }
 
-      for (Class type2 = type; type2 != null; type2 = type2.getSuperclass()) {
-         for (Method method2 : type2.getDeclaredMethods()) {
-            if (method2.getParameterCount() == number && (method2.getName().equals(text) || method2.getName().equals(value))) {
-               method2.setAccessible(true);
-               METHOD_CACHE.put(text2, method2);
-               return method2;
+      for (Class current = type; current != null; current = current.getSuperclass()) {
+         for (Method candidate : current.getDeclaredMethods()) {
+            if (candidate.getParameterCount() == parameterCount && (candidate.getName().equals(intermediaryName) || candidate.getName().equals(yarnName))) {
+               candidate.setAccessible(true);
+               METHOD_CACHE.put(cacheKey, candidate);
+               return candidate;
             }
          }
       }
 
-      for (Method method2 : type.getMethods()) {
-         if (method2.getParameterCount() == number && (method2.getName().equals(text) || method2.getName().equals(value))) {
-            METHOD_CACHE.put(text2, method2);
-            return method2;
+      for (Method candidate : type.getMethods()) {
+         if (candidate.getParameterCount() == parameterCount && (candidate.getName().equals(intermediaryName) || candidate.getName().equals(yarnName))) {
+            METHOD_CACHE.put(cacheKey, candidate);
+            return candidate;
          }
       }
 
-      throw new NoSuchMethodException(type.getName() + "." + text + "/" + value + " (" + number + ")");
+      throw new NoSuchMethodException(type.getName() + "." + intermediaryName + "/" + yarnName + " (" + parameterCount + ")");
    }
 }

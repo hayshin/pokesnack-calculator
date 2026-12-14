@@ -52,40 +52,40 @@ public final class PokeSnackGiver {
       }
    }
 
-   public static PokeSnackGiver.GiveResult giveSelected(MinecraftClient client, Seasoning[] seasonings, int number) {
+   public static PokeSnackGiver.GiveResult giveSelected(MinecraftClient client, Seasoning[] seasonings, int amount) {
       if (client == null || client.player == null || client.world == null || client.interactionManager == null) {
          return PokeSnackGiver.GiveResult.failure("Join a world first.");
       }
 
-      if (number >= 1 && number <= 64) {
+      if (amount >= 1 && amount <= 64) {
          try {
             PokeSnackGiver.BuiltSnack selected = buildSelected(seasonings);
             if (client.interactionManager.hasCreativeInventory()) {
-               return giveThroughCreativeInventory(client, selected, number);
+               return giveThroughCreativeInventory(client, selected, amount);
             }
 
             if (!canUseGiveCommand(client)) {
                return PokeSnackGiver.GiveResult.failure("Giving needs creative mode or /give access.");
             }
 
-            int value = number;
+            int remaining = amount;
 
-            while (value > 0) {
-               int min = Math.min(16, value);
-               client.player.networkHandler.sendChatCommand(buildGiveCommand(selected, min));
-               value -= min;
+            while (remaining > 0) {
+               int batch = Math.min(16, remaining);
+               client.player.networkHandler.sendChatCommand(buildGiveCommand(selected, batch));
+               remaining -= batch;
             }
 
-            return PokeSnackGiver.GiveResult.success("Requested " + number + " PokéSnack" + (number == 1 ? "" : "s") + " via /give: " + selected.description());
+            return PokeSnackGiver.GiveResult.success("Requested " + amount + " PokéSnack" + (amount == 1 ? "" : "s") + " via /give: " + selected.description());
          } catch (ClassNotFoundException error) {
             return PokeSnackGiver.GiveResult.failure("Cobblemon's PokéSnack component classes were not found. Is Cobblemon 1.7.x loaded?");
          } catch (Exception error) {
-            String text = error.getMessage();
-            if (text == null || text.isBlank()) {
-               text = error.getClass().getSimpleName();
+            String reason = error.getMessage();
+            if (reason == null || reason.isBlank()) {
+               reason = error.getClass().getSimpleName();
             }
 
-            return PokeSnackGiver.GiveResult.failure("Could not build PokéSnack: " + text);
+            return PokeSnackGiver.GiveResult.failure("Could not build PokéSnack: " + reason);
          }
       } else {
          return PokeSnackGiver.GiveResult.failure("PokéSnack amount must be between 1 and 64.");
@@ -100,34 +100,34 @@ public final class PokeSnackGiver {
       try {
          PokeSnackGiver.BuiltSnack selected = buildSelected(seasonings);
          String chatSafeItemArgument = buildChatSafeItemArgument(selected);
-         String text = "/give @s " + chatSafeItemArgument + " 1";
-         if (text.length() > 256) {
+         String command = "/give @s " + chatSafeItemArgument + " 1";
+         if (command.length() > 256) {
             return PokeSnackGiver.GiveResult.failure("This PokéSnack's effects are too long for Minecraft chat. Use Give instead.");
          }
 
-         GLFW.glfwSetClipboardString(client.getWindow().getHandle(), text);
+         GLFW.glfwSetClipboardString(client.getWindow().getHandle(), command);
          return PokeSnackGiver.GiveResult.success("Copied /give command (effects kept, colors dropped).");
       } catch (ClassNotFoundException error) {
          return PokeSnackGiver.GiveResult.failure("Cobblemon's PokéSnack component classes were not found. Is Cobblemon 1.7.x loaded?");
       } catch (Exception error) {
-         String text = error.getMessage();
-         if (text == null || text.isBlank()) {
-            text = error.getClass().getSimpleName();
+         String reason = error.getMessage();
+         if (reason == null || reason.isBlank()) {
+            reason = error.getClass().getSimpleName();
          }
 
-         return PokeSnackGiver.GiveResult.failure("Could not copy PokéSnack item: " + text);
+         return PokeSnackGiver.GiveResult.failure("Could not copy PokéSnack item: " + reason);
       }
    }
 
    private static PokeSnackGiver.BuiltSnack buildSelected(Seasoning[] seasonings) throws Exception {
       Item item = Registries.ITEM.get(POKE_SNACK_ID);
       if (item != null && item != Items.AIR) {
-         ItemStack value = new ItemStack(item, 1);
-         ArrayList arrayList = new ArrayList();
-         ArrayList arrayList2 = new ArrayList();
-         ArrayList value2 = new ArrayList();
-         ArrayList arrayList3 = new ArrayList();
-         ArrayList value3 = new ArrayList();
+         ItemStack stack = new ItemStack(item, 1);
+         ArrayList ingredientIds = new ArrayList();
+         ArrayList baitEffectIds = new ArrayList();
+         ArrayList colours = new ArrayList();
+         ArrayList colourNames = new ArrayList();
+         ArrayList names = new ArrayList();
          if (seasonings != null) {
             for (Seasoning seasoning : seasonings) {
                if (seasoning != null && seasoning != Seasoning.NONE) {
@@ -136,54 +136,54 @@ public final class PokeSnackGiver {
                      throw new IllegalStateException("Invalid ingredient id for " + seasoning.displayName);
                   }
 
-                  Item item2 = Registries.ITEM.get(id);
-                  if (item2 == null || item2 == Items.AIR) {
+                  Item ingredient = Registries.ITEM.get(id);
+                  if (ingredient == null || ingredient == Items.AIR) {
                      throw new IllegalStateException("Ingredient is not registered: " + id);
                   }
 
-                  ItemStack stack2 = new ItemStack(item2);
-                  arrayList.add(id);
-                  value3.add(shortName(seasoning));
-                  arrayList2.addAll(getBaitIdentifiers(stack2));
-                  Object seasoningColour = getSeasoningColour(stack2);
-                  if (seasoningColour != null) {
-                     value2.add(seasoningColour);
-                     arrayList3.add(seasoningColour.toString().toLowerCase(Locale.ROOT));
+                  ItemStack ingredientStack = new ItemStack(ingredient);
+                  ingredientIds.add(id);
+                  names.add(shortName(seasoning));
+                  baitEffectIds.addAll(getBaitIdentifiers(ingredientStack));
+                  Object colour = getSeasoningColour(ingredientStack);
+                  if (colour != null) {
+                     colours.add(colour);
+                     colourNames.add(colour.toString().toLowerCase(Locale.ROOT));
                   }
                }
             }
          }
 
-         boolean applyCobblemonRecipeProcessors = applyCobblemonRecipeProcessors(value, arrayList);
-         if (!applyCobblemonRecipeProcessors) {
-            if (!arrayList2.isEmpty()) {
-               Object newListComponent = newListComponent("com.cobblemon.mod.common.item.components.BaitEffectsComponent", arrayList2);
-               setRawComponent(value, BAIT_EFFECTS_COMPONENT_ID, newListComponent);
+         boolean processed = applyCobblemonRecipeProcessors(stack, ingredientIds);
+         if (!processed) {
+            if (!baitEffectIds.isEmpty()) {
+               Object component = newListComponent("com.cobblemon.mod.common.item.components.BaitEffectsComponent", baitEffectIds);
+               setRawComponent(stack, BAIT_EFFECTS_COMPONENT_ID, component);
             }
 
-            if (!arrayList.isEmpty()) {
-               Object newListComponent = newListComponent("com.cobblemon.mod.common.item.components.IngredientComponent", arrayList);
-               setRawComponent(value, INGREDIENT_COMPONENT_ID, newListComponent);
+            if (!ingredientIds.isEmpty()) {
+               Object component = newListComponent("com.cobblemon.mod.common.item.components.IngredientComponent", ingredientIds);
+               setRawComponent(stack, INGREDIENT_COMPONENT_ID, component);
             }
 
-            if (!value2.isEmpty()) {
-               Object newListComponent = newListComponent("com.cobblemon.mod.common.item.components.FoodColourComponent", value2);
-               setRawComponent(value, FOOD_COLOUR_COMPONENT_ID, newListComponent);
+            if (!colours.isEmpty()) {
+               Object component = newListComponent("com.cobblemon.mod.common.item.components.FoodColourComponent", colours);
+               setRawComponent(stack, FOOD_COLOUR_COMPONENT_ID, component);
             }
          }
 
          SessionDiagnostics.event(
             "snack-component-order",
-            "source=" + (applyCobblemonRecipeProcessors ? "cobblemon-processors" : "compatibility-fallback") + " ingredients=" + arrayList + " colours=" + arrayList3
+            "source=" + (processed ? "cobblemon-processors" : "compatibility-fallback") + " ingredients=" + ingredientIds + " colours=" + colourNames
          );
-         String text = value3.isEmpty() ? "Base PokéSnack (no modifiers)" : String.join(" + ", value3);
-         return new PokeSnackGiver.BuiltSnack(value, List.copyOf(arrayList), List.copyOf(arrayList2), List.copyOf(arrayList3), text);
+         String description = names.isEmpty() ? "Base PokéSnack (no modifiers)" : String.join(" + ", names);
+         return new PokeSnackGiver.BuiltSnack(stack, List.copyOf(ingredientIds), List.copyOf(baitEffectIds), List.copyOf(colourNames), description);
       } else {
          throw new IllegalStateException("cobblemon:poke_snack is not registered");
       }
    }
 
-   private static boolean applyCobblemonRecipeProcessors(ItemStack value, List<Identifier> ids) {
+   private static boolean applyCobblemonRecipeProcessors(ItemStack snack, List<Identifier> ids) {
       ArrayList<ItemStack> stacks = new ArrayList<>(ids.size());
 
       for (Identifier id : ids) {
@@ -196,19 +196,19 @@ public final class PokeSnackGiver {
       }
 
       try {
-         for (String text : List.of(
+         for (String className : List.of(
             "com.cobblemon.mod.common.item.crafting.FoodColourSeasoningProcessor",
             "com.cobblemon.mod.common.item.crafting.IngredientSeasoningProcessor",
             "com.cobblemon.mod.common.item.crafting.BaitSeasoningProcessor"
          )) {
-            Class<?> type = Class.forName(text);
-            Object value2 = type.getField("INSTANCE").get(null);
+            Class<?> type = Class.forName(className);
+            Object processor = type.getField("INSTANCE").get(null);
             Method method = Arrays.stream(type.getMethods())
                .filter(item -> item.getName().equals("apply"))
                .filter(item -> item.getParameterCount() == 2)
                .findFirst()
-               .orElseThrow(() -> new NoSuchMethodException(text + ".apply"));
-            method.invoke(value2, value, stacks);
+               .orElseThrow(() -> new NoSuchMethodException(className + ".apply"));
+            method.invoke(processor, snack, stacks);
          }
 
          return true;
@@ -221,127 +221,127 @@ public final class PokeSnackGiver {
       }
    }
 
-   private static Object getSeasoningColour(ItemStack value) {
+   private static Object getSeasoningColour(ItemStack stack) {
       try {
-         Class type = Class.forName("com.cobblemon.mod.common.api.cooking.Seasonings");
-         Object value2 = type.getField("INSTANCE").get(null);
-         Method method = Arrays.stream(type.getMethods())
+         Class seasoningsClass = Class.forName("com.cobblemon.mod.common.api.cooking.Seasonings");
+         Object registry = seasoningsClass.getField("INSTANCE").get(null);
+         Method lookup = Arrays.stream(seasoningsClass.getMethods())
             .filter(item -> item.getName().equals("getFromItemStack"))
             .filter(item -> item.getParameterCount() == 1)
             .findFirst()
             .orElse(null);
-         if (method == null) {
+         if (lookup == null) {
             return null;
          }
 
-         Object value3 = method.invoke(value2, value);
-         if (value3 == null) {
+         Object seasoning = lookup.invoke(registry, stack);
+         if (seasoning == null) {
             return null;
          }
 
-         Method method2 = Arrays.stream(value3.getClass().getMethods())
+         Method getColour = Arrays.stream(seasoning.getClass().getMethods())
             .filter(item -> item.getName().equals("getColour"))
             .filter(item -> item.getParameterCount() == 0)
             .findFirst()
             .orElse(null);
-         return method2 == null ? null : method2.invoke(value3);
+         return getColour == null ? null : getColour.invoke(seasoning);
       } catch (ReflectiveOperationException | RuntimeException error) {
          return null;
       }
    }
 
-   private static List<Identifier> getBaitIdentifiers(ItemStack value) throws Exception {
-      Class type = Class.forName("com.cobblemon.mod.common.api.fishing.SpawnBaitEffects");
-      Method method = Arrays.stream(type.getMethods())
+   private static List<Identifier> getBaitIdentifiers(ItemStack stack) throws Exception {
+      Class baitEffectsClass = Class.forName("com.cobblemon.mod.common.api.fishing.SpawnBaitEffects");
+      Method method = Arrays.stream(baitEffectsClass.getMethods())
          .filter(item -> item.getName().equals("getBaitIdentifiersFromItem"))
          .filter(item -> Modifier.isStatic(item.getModifiers()))
          .filter(item -> item.getParameterCount() == 1)
          .findFirst()
          .orElseThrow(() -> new NoSuchMethodException("SpawnBaitEffects.getBaitIdentifiersFromItem"));
-      if (!(method.invoke(null, value.getRegistryEntry()) instanceof List list)) {
+      if (!(method.invoke(null, stack.getRegistryEntry()) instanceof List raw)) {
          return List.of();
       } else {
-         ArrayList arrayList = new ArrayList();
+         ArrayList ids = new ArrayList();
 
-         for (Object value2 : list) {
-            if (value2 instanceof Identifier id2) {
-               arrayList.add(id2);
+         for (Object element : raw) {
+            if (element instanceof Identifier parsed) {
+               ids.add(parsed);
             } else {
-               Identifier id3;
-               if (value2 != null && (id3 = Identifier.tryParse(value2.toString())) != null) {
-                  arrayList.add(id3);
+               Identifier fromText;
+               if (element != null && (fromText = Identifier.tryParse(element.toString())) != null) {
+                  ids.add(fromText);
                }
             }
          }
 
-         Identifier id;
-         if (arrayList.isEmpty() && (id = getSeasoningFallbackIdentifier(value)) != null) {
-            arrayList.add(id);
+         Identifier fallback;
+         if (ids.isEmpty() && (fallback = getSeasoningFallbackIdentifier(stack)) != null) {
+            ids.add(fallback);
          }
 
-         return arrayList;
+         return ids;
       }
    }
 
-   private static Identifier getSeasoningFallbackIdentifier(ItemStack value) {
+   private static Identifier getSeasoningFallbackIdentifier(ItemStack stack) {
       try {
-         Class type = Class.forName("com.cobblemon.mod.common.api.cooking.Seasonings");
-         Object value2 = type.getField("INSTANCE").get(null);
-         Method method = Arrays.stream(type.getMethods())
+         Class seasoningsClass = Class.forName("com.cobblemon.mod.common.api.cooking.Seasonings");
+         Object registry = seasoningsClass.getField("INSTANCE").get(null);
+         Method lookup = Arrays.stream(seasoningsClass.getMethods())
             .filter(item -> item.getName().equals("getFromItemStack"))
             .filter(item -> item.getParameterCount() == 1)
             .findFirst()
             .orElse(null);
-         if (method == null) {
+         if (lookup == null) {
             return null;
          }
 
-         Object value3 = method.invoke(value2, value);
-         if (value3 == null) {
+         Object seasoning = lookup.invoke(registry, stack);
+         if (seasoning == null) {
             return null;
          }
 
-         Method method2 = Arrays.stream(value3.getClass().getMethods())
+         Method getBaitEffects = Arrays.stream(seasoning.getClass().getMethods())
             .filter(item -> item.getName().equals("getBaitEffects"))
             .filter(item -> item.getParameterCount() == 0)
             .findFirst()
             .orElse(null);
-         if (method2 == null) {
+         if (getBaitEffects == null) {
             return null;
          }
 
-         Object value4 = method2.invoke(value3);
-         List list;
-         if (value4 instanceof List && !(list = (List)value4).isEmpty()) {
-            Method method3 = Arrays.stream(value3.getClass().getMethods())
+         Object baitEffects = getBaitEffects.invoke(seasoning);
+         List effects;
+         if (baitEffects instanceof List && !(effects = (List)baitEffects).isEmpty()) {
+            Method getIngredient = Arrays.stream(seasoning.getClass().getMethods())
                .filter(item -> item.getName().equals("getIngredient"))
                .filter(item -> item.getParameterCount() == 0)
                .findFirst()
                .orElse(null);
-            if (method3 == null) {
+            if (getIngredient == null) {
                return null;
             }
 
-            Object value5 = method3.invoke(value3);
-            if (value5 == null) {
+            Object ingredient = getIngredient.invoke(seasoning);
+            if (ingredient == null) {
                return null;
             }
 
-            Method method4 = Arrays.stream(value5.getClass().getMethods())
+            Method getIdentifier = Arrays.stream(ingredient.getClass().getMethods())
                .filter(item -> item.getName().equals("getIdentifier"))
                .filter(item -> item.getParameterCount() == 0)
                .findFirst()
                .orElse(null);
-            if (method4 == null) {
+            if (getIdentifier == null) {
                return null;
             }
 
-            Object value6 = method4.invoke(value5);
-            if (value6 == null) {
+            Object ingredientId = getIdentifier.invoke(ingredient);
+            if (ingredientId == null) {
                return null;
             }
 
-            Identifier id = Identifier.tryParse(value6.toString());
+            Identifier id = Identifier.tryParse(ingredientId.toString());
             return id == null ? null : Identifier.of("seasonings", id.getPath());
          } else {
             return null;
@@ -351,93 +351,93 @@ public final class PokeSnackGiver {
       }
    }
 
-   private static Object newListComponent(String text, List<?> values) throws Exception {
-      Class type = Class.forName(text);
-      Constructor constructor = type.getConstructor(List.class);
+   private static Object newListComponent(String className, List<?> values) throws Exception {
+      Class componentClass = Class.forName(className);
+      Constructor constructor = componentClass.getConstructor(List.class);
       return constructor.newInstance(new ArrayList(values));
    }
 
-   private static void setRawComponent(ItemStack value, Identifier id, Object value2) {
+   private static void setRawComponent(ItemStack stack, Identifier id, Object component) {
       ComponentType componentType = Registries.DATA_COMPONENT_TYPE.get(id);
       if (componentType == null) {
          throw new IllegalStateException("Missing data component: " + id);
       }
 
-      value.set(componentType, value2);
+      stack.set(componentType, component);
    }
 
-   private static PokeSnackGiver.GiveResult giveThroughCreativeInventory(MinecraftClient client, PokeSnackGiver.BuiltSnack builtSnack, int number) {
-      List<Integer> numbers = new ArrayList<>();
-      List<Integer> value = new ArrayList<>();
-      int number2 = 0;
+   private static PokeSnackGiver.GiveResult giveThroughCreativeInventory(MinecraftClient client, PokeSnackGiver.BuiltSnack builtSnack, int amount) {
+      List<Integer> partialSlots = new ArrayList<>();
+      List<Integer> emptySlots = new ArrayList<>();
+      int capacity = 0;
 
       for (int i = 0; i < 36; i++) {
-         ItemStack stack2 = client.player.getInventory().getStack(i);
-         if (stack2.isEmpty()) {
-            value.add(i);
-            number2 += 16;
-         } else if (ItemStack.areItemsAndComponentsEqual(stack2, builtSnack.stack()) && stack2.getCount() < 16) {
-            numbers.add(i);
-            number2 += 16 - stack2.getCount();
+         ItemStack slotStack = client.player.getInventory().getStack(i);
+         if (slotStack.isEmpty()) {
+            emptySlots.add(i);
+            capacity += 16;
+         } else if (ItemStack.areItemsAndComponentsEqual(slotStack, builtSnack.stack()) && slotStack.getCount() < 16) {
+            partialSlots.add(i);
+            capacity += 16 - slotStack.getCount();
          }
       }
 
-      if (number2 < number) {
-         return PokeSnackGiver.GiveResult.failure("Not enough inventory space for " + number + " PokéSnacks (matching stacks hold at most 16).");
+      if (capacity < amount) {
+         return PokeSnackGiver.GiveResult.failure("Not enough inventory space for " + amount + " PokéSnacks (matching stacks hold at most 16).");
       }
 
-      int value2 = number;
+      int remaining = amount;
 
-      for (Integer number3 : numbers) {
-         int value3 = number3;
-         ItemStack stack2 = client.player.getInventory().getStack(value3).copy();
-         int min = Math.min(16 - stack2.getCount(), value2);
-         if (min > 0) {
-            stack2.setCount(stack2.getCount() + min);
-            int number4 = value3 < 9 ? 36 + value3 : value3;
-            client.player.getInventory().setStack(value3, stack2.copy());
-            client.interactionManager.clickCreativeStack(stack2, number4);
-            if ((value2 -= min) <= 0) {
+      for (Integer slotIndex : partialSlots) {
+         int slot = slotIndex;
+         ItemStack slotStack = client.player.getInventory().getStack(slot).copy();
+         int added = Math.min(16 - slotStack.getCount(), remaining);
+         if (added > 0) {
+            slotStack.setCount(slotStack.getCount() + added);
+            int handlerSlot = slot < 9 ? 36 + slot : slot;
+            client.player.getInventory().setStack(slot, slotStack.copy());
+            client.interactionManager.clickCreativeStack(slotStack, handlerSlot);
+            if ((remaining -= added) <= 0) {
                break;
             }
          }
       }
 
-      for (Integer number3 : value) {
-         int value3 = number3;
-         if (value2 <= 0) {
+      for (Integer slotIndex : emptySlots) {
+         int slot = slotIndex;
+         if (remaining <= 0) {
             break;
          }
 
-         int min = Math.min(16, value2);
-         int number4 = value3 < 9 ? 36 + value3 : value3;
-         ItemStack stack2 = builtSnack.stack().copy();
-         stack2.setCount(min);
-         client.player.getInventory().setStack(value3, stack2.copy());
-         client.interactionManager.clickCreativeStack(stack2, number4);
-         value2 -= min;
+         int added = Math.min(16, remaining);
+         int handlerSlot = slot < 9 ? 36 + slot : slot;
+         ItemStack slotStack = builtSnack.stack().copy();
+         slotStack.setCount(added);
+         client.player.getInventory().setStack(slot, slotStack.copy());
+         client.interactionManager.clickCreativeStack(slotStack, handlerSlot);
+         remaining -= added;
       }
 
-      return PokeSnackGiver.GiveResult.success("Gave " + number + " PokéSnack" + (number == 1 ? "" : "s") + ": " + builtSnack.description());
+      return PokeSnackGiver.GiveResult.success("Gave " + amount + " PokéSnack" + (amount == 1 ? "" : "s") + ": " + builtSnack.description());
    }
 
    private static String buildItemArgument(PokeSnackGiver.BuiltSnack builtSnack) {
       StringBuilder builder = new StringBuilder("cobblemon:poke_snack");
-      ArrayList arrayList = new ArrayList();
+      ArrayList components = new ArrayList();
       if (!builtSnack.baitEffectIds().isEmpty()) {
-         arrayList.add("cobblemon:bait_effects=" + identifierListForCommand(builtSnack.baitEffectIds()));
+         components.add("cobblemon:bait_effects=" + identifierListForCommand(builtSnack.baitEffectIds()));
       }
 
       if (!builtSnack.ingredientIds().isEmpty()) {
-         arrayList.add("cobblemon:ingredient=" + identifierListForCommand(builtSnack.ingredientIds()));
+         components.add("cobblemon:ingredient=" + identifierListForCommand(builtSnack.ingredientIds()));
       }
 
       if (!builtSnack.foodColourNames().isEmpty()) {
-         arrayList.add("cobblemon:food_colour=" + stringListForCommand(builtSnack.foodColourNames()));
+         components.add("cobblemon:food_colour=" + stringListForCommand(builtSnack.foodColourNames()));
       }
 
-      if (!arrayList.isEmpty()) {
-         builder.append('[').append(String.join(",", arrayList)).append(']');
+      if (!components.isEmpty()) {
+         builder.append('[').append(String.join(",", components)).append(']');
       }
 
       return builder.toString();
@@ -452,28 +452,28 @@ public final class PokeSnackGiver {
       return builder.toString();
    }
 
-   private static String buildGiveCommand(PokeSnackGiver.BuiltSnack builtSnack, int number) {
-      return "give @s " + buildItemArgument(builtSnack) + " " + number;
+   private static String buildGiveCommand(PokeSnackGiver.BuiltSnack builtSnack, int count) {
+      return "give @s " + buildItemArgument(builtSnack) + " " + count;
    }
 
    private static String identifierListForCommand(List<Identifier> ids) {
-      ArrayList arrayList = new ArrayList();
+      ArrayList quoted = new ArrayList();
 
       for (Identifier id : ids) {
-         arrayList.add("\"" + id.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
+         quoted.add("\"" + id.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
       }
 
-      return "[" + String.join(",", arrayList) + "]";
+      return "[" + String.join(",", quoted) + "]";
    }
 
-   private static String stringListForCommand(List<String> texts) {
-      ArrayList arrayList = new ArrayList();
+   private static String stringListForCommand(List<String> values) {
+      ArrayList quoted = new ArrayList();
 
-      for (String text : texts) {
-         arrayList.add("\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
+      for (String value : values) {
+         quoted.add("\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
       }
 
-      return "[" + String.join(",", arrayList) + "]";
+      return "[" + String.join(",", quoted) + "]";
    }
 
    private static String shortName(Seasoning seasoning) {

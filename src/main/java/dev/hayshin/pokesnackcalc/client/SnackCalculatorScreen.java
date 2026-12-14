@@ -205,22 +205,22 @@ public final class SnackCalculatorScreen extends Screen {
    @Override
    protected void init() {
       this.configurePresentationSpace();
-      String value = this.pokemonSearchField == null ? "" : this.pokemonSearchField.getText();
+      String searchText = this.pokemonSearchField == null ? "" : this.pokemonSearchField.getText();
       this.uiWidth = Math.max(280, this.width - 16);
       this.uiLeft = Math.max(8, (this.width - this.uiWidth) / 2);
       this.uiTop = 24;
-      boolean tomTerminalScreen = TomStorageBridge.isTomTerminalScreen(this.parent);
+      boolean fromTomTerminal = TomStorageBridge.isTomTerminalScreen(this.parent);
       this.pokemonCellSize = PokemonZoomOverlay.boxSize();
-      int longestSeasoningButtonWidth = this.longestSeasoningButtonWidth();
-      int max = Math.max(144, this.textRenderer.getWidth("Select biome for Pokémon...") + 16);
-      int number = Math.max(longestSeasoningButtonWidth + 30 + 10 + max, tomTerminalScreen ? 326 : 290);
-      this.rightPanelWidth = Math.max(250, Math.min(number, Math.max(250, this.uiWidth - 270 - 12)));
+      int seasoningLabelWidth = this.longestSeasoningButtonWidth();
+      int biomeButtonWidth = Math.max(144, this.textRenderer.getWidth("Select biome for Pokémon...") + 16);
+      int wantedRightWidth = Math.max(seasoningLabelWidth + 30 + 10 + biomeButtonWidth, fromTomTerminal ? 326 : 290);
+      this.rightPanelWidth = Math.max(250, Math.min(wantedRightWidth, Math.max(250, this.uiWidth - 270 - 12)));
       this.leftPanelWidth = Math.max(220, this.uiWidth - this.rightPanelWidth - 12);
-      int max2 = Math.max(1, this.leftPanelWidth - 7);
-      int number2 = Math.max(1, (max2 + 2) / (this.pokemonCellSize + 2));
-      int value2 = number2 * (this.pokemonCellSize + 2) - 2;
-      if (value2 + 7 >= 220 && value2 < max2) {
-         this.leftPanelWidth = value2 + 7;
+      int gridWidth = Math.max(1, this.leftPanelWidth - 7);
+      int columns = Math.max(1, (gridWidth + 2) / (this.pokemonCellSize + 2));
+      int snappedGridWidth = columns * (this.pokemonCellSize + 2) - 2;
+      if (snappedGridWidth + 7 >= 220 && snappedGridWidth < gridWidth) {
+         this.leftPanelWidth = snappedGridWidth + 7;
       }
 
       this.rightPanelX = this.uiLeft + this.leftPanelWidth + 12;
@@ -230,12 +230,12 @@ public final class SnackCalculatorScreen extends Screen {
          this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
       }
 
-      int number3 = this.uiTop + 18;
-      byte value3 = 68;
-      byte number4 = 20;
-      byte value4 = 4;
-      int min = Math.min(260, Math.max(112, this.leftPanelWidth - value3 - number4 * 4 - value4 * 5));
-      this.pokemonSearchField = new TextFieldWidget(this.textRenderer, this.uiLeft, number3, min, 20, Text.literal("Search Pokémon"));
+      int searchY = this.uiTop + 18;
+      byte sortWidth = 68;
+      byte toggleWidth = 20;
+      byte gap = 4;
+      int searchWidth = Math.min(260, Math.max(112, this.leftPanelWidth - sortWidth - toggleWidth * 4 - gap * 5));
+      this.pokemonSearchField = new TextFieldWidget(this.textRenderer, this.uiLeft, searchY, searchWidth, 20, Text.literal("Search Pokémon"));
       this.pokemonSearchField.setMaxLength(100);
       this.pokemonSearchField.setPlaceholder(Text.literal("Search Pokémon..."));
       this.pokemonSearchField.setChangedListener(item -> {
@@ -244,181 +244,181 @@ public final class SnackCalculatorScreen extends Screen {
       });
       this.addDrawableChild(this.pokemonSearchField);
       this.searchClearSize = 16;
-      this.searchClearX = this.uiLeft + min - this.searchClearSize - 2;
-      this.searchClearY = number3 + 2;
-      int number5 = this.uiLeft + min + value4;
+      this.searchClearX = this.uiLeft + searchWidth - this.searchClearSize - 2;
+      this.searchClearY = searchY + 2;
+      int sortX = this.uiLeft + searchWidth + gap;
       this.pokemonSortButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.pokemonSortMenuOpen = !this.pokemonSortMenuOpen).dimensions(number5, number3, value3, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.pokemonSortMenuOpen = !this.pokemonSortMenuOpen).dimensions(sortX, searchY, sortWidth, 20).build()
       );
-      int value5 = number5 + value3 + value4;
+      int namesX = sortX + sortWidth + gap;
       this.pokemonNamesButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("N"), item -> {
          this.pokemonNamesShown = !this.pokemonNamesShown;
          this.saveBrowserPreferences();
          this.updateMainPokemonControls();
-      }).dimensions(value5, number3, number4, 20).build());
-      int number6 = value5 + number4 + value4;
+      }).dimensions(namesX, searchY, toggleWidth, 20).build());
+      int formsX = namesX + toggleWidth + gap;
       this.pokemonFormsButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("F"), item -> {
          this.pokemonFormsOnly = !this.pokemonFormsOnly;
          this.saveBrowserPreferences();
          this.resetPokemonScroll();
          this.rebuildMainPokemonFilter();
-      }).dimensions(number6, number3, number4, 20).build());
-      int value6 = number6 + number4 + value4;
+      }).dimensions(formsX, searchY, toggleWidth, 20).build());
+      int regionX = formsX + toggleWidth + gap;
       this.pokemonRegionButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("R"), item -> {
          this.pokemonRegionGrouped = !this.pokemonRegionGrouped;
          this.saveBrowserPreferences();
          this.resetPokemonScroll();
          this.rebuildMainPokemonFilter();
-      }).dimensions(value6, number3, number4, 20).build());
-      int number7 = value6 + number4 + value4;
+      }).dimensions(regionX, searchY, toggleWidth, 20).build());
+      int favoritesX = regionX + toggleWidth + gap;
       this.pokemonFavoritesButton = this.addDrawableChild(ButtonWidget.builder(Text.empty(), item -> {
          this.pokemonFavoriteMode = this.pokemonFavoriteMode.next();
          this.resetPokemonScroll();
          this.rebuildMainPokemonFilter();
-      }).dimensions(number7, number3, number4, 20).build());
+      }).dimensions(favoritesX, searchY, toggleWidth, 20).build());
       this.pokemonGridX = this.uiLeft;
-      this.pokemonGridTop = number3 + 26;
+      this.pokemonGridTop = searchY + 26;
       this.pokemonGridBottom = Math.max(this.pokemonGridTop + 48, this.height - 86);
       this.pokemonGridWidth = this.leftPanelWidth - 7;
       this.pokemonColumns = Math.max(1, (this.pokemonGridWidth + 2) / (this.pokemonCellSize + 2));
       this.pokemonCellWidth = this.pokemonCellSize;
-      int value7 = this.pokemonLowerControlsY = this.pokemonGridBottom + 30;
-      byte number8 = 20;
-      byte value8 = 20;
-      byte number9 = 20;
-      byte value9 = 20;
-      int max3 = Math.max(112, this.textRenderer.getWidth("Calculate best PokéSnack") + 14);
-      byte number10 = 20;
-      int max4 = Math.max(108, Math.min(this.longestSelectedPokemonButtonWidth(), this.leftPanelWidth - number10 - max3 - number8 - value8 - number9 - value9 - 30));
-      int value10 = this.uiLeft + number10 + 4;
+      int lowerY = this.pokemonLowerControlsY = this.pokemonGridBottom + 30;
+      byte ownedWidth = 20;
+      byte habitatWidth = 20;
+      byte exclusionsWidth = 20;
+      byte shinyWidth = 20;
+      int calculateWidth = Math.max(112, this.textRenderer.getWidth("Calculate best PokéSnack") + 14);
+      byte deselectWidth = 20;
+      int pokemonButtonWidth = Math.max(108, Math.min(this.longestSelectedPokemonButtonWidth(), this.leftPanelWidth - deselectWidth - calculateWidth - ownedWidth - habitatWidth - exclusionsWidth - shinyWidth - 30));
+      int pokemonButtonX = this.uiLeft + deselectWidth + 4;
       this.deselectPokemonButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("×"), item -> this.deselectPokemon()).dimensions(this.uiLeft, value7, number10, 20).build()
+         ButtonWidget.builder(Text.literal("×"), item -> this.deselectPokemon()).dimensions(this.uiLeft, lowerY, deselectWidth, 20).build()
       );
       this.deselectPokemonButton.active = this.selectedPokemon != null;
       this.pokemonButton = this.addDrawableChild(
-         ButtonWidget.builder(this.selectedPokemonButtonText(), item -> this.openSelectedFormPicker()).dimensions(value10, value7, max4, 20).build()
+         ButtonWidget.builder(this.selectedPokemonButtonText(), item -> this.openSelectedFormPicker()).dimensions(pokemonButtonX, lowerY, pokemonButtonWidth, 20).build()
       );
       this.pokemonButton.active = this.selectedPokemon != null && !this.allFormChoices(this.selectedPokemon).isEmpty();
-      int number11 = value10 + max4 + 6;
+      int calculateX = pokemonButtonX + pokemonButtonWidth + 6;
       this.calculateButton = this.addDrawableChild(
          ButtonWidget.builder(Text.literal(this.calculating ? "Calculating..." : "Calculate best PokéSnack"), item -> this.calculateBestPokeSnack())
-            .dimensions(number11, value7, max3, 20)
+            .dimensions(calculateX, lowerY, calculateWidth, 20)
             .build()
       );
       this.calculateButton.active = !this.calculating;
-      int value11 = number11 + max3 + 4;
+      int ownedX = calculateX + calculateWidth + 4;
       this.ownedOnlyButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleOnlyOwnedIngredients()).dimensions(value11, value7, number8, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.toggleOnlyOwnedIngredients()).dimensions(ownedX, lowerY, ownedWidth, 20).build()
       );
-      int number12 = value11 + number8 + 4;
+      int habitatX = ownedX + ownedWidth + 4;
       this.habitatButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.togglePracticalHabitats()).dimensions(number12, value7, value8, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.togglePracticalHabitats()).dimensions(habitatX, lowerY, habitatWidth, 20).build()
       );
-      int value12 = number12 + value8 + 4;
+      int exclusionsX = habitatX + habitatWidth + 4;
       this.exclusionsButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.openIngredientExclusions()).dimensions(value12, value7, number9, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.openIngredientExclusions()).dimensions(exclusionsX, lowerY, exclusionsWidth, 20).build()
       );
-      int number13 = value12 + number9 + 4;
+      int shinyX = exclusionsX + exclusionsWidth + 4;
       this.shinyChanceButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleMaximizeShinyChance()).dimensions(number13, value7, value9, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.toggleMaximizeShinyChance()).dimensions(shinyX, lowerY, shinyWidth, 20).build()
       );
-      int value13 = this.uiTop + 36;
-      int max5 = Math.max(72, Math.min(longestSeasoningButtonWidth, Math.max(72, this.rightPanelWidth - 122)));
-      int number14 = max5 + 30;
+      int seasoningTop = this.uiTop + 36;
+      int seasoningButtonWidth = Math.max(72, Math.min(seasoningLabelWidth, Math.max(72, this.rightPanelWidth - 122)));
+      int seasoningColumnWidth = seasoningButtonWidth + 30;
       this.seasoningButtons.clear();
 
       for (int i = 0; i < 3; i++) {
-         int value21 = i;
-         ButtonWidget button = ButtonWidget.builder(Text.literal(shortName(this.selected[i])), item -> this.openSeasoningPicker(value21))
-            .dimensions(this.rightPanelX + 20 + 10, value13 + i * 28, max5, 20)
+         int slot = i;
+         ButtonWidget button = ButtonWidget.builder(Text.literal(shortName(this.selected[i])), item -> this.openSeasoningPicker(slot))
+            .dimensions(this.rightPanelX + 20 + 10, seasoningTop + i * 28, seasoningButtonWidth, 20)
             .build();
          this.seasoningButtons.add(button);
          this.addDrawableChild(button);
       }
 
-      int value14 = this.rightPanelX + number14 + 10;
-      int max6 = Math.max(44, this.rightPanelX + this.rightPanelWidth - value14);
-      this.biomeHeaderX = value14 + 4;
+      int biomeX = this.rightPanelX + seasoningColumnWidth + 10;
+      int biomeWidth = Math.max(44, this.rightPanelX + this.rightPanelWidth - biomeX);
+      this.biomeHeaderX = biomeX + 4;
       this.biomeButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal(this.biomeButtonText()), item -> this.openBiomePicker()).dimensions(value14, value13, max6, 20).build()
+         ButtonWidget.builder(Text.literal(this.biomeButtonText()), item -> this.openBiomePicker()).dimensions(biomeX, seasoningTop, biomeWidth, 20).build()
       );
       this.currentBiomeButton = this.addDrawableChild(
          ButtonWidget.builder(Text.literal("Current biome"), item -> this.useCurrentBiome())
-            .dimensions(value14, value13 + 28, Math.max(20, max6 - 26), 20)
+            .dimensions(biomeX, seasoningTop + 28, Math.max(20, biomeWidth - 26), 20)
             .build()
       );
       this.clearInputsButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("×"), item -> {
          TomStorageBridge.clearInputs(this);
          this.refreshButtonLabels();
-      }).dimensions(value14 + max6 - 22, value13 + 28, 22, 20).build());
-      int number15 = value13 + 92;
-      int[] numbers = new int[]{1, 16, 32, 64};
-      int[] numbers2 = new int[]{18, 24, 24, 24};
-      byte value15 = 3;
+      }).dimensions(biomeX + biomeWidth - 22, seasoningTop + 28, 22, 20).build());
+      int giveY = seasoningTop + 92;
+      int[] presetAmounts = new int[]{1, 16, 32, 64};
+      int[] presetWidths = new int[]{18, 24, 24, 24};
+      byte presetGap = 3;
       this.snackPreviewX = this.rightPanelX + 2;
-      this.snackPreviewY = number15;
-      int number16 = this.snackPreviewX + 26;
-      boolean flag = this.rightPanelWidth < (tomTerminalScreen ? 314 : 278);
-      int value16 = this.textRenderer.getWidth("Give") + 12;
+      this.snackPreviewY = giveY;
+      int giveX = this.snackPreviewX + 26;
+      boolean wrapAmountRow = this.rightPanelWidth < (fromTomTerminal ? 314 : 278);
+      int giveWidth = this.textRenderer.getWidth("Give") + 12;
       this.giveSnackButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Give"), item -> this.giveSelectedSnack()).dimensions(number16, number15, value16, 20).build()
+         ButtonWidget.builder(Text.literal("Give"), item -> this.giveSelectedSnack()).dimensions(giveX, giveY, giveWidth, 20).build()
       );
-      int number17 = number16 + value16 + 3;
+      int copyX = giveX + giveWidth + 3;
       this.copyItemButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.copySelectedSnackItem()).dimensions(number17, number15, 20, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.copySelectedSnackItem()).dimensions(copyX, giveY, 20, 20).build()
       );
-      int value17 = number17 + 23;
-      if (tomTerminalScreen) {
-         int value21 = this.textRenderer.getWidth("Pull") + 12;
+      int afterCopyX = copyX + 23;
+      if (fromTomTerminal) {
+         int pullWidth = this.textRenderer.getWidth("Pull") + 12;
          this.pullIngredientsButton = this.addDrawableChild(
-            ButtonWidget.builder(Text.literal("Pull"), item -> TomStorageBridge.beginPull(this)).dimensions(value17, number15, value21, 20).build()
+            ButtonWidget.builder(Text.literal("Pull"), item -> TomStorageBridge.beginPull(this)).dimensions(afterCopyX, giveY, pullWidth, 20).build()
          );
-         value17 += value21 + 3;
+         afterCopyX += pullWidth + 3;
       } else {
          this.pullIngredientsButton = null;
          this.pullFullRecipeButton = null;
       }
 
-      int number18 = flag ? number15 + 24 : number15;
-      int value18 = flag ? this.rightPanelX + 2 : value17;
+      int amountY = wrapAmountRow ? giveY + 24 : giveY;
+      int minusX = wrapAmountRow ? this.rightPanelX + 2 : afterCopyX;
       this.giveMinusButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("-"), item -> this.changeGiveAmount(-1)).dimensions(value18, number18, 18, 20).build()
+         ButtonWidget.builder(Text.literal("-"), item -> this.changeGiveAmount(-1)).dimensions(minusX, amountY, 18, 20).build()
       );
-      int number19 = value18 + 21;
-      this.giveAmountField = new TextFieldWidget(this.textRenderer, number19, number18, 24, 20, Text.literal("Give amount"));
+      int amountFieldX = minusX + 21;
+      this.giveAmountField = new TextFieldWidget(this.textRenderer, amountFieldX, amountY, 24, 20, Text.literal("Give amount"));
       this.giveAmountField.setMaxLength(2);
       this.giveAmountField.setText(String.valueOf(this.giveAmount));
       this.giveAmountField.setChangedListener(this::onGiveAmountTyped);
       this.addDrawableChild(this.giveAmountField);
-      int value19 = number19 + 27;
+      int plusX = amountFieldX + 27;
       this.givePlusButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("+"), item -> this.changeGiveAmount(1)).dimensions(value19, number18, 18, 20).build()
+         ButtonWidget.builder(Text.literal("+"), item -> this.changeGiveAmount(1)).dimensions(plusX, amountY, 18, 20).build()
       );
-      int number20 = value19 + 24;
+      int presetX = plusX + 24;
       this.givePresetButtons.clear();
 
-      for (int i = 0; i < numbers.length; i++) {
-         int value21 = numbers[i];
-         ButtonWidget addDrawableChild = this.addDrawableChild(
-            ButtonWidget.builder(Text.literal(String.valueOf(value21)), item -> this.setGiveAmount(value21))
-               .dimensions(number20, number18 + 1, numbers2[i], 18)
+      for (int i = 0; i < presetAmounts.length; i++) {
+         int presetAmount = presetAmounts[i];
+         ButtonWidget presetButton = this.addDrawableChild(
+            ButtonWidget.builder(Text.literal(String.valueOf(presetAmount)), item -> this.setGiveAmount(presetAmount))
+               .dimensions(presetX, amountY + 1, presetWidths[i], 18)
                .build()
          );
-         this.givePresetButtons.add(addDrawableChild);
-         number20 += numbers2[i] + value15;
+         this.givePresetButtons.add(presetButton);
+         presetX += presetWidths[i] + presetGap;
       }
 
-      int value20 = number18 + 28;
+      int simulateY = amountY + 28;
       this.simulateButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Simulate snack"), item -> this.simulate()).dimensions(this.rightPanelX + 2, value20, 112, 20).build()
+         ButtonWidget.builder(Text.literal("Simulate snack"), item -> this.simulate()).dimensions(this.rightPanelX + 2, simulateY, 112, 20).build()
       );
-      if (tomTerminalScreen) {
+      if (fromTomTerminal) {
          this.pullFullRecipeButton = this.addDrawableChild(
-            ButtonWidget.builder(Text.empty(), item -> this.togglePullFullRecipeAmount()).dimensions(this.rightPanelX + 120, value20, 126, 20).build()
+            ButtonWidget.builder(Text.empty(), item -> this.togglePullFullRecipeAmount()).dimensions(this.rightPanelX + 120, simulateY, 126, 20).build()
          );
       }
 
-      int simulateHereY = value20 + 24;
+      int simulateHereY = simulateY + 24;
       this.simulateHereButton = this.addDrawableChild(
          ButtonWidget.builder(Text.literal("Simulate here"), item -> this.simulateHere()).dimensions(this.rightPanelX + 2, simulateHereY, 112, 20).build()
       );
@@ -441,9 +441,9 @@ public final class SnackCalculatorScreen extends Screen {
          MinimapSpriteResolver.auditInstalledMappings();
       }
 
-      int number21 = this.uiLeft + 48;
+      int reloadX = this.uiLeft + 48;
       this.reloadButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.reloadData()).dimensions(number21, this.height - 28, 20, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.reloadData()).dimensions(reloadX, this.height - 28, 20, 20).build()
       );
       this.addDrawableChild(
          ButtonWidget.builder(Text.literal("Done"), item -> this.close()).dimensions(this.uiLeft + this.uiWidth - 50, this.height - 28, 50, 20).build()
@@ -471,8 +471,8 @@ public final class SnackCalculatorScreen extends Screen {
          this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
       }
 
-      if (!value.isEmpty()) {
-         this.pokemonSearchField.setText(value);
+      if (!searchText.isEmpty()) {
+         this.pokemonSearchField.setText(searchText);
       }
 
       this.rebuildMainPokemonFilter();
@@ -485,18 +485,18 @@ public final class SnackCalculatorScreen extends Screen {
          || this.presentationVirtualHeight <= 0
          || this.width != this.presentationVirtualWidth
          || this.height != this.presentationVirtualHeight) {
-         double amount = 2.0;
+         double guiScale = 2.0;
 
          try {
-            amount = Math.max(1.0, this.client.getWindow().getScaleFactor());
+            guiScale = Math.max(1.0, this.client.getWindow().getScaleFactor());
          } catch (Throwable error) {
          }
 
-         double value = this.width * amount;
-         double amount2 = this.height * amount;
-         double min = Math.min(2.0, Math.min(value / 800.0, amount2 / 450.0));
-         min = Math.max(0.1, min);
-         this.presentationScale = min / amount;
+         double pixelWidth = this.width * guiScale;
+         double pixelHeight = this.height * guiScale;
+         double pixelScale = Math.min(2.0, Math.min(pixelWidth / 800.0, pixelHeight / 450.0));
+         pixelScale = Math.max(0.1, pixelScale);
+         this.presentationScale = pixelScale / guiScale;
          this.presentationVirtualWidth = Math.max(1, (int)Math.round(this.width / this.presentationScale));
          this.presentationVirtualHeight = Math.max(1, (int)Math.round(this.height / this.presentationScale));
          this.width = this.presentationVirtualWidth;
@@ -504,67 +504,67 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private double presentationMouseX(double amount) {
-      return amount / Math.max(1.0E-4, this.presentationScale);
+   private double presentationMouseX(double mouseX) {
+      return mouseX / Math.max(1.0E-4, this.presentationScale);
    }
 
-   private double presentationMouseY(double amount) {
-      return amount / Math.max(1.0E-4, this.presentationScale);
+   private double presentationMouseY(double mouseY) {
+      return mouseY / Math.max(1.0E-4, this.presentationScale);
    }
 
-   private int presentationClipFloor(int number) {
-      return (int)Math.floor(number * this.presentationScale);
+   private int presentationClipFloor(int coordinate) {
+      return (int)Math.floor(coordinate * this.presentationScale);
    }
 
-   private int presentationClipCeil(int number) {
-      return (int)Math.ceil(number * this.presentationScale);
+   private int presentationClipCeil(int coordinate) {
+      return (int)Math.ceil(coordinate * this.presentationScale);
    }
 
    private void rebuildMainPokemonFilter() {
       if (this.pokemonSearchField != null) {
-         String normalize = SpeciesInfo.normalize(this.pokemonSearchField.getText());
-         Set<String> favoritePokemonKeys = MenuStateStore.favoritePokemonKeys();
-         Set<String> texts = this.pokemonFormsOnly ? this.selectableFormPokemonKeys() : Set.of();
-         List<SnackCalculatorScreen.MainScoredPokemon> mainScoredPokemons = new ArrayList<>();
+         String query = SpeciesInfo.normalize(this.pokemonSearchField.getText());
+         Set<String> favorites = MenuStateStore.favoritePokemonKeys();
+         Set<String> formSpecies = this.pokemonFormsOnly ? this.selectableFormPokemonKeys() : Set.of();
+         List<SnackCalculatorScreen.MainScoredPokemon> scored = new ArrayList<>();
 
          for (SpeciesInfo species : PerformanceWarmup.species()) {
-            int number;
-            if ((!this.pokemonFormsOnly || texts.contains(species.key()))
-               && (this.pokemonFavoriteMode != SnackCalculatorScreen.PokemonFavoriteMode.ONLY || favoritePokemonKeys.contains(species.key()))
-               && (number = normalize.isBlank() ? 0 : mainPokemonScore(species, normalize)) < 1000) {
-               mainScoredPokemons.add(new SnackCalculatorScreen.MainScoredPokemon(species, number));
+            int score;
+            if ((!this.pokemonFormsOnly || formSpecies.contains(species.key()))
+               && (this.pokemonFavoriteMode != SnackCalculatorScreen.PokemonFavoriteMode.ONLY || favorites.contains(species.key()))
+               && (score = query.isBlank() ? 0 : mainPokemonScore(species, query)) < 1000) {
+               scored.add(new SnackCalculatorScreen.MainScoredPokemon(species, score));
             }
          }
 
-         Comparator<SnackCalculatorScreen.MainScoredPokemon> mainPokemonComparator = this.mainPokemonComparator(this.pokemonSortMode);
-         Comparator<SnackCalculatorScreen.MainScoredPokemon> comparator = mainPokemonComparator;
+         Comparator<SnackCalculatorScreen.MainScoredPokemon> baseComparator = this.mainPokemonComparator(this.pokemonSortMode);
+         Comparator<SnackCalculatorScreen.MainScoredPokemon> comparator = baseComparator;
          if (this.pokemonFavoriteMode == SnackCalculatorScreen.PokemonFavoriteMode.FIRST) {
-            comparator = Comparator.<SnackCalculatorScreen.MainScoredPokemon>comparingInt(value -> favoritePokemonKeys.contains(value.info().key()) ? 0 : 1).thenComparing(comparator);
+            comparator = Comparator.<SnackCalculatorScreen.MainScoredPokemon>comparingInt(entry -> favorites.contains(entry.info().key()) ? 0 : 1).thenComparing(comparator);
          }
 
          if (this.pokemonRegionGrouped) {
-            comparator = Comparator.<SnackCalculatorScreen.MainScoredPokemon>comparingInt(value -> regionOrder(value.info())).thenComparing(comparator);
+            comparator = Comparator.<SnackCalculatorScreen.MainScoredPokemon>comparingInt(entry -> regionOrder(entry.info())).thenComparing(comparator);
          }
 
-         this.mainPokemonFiltered = mainScoredPokemons.stream().sorted(comparator).map(SnackCalculatorScreen.MainScoredPokemon::info).toList();
+         this.mainPokemonFiltered = scored.stream().sorted(comparator).map(SnackCalculatorScreen.MainScoredPokemon::info).toList();
          this.rebuildPokemonLayoutRows();
-         double mainPokemonMaxScrollPixels = this.mainPokemonMaxScrollPixels();
-         this.pokemonScrollTarget = Math.max(0.0, Math.min(mainPokemonMaxScrollPixels, this.pokemonScrollTarget));
-         this.pokemonScrollPixels = Math.max(0.0, Math.min(mainPokemonMaxScrollPixels, this.pokemonScrollPixels));
+         double maxScroll = this.mainPokemonMaxScrollPixels();
+         this.pokemonScrollTarget = Math.max(0.0, Math.min(maxScroll, this.pokemonScrollTarget));
+         this.pokemonScrollPixels = Math.max(0.0, Math.min(maxScroll, this.pokemonScrollPixels));
          this.updateMainPokemonControls();
          this.updatePokemonLowerControlsPosition();
       }
    }
 
-   private Comparator<SnackCalculatorScreen.MainScoredPokemon> mainPokemonComparator(SnackCalculatorScreen.PokemonSortMode value) {
-      Comparator thenComparing = Comparator.comparingInt(SpeciesInfo::nationalPokedexNumber).thenComparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER);
+   private Comparator<SnackCalculatorScreen.MainScoredPokemon> mainPokemonComparator(SnackCalculatorScreen.PokemonSortMode mode) {
+      Comparator byDex = Comparator.comparingInt(SpeciesInfo::nationalPokedexNumber).thenComparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER);
 
-      Comparator comparator = switch (value) {
-         case POKEDEX -> thenComparing;
+      Comparator bySpecies = switch (mode) {
+         case POKEDEX -> byDex;
          case NAME_AZ -> Comparator.comparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER);
          case NAME_ZA -> Comparator.comparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER).reversed();
       };
-      return Comparator.comparing(SnackCalculatorScreen.MainScoredPokemon::info, comparator);
+      return Comparator.comparing(SnackCalculatorScreen.MainScoredPokemon::info, bySpecies);
    }
 
    private Set<String> selectableFormPokemonKeys() {
@@ -572,57 +572,57 @@ public final class SnackCalculatorScreen extends Screen {
          return this.selectableFormPokemonKeys;
       }
 
-      HashSet hashSet = new HashSet<>(DataIndex.get().selectableSpawnFormSpeciesKeys());
-      hashSet.remove("spinda");
-      this.selectableFormPokemonKeys = Set.copyOf(hashSet);
+      HashSet keys = new HashSet<>(DataIndex.get().selectableSpawnFormSpeciesKeys());
+      keys.remove("spinda");
+      this.selectableFormPokemonKeys = Set.copyOf(keys);
       return this.selectableFormPokemonKeys;
    }
 
    private void rebuildPokemonLayoutRows() {
-      ArrayList arrayList = new ArrayList();
+      ArrayList rows = new ArrayList();
       if (!this.pokemonRegionGrouped) {
          for (int i = 0; i < this.mainPokemonFiltered.size(); i += this.pokemonColumns) {
-            arrayList.add(
+            rows.add(
                SnackCalculatorScreen.PokemonLayoutRow.pokemon(
                   this.mainPokemonFiltered.subList(i, Math.min(i + this.pokemonColumns, this.mainPokemonFiltered.size())), this.pokemonCellSize + 2
                )
             );
          }
       } else {
-         String value = null;
-         ArrayList arrayList2 = new ArrayList();
+         String region = null;
+         ArrayList regionSpecies = new ArrayList();
 
          for (SpeciesInfo species : this.mainPokemonFiltered) {
-            String regionFor = regionFor(species);
-            if (!Objects.equals(value, regionFor)) {
-               if (value != null) {
-                  this.appendRegionRows(arrayList, value, arrayList2);
+            String speciesRegion = regionFor(species);
+            if (!Objects.equals(region, speciesRegion)) {
+               if (region != null) {
+                  this.appendRegionRows(rows, region, regionSpecies);
                }
 
-               value = regionFor;
-               arrayList2 = new ArrayList();
+               region = speciesRegion;
+               regionSpecies = new ArrayList();
             }
 
-            arrayList2.add(species);
+            regionSpecies.add(species);
          }
 
-         if (value != null) {
-            this.appendRegionRows(arrayList, value, arrayList2);
+         if (region != null) {
+            this.appendRegionRows(rows, region, regionSpecies);
          }
       }
 
-      this.pokemonLayoutRows = List.copyOf(arrayList);
+      this.pokemonLayoutRows = List.copyOf(rows);
    }
 
-   private void appendRegionRows(List<SnackCalculatorScreen.PokemonLayoutRow> value, String text2, List<SpeciesInfo> species) {
-      value.add(SnackCalculatorScreen.PokemonLayoutRow.header(text2));
-      int number = 0;
+   private void appendRegionRows(List<SnackCalculatorScreen.PokemonLayoutRow> rows, String region, List<SpeciesInfo> species) {
+      rows.add(SnackCalculatorScreen.PokemonLayoutRow.header(region));
+      int start = 0;
 
-      while (number < species.size()) {
-         value.add(
-            SnackCalculatorScreen.PokemonLayoutRow.pokemon(species.subList(number, Math.min(number + this.pokemonColumns, species.size())), this.pokemonCellSize + 2)
+      while (start < species.size()) {
+         rows.add(
+            SnackCalculatorScreen.PokemonLayoutRow.pokemon(species.subList(start, Math.min(start + this.pokemonColumns, species.size())), this.pokemonCellSize + 2)
          );
-         number += this.pokemonColumns;
+         start += this.pokemonColumns;
       }
    }
 
@@ -672,34 +672,34 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void updatePokemonLowerControlsPosition() {
-      int number;
-      this.pokemonLowerControlsY = number = Math.min(this.pokemonGridBottom, this.currentVisiblePokemonContentBottom()) + 30;
+      int y;
+      this.pokemonLowerControlsY = y = Math.min(this.pokemonGridBottom, this.currentVisiblePokemonContentBottom()) + 30;
       if (this.pokemonButton != null) {
-         this.pokemonButton.setY(number);
+         this.pokemonButton.setY(y);
       }
 
       if (this.calculateButton != null) {
-         this.calculateButton.setY(number);
+         this.calculateButton.setY(y);
       }
 
       if (this.deselectPokemonButton != null) {
-         this.deselectPokemonButton.setY(number);
+         this.deselectPokemonButton.setY(y);
       }
 
       if (this.ownedOnlyButton != null) {
-         this.ownedOnlyButton.setY(number);
+         this.ownedOnlyButton.setY(y);
       }
 
       if (this.habitatButton != null) {
-         this.habitatButton.setY(number);
+         this.habitatButton.setY(y);
       }
 
       if (this.exclusionsButton != null) {
-         this.exclusionsButton.setY(number);
+         this.exclusionsButton.setY(y);
       }
 
       if (this.shinyChanceButton != null) {
-         this.shinyChanceButton.setY(number);
+         this.shinyChanceButton.setY(y);
       }
    }
 
@@ -733,9 +733,9 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private int mainPokemonMaxScrollPixels() {
-      int max = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
+      int viewport = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
       int total = this.pokemonLayoutRows.stream().mapToInt(SnackCalculatorScreen.PokemonLayoutRow::height).sum();
-      return Math.max(0, total - max);
+      return Math.max(0, total - viewport);
    }
 
    private void resetPokemonScroll() {
@@ -745,76 +745,76 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void animatePokemonScroll() {
-      int mainPokemonMaxScrollPixels = this.mainPokemonMaxScrollPixels();
-      this.pokemonScrollTarget = Math.max(0.0, Math.min(mainPokemonMaxScrollPixels, this.pokemonScrollTarget));
-      long startNanos = System.nanoTime();
+      int maxScroll = this.mainPokemonMaxScrollPixels();
+      this.pokemonScrollTarget = Math.max(0.0, Math.min(maxScroll, this.pokemonScrollTarget));
+      long now = System.nanoTime();
       if (this.pokemonLastScrollNanos == 0L) {
-         this.pokemonLastScrollNanos = startNanos;
+         this.pokemonLastScrollNanos = now;
       }
 
-      double min = Math.min(0.05, Math.max(0.0, (startNanos - this.pokemonLastScrollNanos) / 1.0E9));
-      this.pokemonLastScrollNanos = startNanos;
-      double amount = 1.0 - Math.exp(-14.0 * min);
-      this.pokemonScrollPixels = this.pokemonScrollPixels + (this.pokemonScrollTarget - this.pokemonScrollPixels) * amount;
+      double elapsedSeconds = Math.min(0.05, Math.max(0.0, (now - this.pokemonLastScrollNanos) / 1.0E9));
+      this.pokemonLastScrollNanos = now;
+      double ease = 1.0 - Math.exp(-14.0 * elapsedSeconds);
+      this.pokemonScrollPixels = this.pokemonScrollPixels + (this.pokemonScrollTarget - this.pokemonScrollPixels) * ease;
       if (Math.abs(this.pokemonScrollTarget - this.pokemonScrollPixels) < 0.1) {
          this.pokemonScrollPixels = this.pokemonScrollTarget;
       }
 
-      this.pokemonScrollPixels = Math.max(0.0, Math.min(mainPokemonMaxScrollPixels, this.pokemonScrollPixels));
+      this.pokemonScrollPixels = Math.max(0.0, Math.min(maxScroll, this.pokemonScrollPixels));
    }
 
-   private static int mainPokemonScore(SpeciesInfo species, String value) {
-      String normalize = SpeciesInfo.normalize(species.displayName());
-      String normalize2 = SpeciesInfo.normalize(species.key());
-      if (normalize.equals(value) || normalize2.equals(value)) {
+   private static int mainPokemonScore(SpeciesInfo species, String query) {
+      String name = SpeciesInfo.normalize(species.displayName());
+      String key = SpeciesInfo.normalize(species.key());
+      if (name.equals(query) || key.equals(query)) {
          return 0;
       }
 
-      if (!normalize.startsWith(value) && !normalize2.startsWith(value)) {
-         int index = normalize.indexOf(value);
-         int number = normalize2.indexOf(value);
-         int number2 = index >= 0 ? index : number;
-         if (number2 >= 0) {
-            return 100 + number2;
+      if (!name.startsWith(query) && !key.startsWith(query)) {
+         int nameIndex = name.indexOf(query);
+         int keyIndex = key.indexOf(query);
+         int matchIndex = nameIndex >= 0 ? nameIndex : keyIndex;
+         if (matchIndex >= 0) {
+            return 100 + matchIndex;
          }
 
-         if (value.length() >= 3) {
-            int min = Math.min(mainLevenshtein(value, normalize), mainLevenshtein(value, normalize2));
-            int value2 = value.length() <= 5 ? 2 : 3;
-            if (min <= value2) {
-               return 300 + min * 20 + Math.abs(normalize.length() - value.length());
+         if (query.length() >= 3) {
+            int distance = Math.min(mainLevenshtein(query, name), mainLevenshtein(query, key));
+            int maxDistance = query.length() <= 5 ? 2 : 3;
+            if (distance <= maxDistance) {
+               return 300 + distance * 20 + Math.abs(name.length() - query.length());
             }
          }
 
          return 1000;
       } else {
-         return 10 + Math.min(normalize.length(), normalize2.length()) - value.length();
+         return 10 + Math.min(name.length(), key.length()) - query.length();
       }
    }
 
-   private static int mainLevenshtein(String value, String text2) {
-      int[] numbers = new int[text2.length() + 1];
-      int[] numbers2 = new int[text2.length() + 1];
-      int number = 0;
+   private static int mainLevenshtein(String left, String right) {
+      int[] previous = new int[right.length() + 1];
+      int[] current = new int[right.length() + 1];
+      int column = 0;
 
-      while (number <= text2.length()) {
-         numbers[number] = number++;
+      while (column <= right.length()) {
+         previous[column] = column++;
       }
 
-      for (int i = 1; i <= value.length(); i++) {
-         numbers2[0] = i;
+      for (int i = 1; i <= left.length(); i++) {
+         current[0] = i;
 
-         for (int j = 1; j <= text2.length(); j++) {
-            int number2 = value.charAt(i - 1) == text2.charAt(j - 1) ? 0 : 1;
-            numbers2[j] = Math.min(Math.min(numbers2[j - 1] + 1, numbers[j] + 1), numbers[j - 1] + number2);
+         for (int j = 1; j <= right.length(); j++) {
+            int cost = left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1;
+            current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
          }
 
-         int[] value2 = numbers;
-         numbers = numbers2;
-         numbers2 = value2;
+         int[] swap = previous;
+         previous = current;
+         current = swap;
       }
 
-      return numbers[text2.length()];
+      return previous[right.length()];
    }
 
    private String mainPokemonLabel(SpeciesInfo species) {
@@ -826,29 +826,29 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private static String regionFor(SpeciesInfo species) {
-      int number = species == null ? Integer.MAX_VALUE : species.nationalPokedexNumber();
-      if (number < 1) {
+      int dex = species == null ? Integer.MAX_VALUE : species.nationalPokedexNumber();
+      if (dex < 1) {
          return "Other";
-      } else if (number <= 151) {
+      } else if (dex <= 151) {
          return "Kanto";
-      } else if (number <= 251) {
+      } else if (dex <= 251) {
          return "Johto";
-      } else if (number <= 386) {
+      } else if (dex <= 386) {
          return "Hoenn";
-      } else if (number <= 493) {
+      } else if (dex <= 493) {
          return "Sinnoh";
-      } else if (number <= 649) {
+      } else if (dex <= 649) {
          return "Unova";
-      } else if (number <= 721) {
+      } else if (dex <= 721) {
          return "Kalos";
-      } else if (number <= 809) {
+      } else if (dex <= 809) {
          return "Alola";
-      } else if (number <= 898) {
+      } else if (dex <= 898) {
          return "Galar";
-      } else if (number <= 905) {
+      } else if (dex <= 905) {
          return "Hisui";
-      } else if ((number < 1011 || number > 1017) && number != 1025) {
-         return number <= 1024 ? "Paldea" : "Other";
+      } else if ((dex < 1011 || dex > 1017) && dex != 1025) {
+         return dex <= 1024 ? "Paldea" : "Other";
       } else {
          return "Kitakami";
       }
@@ -871,70 +871,70 @@ public final class SnackCalculatorScreen extends Screen {
       };
    }
 
-   private String trimToPixelWidth(String value, int number) {
-      if (value == null) {
+   private String trimToPixelWidth(String text, int maxWidth) {
+      if (text == null) {
          return "";
       }
 
-      if (this.textRenderer.getWidth(value) <= number) {
-         return value;
+      if (this.textRenderer.getWidth(text) <= maxWidth) {
+         return text;
       }
 
-      String text2 = "…";
-      return this.textRenderer.trimToWidth(value, Math.max(0, number - this.textRenderer.getWidth(text2))) + text2;
+      String ellipsis = "…";
+      return this.textRenderer.trimToWidth(text, Math.max(0, maxWidth - this.textRenderer.getWidth(ellipsis))) + ellipsis;
    }
 
-   private List<String> wrapToPixelWidth(String value, int number) {
-      if (value != null && !value.isBlank()) {
-         if (this.textRenderer.getWidth(value) <= number) {
-            return List.of(value);
+   private List<String> wrapToPixelWidth(String text, int maxWidth) {
+      if (text != null && !text.isBlank()) {
+         if (this.textRenderer.getWidth(text) <= maxWidth) {
+            return List.of(text);
          }
 
-         ArrayList arrayList = new ArrayList();
+         ArrayList lines = new ArrayList();
          StringBuilder builder = new StringBuilder();
 
-         for (String text2 : value.split(" +")) {
-            String value2 = builder.isEmpty() ? text2 : builder + " " + text2;
-            if (this.textRenderer.getWidth(value2) <= number) {
+         for (String word : text.split(" +")) {
+            String candidate = builder.isEmpty() ? word : builder + " " + word;
+            if (this.textRenderer.getWidth(candidate) <= maxWidth) {
                builder.setLength(0);
-               builder.append(value2);
+               builder.append(candidate);
             } else {
                if (!builder.isEmpty()) {
-                  arrayList.add(builder.toString());
+                  lines.add(builder.toString());
                   builder.setLength(0);
                }
 
-               if (this.textRenderer.getWidth(text2) <= number) {
-                  builder.append(text2);
+               if (this.textRenderer.getWidth(word) <= maxWidth) {
+                  builder.append(word);
                } else {
-                  String text3 = text2;
+                  String rest = word;
 
-                  String value3;
-                  while (!text3.isEmpty() && !(value3 = this.textRenderer.trimToWidth(text3, number)).isEmpty()) {
-                     arrayList.add(value3);
-                     text3 = text3.substring(value3.length());
+                  String piece;
+                  while (!rest.isEmpty() && !(piece = this.textRenderer.trimToWidth(rest, maxWidth)).isEmpty()) {
+                     lines.add(piece);
+                     rest = rest.substring(piece.length());
                   }
                }
             }
          }
 
          if (!builder.isEmpty()) {
-            arrayList.add(builder.toString());
+            lines.add(builder.toString());
          }
 
-         return arrayList.isEmpty() ? List.of(value) : arrayList;
+         return lines.isEmpty() ? List.of(text) : lines;
       } else {
          return List.of("");
       }
    }
 
-   private String routeOutputLineForSummary(String value, int number) {
+   private String routeOutputLineForSummary(String summary, int habitatRank) {
       if (this.selectedPokemon != null) {
-         String text2 = value == null ? "" : value.trim();
+         String trimmed = summary == null ? "" : summary.trim();
 
          for (SpawnEntry entry : DataIndex.get().spawnsForSpecies(this.selectedPokemon.key(), this.selectedSpawnFilter())) {
-            String value2 = String.join(" • ", entry.requirementSummaryParts());
-            if (value2.equals(text2)) {
+            String entrySummary = String.join(" • ", entry.requirementSummaryParts());
+            if (entrySummary.equals(trimmed)) {
                SessionDiagnostics.event(
                   "result-route",
                   "pokemon="
@@ -946,7 +946,7 @@ public final class SnackCalculatorScreen extends Screen {
                      + " context="
                      + entry.context
                      + " habitatRank="
-                     + number
+                     + habitatRank
                      + " baseSelectors="
                      + entry.conditions.stream().mapToInt(condition -> condition.neededBaseBlocks.size()).sum()
                      + " nearbySelectors="
@@ -961,7 +961,7 @@ public final class SnackCalculatorScreen extends Screen {
          }
       }
 
-      return "ROUTE|" + trim(value, 180) + "|||";
+      return "ROUTE|" + trim(summary, 180) + "|||";
    }
 
    private String routeOutputLine(SpawnEntry entry) {
@@ -972,143 +972,143 @@ public final class SnackCalculatorScreen extends Screen {
       return this.routeOutputLine(entry, true);
    }
 
-   private String routeOutputLine(SpawnEntry entry, boolean flag) {
+   private String routeOutputLine(SpawnEntry entry, boolean forFishing) {
       if (entry == null) {
          return "ROUTE|No extra conditions|||||";
       }
 
-      LinkedHashSet linkedHashSet = new LinkedHashSet();
-      LinkedHashSet value = new LinkedHashSet();
-      LinkedHashSet linkedHashSet2 = new LinkedHashSet();
-      LinkedHashSet value2 = new LinkedHashSet();
-      List requirementSummaryParts = entry.requirementSummaryParts();
-      if (entry.isFishingRoute() && !flag) {
-         linkedHashSet.add("Fishing");
-      } else if (!entry.isFishingRoute() && !requirementSummaryParts.isEmpty()) {
-         linkedHashSet.add((String)requirementSummaryParts.get(0));
+      LinkedHashSet parts = new LinkedHashSet();
+      LinkedHashSet baseBlocks = new LinkedHashSet();
+      LinkedHashSet nearbyBlocks = new LinkedHashSet();
+      LinkedHashSet fluids = new LinkedHashSet();
+      List summaryParts = entry.requirementSummaryParts();
+      if (entry.isFishingRoute() && !forFishing) {
+         parts.add("Fishing");
+      } else if (!entry.isFishingRoute() && !summaryParts.isEmpty()) {
+         parts.add((String)summaryParts.get(0));
       }
 
       for (SpawnCondition condition : entry.conditions) {
-         value.addAll(condition.neededBaseBlocks);
-         linkedHashSet2.addAll(condition.neededNearbyBlocks);
-         value2.addAll(condition.fluid);
+         baseBlocks.addAll(condition.neededBaseBlocks);
+         nearbyBlocks.addAll(condition.neededNearbyBlocks);
+         fluids.addAll(condition.fluid);
 
-         for (String text3 : condition.conciseSummaryParts()) {
-            if (!text3.startsWith("On: ")
-               && !text3.startsWith("Near: ")
-               && !text3.startsWith("Fluid: ")
-               && !text3.startsWith("Structure: ")
-               && (!flag || !text3.startsWith("Needs a "))) {
-               linkedHashSet.add(friendlyRequirement(text3));
+         for (String part : condition.conciseSummaryParts()) {
+            if (!part.startsWith("On: ")
+               && !part.startsWith("Near: ")
+               && !part.startsWith("Fluid: ")
+               && !part.startsWith("Structure: ")
+               && (!forFishing || !part.startsWith("Needs a "))) {
+               parts.add(friendlyRequirement(part));
             }
          }
       }
 
       for (SpawnCondition condition : entry.antiConditions) {
-         for (String text3 : condition.conciseAvoidSummaryParts()) {
-            linkedHashSet.add(friendlyRequirement(text3));
+         for (String part : condition.conciseAvoidSummaryParts()) {
+            parts.add(friendlyRequirement(part));
          }
       }
 
       List<String> displaySelectors = StructureSelectorPolicy.displaySelectors(List.of(entry));
       if (!displaySelectors.isEmpty()) {
-         linkedHashSet.add("Structure: " + StructureSelectorPolicy.displaySummary(displaySelectors));
+         parts.add("Structure: " + StructureSelectorPolicy.displaySummary(displaySelectors));
       }
 
-      String text2 = linkedHashSet.isEmpty() ? "No extra conditions" : String.join(" • ", linkedHashSet);
+      String summary = parts.isEmpty() ? "No extra conditions" : String.join(" • ", parts);
       return "ROUTE|"
-         + text2
+         + summary
          + "|"
-         + String.join(",", value)
+         + String.join(",", baseBlocks)
          + "|"
-         + String.join(",", linkedHashSet2)
+         + String.join(",", nearbyBlocks)
          + "|"
-         + String.join(",", value2)
+         + String.join(",", fluids)
          + "|"
          + chanceModifierOutput(entry, true)
          + "|"
          + chanceModifierOutput(entry, false);
    }
 
-   private static String chanceModifierOutput(SpawnEntry entry, boolean flag) {
-      LinkedHashSet<String> texts = new LinkedHashSet<>();
+   private static String chanceModifierOutput(SpawnEntry entry, boolean boosts) {
+      LinkedHashSet<String> modifiers = new LinkedHashSet<>();
 
       for (SpawnEntry.WeightMultiplier multiplier : entry.weightMultipliers) {
-         boolean value = multiplier.multiplier() > 1.0;
-         boolean flag2 = multiplier.multiplier() < 1.0;
-         if ((flag && value) || (!flag && flag2)) {
-            LinkedHashSet<String> texts2 = new LinkedHashSet<>();
+         boolean raises = multiplier.multiplier() > 1.0;
+         boolean lowers = multiplier.multiplier() < 1.0;
+         if ((boosts && raises) || (!boosts && lowers)) {
+            LinkedHashSet<String> requirements = new LinkedHashSet<>();
 
             for (SpawnCondition condition : multiplier.conditions()) {
-               for (String text2 : condition.conciseSummaryParts()) {
-                  String friendlyChanceModifierRequirement = friendlyChanceModifierRequirement(text2);
-                  if (!friendlyChanceModifierRequirement.isBlank()) {
-                     texts2.add(friendlyChanceModifierRequirement);
+               for (String part : condition.conciseSummaryParts()) {
+                  String requirement = friendlyChanceModifierRequirement(part);
+                  if (!requirement.isBlank()) {
+                     requirements.add(requirement);
                   }
                }
             }
 
             for (SpawnCondition condition : multiplier.antiConditions()) {
-               for (String text2 : condition.conciseSummaryParts()) {
-                  String negatedChanceModifierRequirement = negatedChanceModifierRequirement(text2);
-                  if (!negatedChanceModifierRequirement.isBlank()) {
-                     texts2.add(negatedChanceModifierRequirement);
+               for (String part : condition.conciseSummaryParts()) {
+                  String requirement = negatedChanceModifierRequirement(part);
+                  if (!requirement.isBlank()) {
+                     requirements.add(requirement);
                   }
                }
             }
 
-            if (!texts2.isEmpty()) {
-               texts.add(String.join(" • ", texts2) + " (x" + chanceMultiplierText(multiplier.multiplier()) + ")");
+            if (!requirements.isEmpty()) {
+               modifiers.add(String.join(" • ", requirements) + " (x" + chanceMultiplierText(multiplier.multiplier()) + ")");
             }
          }
       }
 
-      return String.join(" • ", texts);
+      return String.join(" • ", modifiers);
    }
 
-   private static String friendlyChanceModifierRequirement(String value) {
-      if (value == null || value.isBlank()) {
+   private static String friendlyChanceModifierRequirement(String part) {
+      if (part == null || part.isBlank()) {
          return "";
-      } else if (value.startsWith("Moon: ")) {
-         return value.substring("Moon: ".length()) + " moon";
-      } else if (value.startsWith("Time: ")) {
-         return titleWords(value.substring("Time: ".length()));
+      } else if (part.startsWith("Moon: ")) {
+         return part.substring("Moon: ".length()) + " moon";
+      } else if (part.startsWith("Time: ")) {
+         return titleWords(part.substring("Time: ".length()));
       } else {
-         return value;
+         return part;
       }
    }
 
-   private static String negatedChanceModifierRequirement(String value) {
-      String friendlyChanceModifierRequirement = friendlyChanceModifierRequirement(value);
-      if (friendlyChanceModifierRequirement.isBlank()) {
+   private static String negatedChanceModifierRequirement(String part) {
+      String requirement = friendlyChanceModifierRequirement(part);
+      if (requirement.isBlank()) {
          return "";
-      } else if (friendlyChanceModifierRequirement.equals("Rain")) {
+      } else if (requirement.equals("Rain")) {
          return "No rain";
-      } else if (friendlyChanceModifierRequirement.equals("No rain")) {
+      } else if (requirement.equals("No rain")) {
          return "Rain";
-      } else if (friendlyChanceModifierRequirement.equals("Thunder")) {
+      } else if (requirement.equals("Thunder")) {
          return "No thunder";
-      } else if (friendlyChanceModifierRequirement.equals("No thunder")) {
+      } else if (requirement.equals("No thunder")) {
          return "Thunder";
-      } else if (friendlyChanceModifierRequirement.equals("Sky visible")) {
+      } else if (requirement.equals("Sky visible")) {
          return "No sky visibility";
-      } else if (friendlyChanceModifierRequirement.equals("No sky visibility")) {
+      } else if (requirement.equals("No sky visibility")) {
          return "Sky visible";
-      } else if (friendlyChanceModifierRequirement.equals("Slime chunk")) {
+      } else if (requirement.equals("Slime chunk")) {
          return "Not a slime chunk";
-      } else if (friendlyChanceModifierRequirement.equals("Not a slime chunk")) {
+      } else if (requirement.equals("Not a slime chunk")) {
          return "Slime chunk";
       } else {
-         return "Not " + friendlyChanceModifierRequirement;
+         return "Not " + requirement;
       }
    }
 
-   private static String chanceMultiplierText(double amount) {
-      double rint = Math.rint(amount);
-      return Math.abs(amount - rint) < 1.0E-6 ? String.valueOf((long)rint) : String.format(Locale.ROOT, "%.2f", amount).replaceAll("0+$", "").replaceAll("\\.$", "");
+   private static String chanceMultiplierText(double multiplier) {
+      double rounded = Math.rint(multiplier);
+      return Math.abs(multiplier - rounded) < 1.0E-6 ? String.valueOf((long)rounded) : String.format(Locale.ROOT, "%.2f", multiplier).replaceAll("0+$", "").replaceAll("\\.$", "");
    }
 
-   private List<SpawnEntry> selectedStructureFallbackRoutes(boolean flag) {
+   private List<SpawnEntry> selectedStructureFallbackRoutes(boolean estimateAvailable) {
       if (this.selectedPokemon == null) {
          return List.of();
       }
@@ -1118,70 +1118,70 @@ public final class SnackCalculatorScreen extends Screen {
          .stream()
          .filter(entry -> !entry.isFishingRoute())
          .toList();
-      List<SpawnEntry> value = entries.stream().filter(SpawnEntry::hasStructureConstraint).filter(StructureSelectorPolicy::routeIsUsable).toList();
-      boolean flag2 = !entries.isEmpty() && entries.stream().allMatch(SpawnEntry::hasStructureConstraint);
-      return StructureResultPolicy.shouldPresent(flag, flag2, !value.isEmpty()) ? value : List.of();
+      List<SpawnEntry> structureRoutes = entries.stream().filter(SpawnEntry::hasStructureConstraint).filter(StructureSelectorPolicy::routeIsUsable).toList();
+      boolean allNeedStructures = !entries.isEmpty() && entries.stream().allMatch(SpawnEntry::hasStructureConstraint);
+      return StructureResultPolicy.shouldPresent(estimateAvailable, allNeedStructures, !structureRoutes.isEmpty()) ? structureRoutes : List.of();
    }
 
    private static String structureDestination(List<SpawnEntry> entries) {
-      List<String> displaySelectors = StructureSelectorPolicy.displaySelectors(entries);
-      String displaySummary = StructureSelectorPolicy.displaySummary(displaySelectors);
-      return displaySummary.isBlank() ? "Required structure" : displaySummary;
+      List<String> selectors = StructureSelectorPolicy.displaySelectors(entries);
+      String summary = StructureSelectorPolicy.displaySummary(selectors);
+      return summary.isBlank() ? "Required structure" : summary;
    }
 
-   private static String friendlyRequirement(String value) {
-      if (value != null && !value.isBlank()) {
-         int index = value.indexOf(58);
-         if (index >= 0 && index + 1 < value.length()) {
-            String part = value.substring(0, index + 1);
-            String trimmed = value.substring(index + 1).trim();
+   private static String friendlyRequirement(String requirement) {
+      if (requirement != null && !requirement.isBlank()) {
+         int index = requirement.indexOf(58);
+         if (index >= 0 && index + 1 < requirement.length()) {
+            String label = requirement.substring(0, index + 1);
+            String trimmed = requirement.substring(index + 1).trim();
             if (trimmed.contains(":")) {
-               return part + " " + friendlySelectorLabel(trimmed);
+               return label + " " + friendlySelectorLabel(trimmed);
             }
          }
 
-         return value;
+         return requirement;
       } else {
          return "";
       }
    }
 
-   private static List<String> selectorsFromPart(String value) {
-      return value != null && !value.isBlank() ? Arrays.stream(value.split(",")).map(String::trim).filter(item -> !item.isBlank()).toList() : List.of();
+   private static List<String> selectorsFromPart(String part) {
+      return part != null && !part.isBlank() ? Arrays.stream(part.split(",")).map(String::trim).filter(item -> !item.isBlank()).toList() : List.of();
    }
 
-   private static String friendlySelectorSummary(List<String> texts) {
-      List<String> value = texts.stream().map(SnackCalculatorScreen::friendlySelectorLabel).distinct().toList();
-      if (value.isEmpty()) {
+   private static String friendlySelectorSummary(List<String> selectors) {
+      List<String> labels = selectors.stream().map(SnackCalculatorScreen::friendlySelectorLabel).distinct().toList();
+      if (labels.isEmpty()) {
          return "";
       }
 
-      int min = Math.min(2, value.size());
-      String text2 = String.join(", ", value.subList(0, min));
-      return value.size() > min ? text2 + " +" + (value.size() - min) : text2;
+      int shown = Math.min(2, labels.size());
+      String summary = String.join(", ", labels.subList(0, shown));
+      return labels.size() > shown ? summary + " +" + (labels.size() - shown) : summary;
    }
 
-   private static String friendlySelectorLabel(String value) {
-      if (value != null && !value.isBlank()) {
-         String trimmed = value.trim();
+   private static String friendlySelectorLabel(String selector) {
+      if (selector != null && !selector.isBlank()) {
+         String trimmed = selector.trim();
          if (trimmed.startsWith("#")) {
             trimmed = trimmed.substring(1);
          }
 
          int index = trimmed.indexOf(58);
-         String text2 = index >= 0 ? trimmed.substring(index + 1) : trimmed;
-         String lower = text2.toLowerCase(Locale.ROOT);
-         if (!lower.equals("natural") && !lower.endsWith("/natural")) {
-            String[] parts = lower.split("/");
-            String value2 = parts.length == 0 ? lower : parts[parts.length - 1];
-            String text3 = parts.length > 1 ? parts[parts.length - 2] : "";
-            if (!text3.contains("flower") && !value2.contains("flower")) {
-               return titleWords(value2.replace('_', ' '));
+         String path = index >= 0 ? trimmed.substring(index + 1) : trimmed;
+         String lowerPath = path.toLowerCase(Locale.ROOT);
+         if (!lowerPath.equals("natural") && !lowerPath.endsWith("/natural")) {
+            String[] parts = lowerPath.split("/");
+            String leaf = parts.length == 0 ? lowerPath : parts[parts.length - 1];
+            String folder = parts.length > 1 ? parts[parts.length - 2] : "";
+            if (!folder.contains("flower") && !leaf.contains("flower")) {
+               return titleWords(leaf.replace('_', ' '));
             }
 
-            String value3 = value2.contains("flower") ? value2.replace("flowers", "").replace("flower", "") : value2;
-            value3 = value3.replace('_', ' ').trim();
-            return value3.isBlank() ? "Flowers" : titleWords(value3) + " flowers";
+            String flower = leaf.contains("flower") ? leaf.replace("flowers", "").replace("flower", "") : leaf;
+            flower = flower.replace('_', ' ').trim();
+            return flower.isBlank() ? "Flowers" : titleWords(flower) + " flowers";
          } else {
             return "Natural ground";
          }
@@ -1190,70 +1190,70 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private static String titleWords(String value) {
+   private static String titleWords(String text) {
       StringBuilder builder = new StringBuilder();
-      boolean flag = true;
+      boolean capitalizeNext = true;
 
-      for (char character : value.toCharArray()) {
+      for (char character : text.toCharArray()) {
          if (character == '_' || character == '-') {
             character = ' ';
          }
 
-         if (flag && Character.isLetter(character)) {
+         if (capitalizeNext && Character.isLetter(character)) {
             builder.append(Character.toUpperCase(character));
-            flag = false;
+            capitalizeNext = false;
          } else {
             builder.append(character);
          }
 
          if (character == ' ') {
-            flag = true;
+            capitalizeNext = true;
          }
       }
 
       return builder.toString();
    }
 
-   private List<ItemStack> selectorTooltip(List<String> texts, boolean flag) {
-      if (texts.isEmpty()) {
+   private List<ItemStack> selectorTooltip(List<String> selectors, boolean sortByBiome) {
+      if (selectors.isEmpty()) {
          return List.of();
       }
 
-      LinkedHashMap<String, Block> blockByKey = new LinkedHashMap<>();
-      LinkedHashSet<String> value = new LinkedHashSet<>();
+      LinkedHashMap<String, Block> blockById = new LinkedHashMap<>();
+      LinkedHashSet<String> fluidIds = new LinkedHashSet<>();
 
-      for (String text2 : texts) {
+      for (String selector : selectors) {
          try {
-            String fluidSelectorId = fluidSelectorId(text2);
-            if (fluidSelectorId != null) {
-               value.add(fluidSelectorId);
+            String fluidId = fluidSelectorId(selector);
+            if (fluidId != null) {
+               fluidIds.add(fluidId);
                continue;
             }
 
-            if (text2.startsWith("#")) {
-               boolean addBlockTag = addBlockTag(text2.substring(1), blockByKey);
-               if (!addBlockTag) {
-                  switch (text2) {
+            if (selector.startsWith("#")) {
+               boolean added = addBlockTag(selector.substring(1), blockById);
+               if (!added) {
+                  switch (selector) {
                      case "#c:leaves":
-                        addBlockTag("minecraft:leaves", blockByKey);
+                        addBlockTag("minecraft:leaves", blockById);
                         break;
                      case "#c:redstone_ores":
-                        addBlockTag("minecraft:redstone_ores", blockByKey);
+                        addBlockTag("minecraft:redstone_ores", blockById);
                         break;
                      case "#minecraft:mossy_cobblestone":
-                        addDirectBlock("minecraft:mossy_cobblestone", blockByKey);
+                        addDirectBlock("minecraft:mossy_cobblestone", blockById);
                         break;
                   }
                }
             } else {
-               boolean addDirectBlock = addDirectBlock(text2, blockByKey);
-               if (!addDirectBlock) {
-                  switch (text2) {
+               boolean added = addDirectBlock(selector, blockById);
+               if (!added) {
+                  switch (selector) {
                      case "minecraft:double_smooth_stone_slab":
-                        addDirectBlock("minecraft:smooth_stone_slab", blockByKey);
+                        addDirectBlock("minecraft:smooth_stone_slab", blockById);
                         break;
                      case "minecraft:light_grey_carpet":
-                        addDirectBlock("minecraft:light_gray_carpet", blockByKey);
+                        addDirectBlock("minecraft:light_gray_carpet", blockById);
                         break;
                   }
                }
@@ -1262,143 +1262,143 @@ public final class SnackCalculatorScreen extends Screen {
          }
       }
 
-      List<Entry<String, Block>> entries = new ArrayList<>(blockByKey.entrySet());
-      if (flag) {
+      List<Entry<String, Block>> entries = new ArrayList<>(blockById.entrySet());
+      if (sortByBiome) {
          entries.sort(Comparator.comparingInt(item -> this.blockBiomePriority(item.getKey())));
       }
 
-      Map<String, ItemStack> stackByKey = new LinkedHashMap<>();
+      Map<String, ItemStack> stackById = new LinkedHashMap<>();
 
       for (Entry<String, Block> entry : entries) {
          ItemStack stack = new ItemStack(entry.getValue());
          if (!stack.isEmpty() && stack.getItem() instanceof BlockItem) {
             Identifier id = Registries.ITEM.getId(stack.getItem());
             if (id != null) {
-               stackByKey.putIfAbsent(id.toString(), stack);
+               stackById.putIfAbsent(id.toString(), stack);
             }
          }
       }
 
-      for (String text2 : value) {
-         ItemStack registeredItemStack = registeredItemStack(text2 + "_bucket");
-         if (!registeredItemStack.isEmpty()) {
-            stackByKey.putIfAbsent(text2 + "_bucket", registeredItemStack);
+      for (String fluid : fluidIds) {
+         ItemStack bucket = registeredItemStack(fluid + "_bucket");
+         if (!bucket.isEmpty()) {
+            stackById.putIfAbsent(fluid + "_bucket", bucket);
          }
       }
 
-      return List.copyOf(stackByKey.values());
+      return List.copyOf(stackById.values());
    }
 
-   private static String fluidSelectorId(String value) {
-      if (value == null || value.isBlank()) {
+   private static String fluidSelectorId(String selector) {
+      if (selector == null || selector.isBlank()) {
          return null;
       }
 
-      String lower = value.trim().toLowerCase(Locale.ROOT);
-      if (lower.startsWith("#")) {
-         lower = lower.substring(1);
+      String id = selector.trim().toLowerCase(Locale.ROOT);
+      if (id.startsWith("#")) {
+         id = id.substring(1);
       }
 
-      int index = lower.indexOf(58);
-      String text2 = index >= 0 ? lower.substring(index + 1) : lower;
-      if (text2.startsWith("flowing_")) {
-         text2 = text2.substring("flowing_".length());
+      int index = id.indexOf(58);
+      String path = index >= 0 ? id.substring(index + 1) : id;
+      if (path.startsWith("flowing_")) {
+         path = path.substring("flowing_".length());
       }
 
-      return text2.equals("water") || text2.equals("lava") ? "minecraft:" + text2 : null;
+      return path.equals("water") || path.equals("lava") ? "minecraft:" + path : null;
    }
 
-   private List<ItemStack> fluidSourceTooltip(List<String> texts) {
-      if (texts != null && !texts.isEmpty()) {
-         LinkedHashMap map = new LinkedHashMap();
+   private List<ItemStack> fluidSourceTooltip(List<String> fluids) {
+      if (fluids != null && !fluids.isEmpty()) {
+         LinkedHashMap stackById = new LinkedHashMap();
 
-         for (String value : texts) {
-            if (value != null && !value.isBlank()) {
-               String lower = value.trim().toLowerCase(Locale.ROOT);
-               if (lower.startsWith("#")) {
-                  lower = lower.substring(1);
+         for (String fluid : fluids) {
+            if (fluid != null && !fluid.isBlank()) {
+               String fluidId = fluid.trim().toLowerCase(Locale.ROOT);
+               if (fluidId.startsWith("#")) {
+                  fluidId = fluidId.substring(1);
                }
 
-               if (!lower.contains(":")) {
-                  lower = "minecraft:" + lower;
+               if (!fluidId.contains(":")) {
+                  fluidId = "minecraft:" + fluidId;
                }
 
-               int index = lower.indexOf(58);
-               String part = lower.substring(0, index);
-               String part2 = lower.substring(index + 1);
-               if (part2.startsWith("flowing_")) {
-                  part2 = part2.substring("flowing_".length());
+               int index = fluidId.indexOf(58);
+               String namespace = fluidId.substring(0, index);
+               String path = fluidId.substring(index + 1);
+               if (path.startsWith("flowing_")) {
+                  path = path.substring("flowing_".length());
                }
 
-               if (part2.equals("water") || part2.equals("lava")) {
-                  part = "minecraft";
+               if (path.equals("water") || path.equals("lava")) {
+                  namespace = "minecraft";
                }
 
-               String text2 = part2.endsWith("_bucket") ? part + ":" + part2 : part + ":" + part2 + "_bucket";
-               ItemStack registeredItemStack = registeredItemStack(text2);
-               if (!registeredItemStack.isEmpty()) {
-                  map.putIfAbsent(text2, registeredItemStack);
+               String bucketId = path.endsWith("_bucket") ? namespace + ":" + path : namespace + ":" + path + "_bucket";
+               ItemStack bucket = registeredItemStack(bucketId);
+               if (!bucket.isEmpty()) {
+                  stackById.putIfAbsent(bucketId, bucket);
                } else {
-                  Identifier id = Identifier.of(part + ":" + part2);
+                  Identifier id = Identifier.of(namespace + ":" + path);
                   Block block = Registries.BLOCK.get(id);
                   if (block != null) {
                      ItemStack stack = new ItemStack(block);
                      if (!stack.isEmpty()) {
-                        map.putIfAbsent(part + ":" + part2, stack);
+                        stackById.putIfAbsent(namespace + ":" + path, stack);
                      }
                   }
                }
             }
          }
 
-         return List.copyOf(map.values());
+         return List.copyOf(stackById.values());
       } else {
          return List.of();
       }
    }
 
-   private static ItemStack registeredItemStack(String value) {
-      Identifier id = Identifier.of(value);
+   private static ItemStack registeredItemStack(String itemId) {
+      Identifier id = Identifier.of(itemId);
       Item item = Registries.ITEM.get(id);
       if (item == null) {
          return ItemStack.EMPTY;
       }
 
-      Identifier id2 = Registries.ITEM.getId(item);
-      return id.equals(id2) ? new ItemStack(item) : ItemStack.EMPTY;
+      Identifier registeredId = Registries.ITEM.getId(item);
+      return id.equals(registeredId) ? new ItemStack(item) : ItemStack.EMPTY;
    }
 
-   private static boolean addBlockTag(String value, LinkedHashMap<String, Block> blockByKey) {
-      Identifier id = Identifier.of(value);
+   private static boolean addBlockTag(String tag, LinkedHashMap<String, Block> blockById) {
+      Identifier id = Identifier.of(tag);
       TagKey<Block> tagKey = TagKey.of(RegistryKeys.BLOCK, id);
       Optional<Named<Block>> entryList = Registries.BLOCK.getEntryList(tagKey);
       if (entryList.isEmpty()) {
          return false;
       }
 
-      boolean flag = false;
+      boolean added = false;
 
       for (RegistryEntry<Block> registryEntry : entryList.get()) {
          Block block = registryEntry.value();
-         Identifier id2 = Registries.BLOCK.getId(block);
-         if (id2 != null) {
-            blockByKey.putIfAbsent(id2.toString(), block);
-            flag = true;
+         Identifier blockId = Registries.BLOCK.getId(block);
+         if (blockId != null) {
+            blockById.putIfAbsent(blockId.toString(), block);
+            added = true;
          }
       }
 
-      return flag;
+      return added;
    }
 
-   private static boolean addDirectBlock(String value, LinkedHashMap<String, Block> blockByKey) {
-      Identifier id = Identifier.of(value);
+   private static boolean addDirectBlock(String blockId, LinkedHashMap<String, Block> blockById) {
+      Identifier id = Identifier.of(blockId);
       Block block = Registries.BLOCK.get(id);
       if (block == null) {
          return false;
       } else {
-         Identifier id2 = Registries.BLOCK.getId(block);
-         if (id2 != null && id2.equals(id)) {
-            blockByKey.putIfAbsent(id2.toString(), block);
+         Identifier registeredId = Registries.BLOCK.getId(block);
+         if (registeredId != null && registeredId.equals(id)) {
+            blockById.putIfAbsent(registeredId.toString(), block);
             return true;
          } else {
             return false;
@@ -1406,82 +1406,82 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private int blockBiomePriority(String value) {
-      String lower = ((this.selectedBiomeId == null ? "" : this.selectedBiomeId)
+   private int blockBiomePriority(String blockId) {
+      String biome = ((this.selectedBiomeId == null ? "" : this.selectedBiomeId)
             + " "
             + (this.selectedBiomeId == null ? "" : BiomeCatalog.friendlyName(this.selectedBiomeId)))
          .toLowerCase(Locale.ROOT);
-      String text2 = value == null ? "" : value.toLowerCase(Locale.ROOT);
-      if (lower.contains("nether")) {
-         if (text2.contains("netherrack")) {
+      String block = blockId == null ? "" : blockId.toLowerCase(Locale.ROOT);
+      if (biome.contains("nether")) {
+         if (block.contains("netherrack")) {
             return 0;
          }
 
-         if (text2.contains("basalt") || text2.contains("blackstone")) {
+         if (block.contains("basalt") || block.contains("blackstone")) {
             return 1;
          }
       }
 
-      if (lower.contains("end") && text2.contains("end_stone")) {
+      if (biome.contains("end") && block.contains("end_stone")) {
          return 0;
       }
 
-      if (lower.contains("cave") || lower.contains("underground") || lower.contains("dripstone") || lower.contains("deep")) {
-         if (text2.endsWith(":stone") || text2.contains("deepslate")) {
+      if (biome.contains("cave") || biome.contains("underground") || biome.contains("dripstone") || biome.contains("deep")) {
+         if (block.endsWith(":stone") || block.contains("deepslate")) {
             return 0;
          }
 
-         if (text2.contains("tuff") || text2.contains("dripstone")) {
+         if (block.contains("tuff") || block.contains("dripstone")) {
             return 1;
          }
       }
 
-      if (lower.contains("desert") || lower.contains("badlands")) {
-         if (text2.contains("sand")) {
+      if (biome.contains("desert") || biome.contains("badlands")) {
+         if (block.contains("sand")) {
             return 0;
          }
 
-         if (text2.contains("terracotta")) {
+         if (block.contains("terracotta")) {
             return 1;
          }
       }
 
-      if (lower.contains("snow") || lower.contains("frozen") || lower.contains("ice")) {
-         if (text2.contains("snow")) {
+      if (biome.contains("snow") || biome.contains("frozen") || biome.contains("ice")) {
+         if (block.contains("snow")) {
             return 0;
          }
 
-         if (text2.contains("ice")) {
+         if (block.contains("ice")) {
             return 1;
          }
       }
 
-      if (lower.contains("beach") || lower.contains("ocean") || lower.contains("river")) {
-         if (text2.contains("sand")) {
+      if (biome.contains("beach") || biome.contains("ocean") || biome.contains("river")) {
+         if (block.contains("sand")) {
             return 0;
          }
 
-         if (text2.contains("gravel") || text2.contains("clay")) {
+         if (block.contains("gravel") || block.contains("clay")) {
             return 1;
          }
       }
 
-      if (lower.contains("swamp")) {
-         if (text2.contains("mud") || text2.contains("grass_block")) {
+      if (biome.contains("swamp")) {
+         if (block.contains("mud") || block.contains("grass_block")) {
             return 0;
          }
 
-         if (text2.endsWith(":dirt")) {
+         if (block.endsWith(":dirt")) {
             return 1;
          }
       }
 
-      if (lower.contains("plain") || lower.contains("forest") || lower.contains("meadow") || lower.contains("field") || lower.contains("grove")) {
-         if (text2.contains("grass_block")) {
+      if (biome.contains("plain") || biome.contains("forest") || biome.contains("meadow") || biome.contains("field") || biome.contains("grove")) {
+         if (block.contains("grass_block")) {
             return 0;
          }
 
-         if (text2.endsWith(":dirt")) {
+         if (block.endsWith(":dirt")) {
             return 1;
          }
       }
@@ -1489,223 +1489,223 @@ public final class SnackCalculatorScreen extends Screen {
       return 100;
    }
 
-   private List<SnackCalculatorScreen.ResultVisualLine> resultVisualLines(int number) {
-      ArrayList arrayList = new ArrayList();
-      this.addResultWrapped(arrayList, this.statusLine, 10551200, number);
+   private List<SnackCalculatorScreen.ResultVisualLine> resultVisualLines(int width) {
+      ArrayList lines = new ArrayList();
+      this.addResultWrapped(lines, this.statusLine, 10551200, width);
       if (!this.statusLine.isBlank() && !this.outputLines.isEmpty()) {
-         arrayList.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
+         lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
       }
 
-      for (String value : this.outputLines) {
-         if (value != null) {
-            String[] parts = value.split("\\|", -1);
+      for (String line : this.outputLines) {
+         if (line != null) {
+            String[] parts = line.split("\\|", -1);
             switch (parts.length > 1 ? parts[0] : "TEXT") {
                case "TARGET":
-                  this.addResultWrapped(arrayList, "Target: " + part(parts, 1), 5636095, number);
+                  this.addResultWrapped(lines, "Target: " + part(parts, 1), 5636095, width);
                   break;
                case "BIOME":
-                  this.addResultWrapped(arrayList, "Go to: " + part(parts, 1), 8454016, number, 1.1F, List.of());
+                  this.addResultWrapped(lines, "Go to: " + part(parts, 1), 8454016, width, 1.1F, List.of());
                   break;
                case "CHANCE":
                   this.addResultWrappedTextTooltip(
-                     arrayList,
+                     lines,
                      "Target odds: " + part(parts, 1),
                      16777045,
-                     number,
+                     width,
                      1.1F,
                      List.of("Chance that one spawn attempt is this Pokémon.")
                   );
                   break;
                case "STRUCTURECHANCE":
                   this.addResultWrappedTextTooltip(
-                     arrayList, "Target odds: " + part(parts, 1), 16777045, number, 1.1F, List.of("Actual odds depend on the biome and where you place the snack.")
+                     lines, "Target odds: " + part(parts, 1), 16777045, width, 1.1F, List.of("Actual odds depend on the biome and where you place the snack.")
                   );
                   break;
                case "RECIPE":
-                  this.addResultWrapped(arrayList, "Use: " + part(parts, 1), 16755200, number, 1.1F, List.of());
+                  this.addResultWrapped(lines, "Use: " + part(parts, 1), 16755200, width, 1.1F, List.of());
                   break;
                case "CATCH":
-                  this.addResultWrapped(arrayList, "Catch by: " + part(parts, 1), 8454016, number, 1.1F, List.of());
+                  this.addResultWrapped(lines, "Catch by: " + part(parts, 1), 8454016, width, 1.1F, List.of());
                   break;
                case "FISHROUTE":
-                  arrayList.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
-                  this.addResultWrapped(arrayList, "#" + part(parts, 1), 16777130, number);
+                  lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
+                  this.addResultWrapped(lines, "#" + part(parts, 1), 16777130, width);
                   break;
                case "FISHUSE":
-                  String part = part(parts, 1);
-                  List list = selectorsFromPart(part(parts, 2))
+                  String bait = part(parts, 1);
+                  List baitStacks = selectorsFromPart(part(parts, 2))
                      .stream()
                      .map(SnackCalculatorScreen::registeredItemStack)
                      .filter(item -> !item.isEmpty())
                      .toList();
-                  this.addResultWrappedTooltipSpan(arrayList, "Use: Poké Bait + " + part, 16755200, number, 1.1F, part, list);
+                  this.addResultWrappedTooltipSpan(lines, "Use: Poké Bait + " + bait, 16755200, width, 1.1F, bait, baitStacks);
                   break;
                case "RATE":
                   this.addResultWrappedTextTooltip(
-                     arrayList,
+                     lines,
                      "Expect: " + part(parts, 1),
                      16777045,
-                     number,
+                     width,
                      1.1F,
                      List.of("Chance per attempt ÷ time between attempts. Real results vary a lot.")
                   );
                   break;
                case "ASSUME":
-                  this.addResultWrapped(arrayList, part(parts, 1), 9474192, number);
+                  this.addResultWrapped(lines, part(parts, 1), 9474192, width);
                   break;
                case "BITE":
-                  this.addResultWrapped(arrayList, "Bite speed: " + part(parts, 1), 10551200, number);
+                  this.addResultWrapped(lines, "Bite speed: " + part(parts, 1), 10551200, width);
                   break;
                case "SHINY":
-                  this.addResultWrapped(arrayList, "Shiny odds: " + part(parts, 1), 16777215, number);
+                  this.addResultWrapped(lines, "Shiny odds: " + part(parts, 1), 16777215, width);
                   break;
                case "ROUTE":
-                  String part2 = part(parts, 1);
-                  String cleanLegacyRouteSummary = cleanLegacyRouteSummary(part2);
-                  List selectorsFromPart = selectorsFromPart(part(parts, 4));
-                  String text2 = "";
-                  if (!selectorsFromPart.isEmpty()) {
-                     text2 = "Fluid: " + friendlySelectorSummary(selectorsFromPart);
-                     cleanLegacyRouteSummary = !cleanLegacyRouteSummary.isBlank() && !"No extra conditions".equals(cleanLegacyRouteSummary) ? cleanLegacyRouteSummary + " • " + text2 : text2;
-                  } else if (cleanLegacyRouteSummary.contains("Fluid: Water")) {
-                     selectorsFromPart = List.of("minecraft:water");
-                     text2 = "Fluid: Water";
-                  } else if (cleanLegacyRouteSummary.contains("Fluid: Lava")) {
-                     selectorsFromPart = List.of("minecraft:lava");
-                     text2 = "Fluid: Lava";
+                  String summary = part(parts, 1);
+                  String conditions = cleanLegacyRouteSummary(summary);
+                  List fluids = selectorsFromPart(part(parts, 4));
+                  String fluidLabel = "";
+                  if (!fluids.isEmpty()) {
+                     fluidLabel = "Fluid: " + friendlySelectorSummary(fluids);
+                     conditions = !conditions.isBlank() && !"No extra conditions".equals(conditions) ? conditions + " • " + fluidLabel : fluidLabel;
+                  } else if (conditions.contains("Fluid: Water")) {
+                     fluids = List.of("minecraft:water");
+                     fluidLabel = "Fluid: Water";
+                  } else if (conditions.contains("Fluid: Lava")) {
+                     fluids = List.of("minecraft:lava");
+                     fluidLabel = "Fluid: Lava";
                   }
 
-                  List fluidSourceTooltip = this.fluidSourceTooltip(selectorsFromPart);
-                  if (fluidSourceTooltip.isEmpty()) {
-                     this.addResultWrapped(arrayList, "Conditions: " + cleanLegacyRouteSummary, 14737632, number, 1.1F, List.of());
+                  List fluidStacks = this.fluidSourceTooltip(fluids);
+                  if (fluidStacks.isEmpty()) {
+                     this.addResultWrapped(lines, "Conditions: " + conditions, 14737632, width, 1.1F, List.of());
                   } else {
-                     this.addResultWrappedTooltipSpan(arrayList, "Conditions: " + cleanLegacyRouteSummary, 14737632, number, 1.1F, text2, fluidSourceTooltip);
+                     this.addResultWrappedTooltipSpan(lines, "Conditions: " + conditions, 14737632, width, 1.1F, fluidLabel, fluidStacks);
                   }
 
-                  List selectorsFromPart2 = selectorsFromPart(part(parts, 2));
-                  if (!selectorsFromPart2.isEmpty()) {
-                     this.addResultWrapped(arrayList, "On: " + friendlySelectorSummary(selectorsFromPart2), 12114104, number, 1.0F, this.selectorTooltip(selectorsFromPart2, true));
+                  List baseBlocks = selectorsFromPart(part(parts, 2));
+                  if (!baseBlocks.isEmpty()) {
+                     this.addResultWrapped(lines, "On: " + friendlySelectorSummary(baseBlocks), 12114104, width, 1.0F, this.selectorTooltip(baseBlocks, true));
                   }
 
-                  List list2 = selectorsFromPart(part(parts, 3));
-                  if (!list2.isEmpty()) {
-                     this.addResultWrapped(arrayList, "Near: " + friendlySelectorSummary(list2), 12114175, number, 1.0F, this.selectorTooltip(list2, false));
+                  List nearbyBlocks = selectorsFromPart(part(parts, 3));
+                  if (!nearbyBlocks.isEmpty()) {
+                     this.addResultWrapped(lines, "Near: " + friendlySelectorSummary(nearbyBlocks), 12114175, width, 1.0F, this.selectorTooltip(nearbyBlocks, false));
                   }
 
-                  String value2 = part(parts, 5);
-                  if (!value2.isBlank()) {
+                  String boosts = part(parts, 5);
+                  if (!boosts.isBlank()) {
                      this.addResultWrappedTextTooltip(
-                        arrayList,
-                        "Better chance: " + value2,
+                        lines,
+                        "Better chance: " + boosts,
                         8454016,
-                        number,
+                        width,
                         1.0F,
                         List.of("Spawns more often when these hold. Not counted in the odds.")
                      );
                   }
 
-                  String part3 = part(parts, 6);
-                  if (!part3.isBlank()) {
+                  String penalties = part(parts, 6);
+                  if (!penalties.isBlank()) {
                      this.addResultWrappedTextTooltip(
-                        arrayList,
-                        "Lower chance: " + part3,
+                        lines,
+                        "Lower chance: " + penalties,
                         16755200,
-                        number,
+                        width,
                         1.0F,
                         List.of("Spawns less often when these hold.")
                      );
                   }
                   break;
                case "FORMNOTE":
-                  this.addResultWrapped(arrayList, part(parts, 1), 16755455, number);
+                  this.addResultWrapped(lines, part(parts, 1), 16755455, width);
                   break;
                case "HEADER":
-                  arrayList.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
-                  this.addResultWrapped(arrayList, part(parts, 1) + ":", 16777215, number);
+                  lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
+                  this.addResultWrapped(lines, part(parts, 1) + ":", 16777215, width);
                   break;
                case "ALT":
-                  String text3 = "#" + part(parts, 1) + "  " + part(parts, 2) + "  •  " + part(parts, 3);
-                  String value3 = !part(parts, 6).isBlank()
+                  String altLabel = "#" + part(parts, 1) + "  " + part(parts, 2) + "  •  " + part(parts, 3);
+                  String action = !part(parts, 6).isBlank()
                      ? String.join("\u001f", part(parts, 1), part(parts, 5), part(parts, 6))
                      : null;
-                  this.addResultWrappedAction(arrayList, text3, 16777130, number, value3);
-                  this.addResultWrapped(arrayList, "   " + part(parts, 4), 14211288, number);
+                  this.addResultWrappedAction(lines, altLabel, 16777130, width, action);
+                  this.addResultWrapped(lines, "   " + part(parts, 4), 14211288, width);
                   break;
                case "STALE":
-                  this.addResultWrapped(arrayList, "⚠ " + part(parts, 1), 16755200, number);
+                  this.addResultWrapped(lines, "⚠ " + part(parts, 1), 16755200, width);
                   break;
                case "SPAWN":
-                  this.addResultWrapped(arrayList, "#" + part(parts, 1) + "  " + part(parts, 2) + "  " + part(parts, 3), 15263976, number);
+                  this.addResultWrapped(lines, "#" + part(parts, 1) + "  " + part(parts, 2) + "  " + part(parts, 3), 15263976, width);
                   break;
                case "NOTE":
-                  this.addResultWrapped(arrayList, part(parts, 1), 13158600, number);
+                  this.addResultWrapped(lines, part(parts, 1), 13158600, width);
                   break;
                default:
-                  this.addResultWrapped(arrayList, value, 15263976, number);
+                  this.addResultWrapped(lines, line, 15263976, width);
             }
          }
       }
 
-      return arrayList;
+      return lines;
    }
 
-   private static String part(String[] texts, int number) {
-      return number >= 0 && number < texts.length ? texts[number] : "";
+   private static String part(String[] parts, int index) {
+      return index >= 0 && index < parts.length ? parts[index] : "";
    }
 
-   private void addResultWrapped(List<SnackCalculatorScreen.ResultVisualLine> resultVisualLines, String value, int number, int number2) {
-      this.addResultWrapped(resultVisualLines, value, number, number2, 1.0F, List.of());
+   private void addResultWrapped(List<SnackCalculatorScreen.ResultVisualLine> lines, String text, int color, int width) {
+      this.addResultWrapped(lines, text, color, width, 1.0F, List.of());
    }
 
-   private void addResultWrapped(List<SnackCalculatorScreen.ResultVisualLine> resultVisualLines, String value, int number, int number2, float amount, List<ItemStack> stacks) {
-      int max = Math.max(12, (int)Math.floor((double)number2 / Math.max(0.1F, amount)));
+   private void addResultWrapped(List<SnackCalculatorScreen.ResultVisualLine> lines, String text, int color, int width, float scale, List<ItemStack> stacks) {
+      int scaledWidth = Math.max(12, (int)Math.floor((double)width / Math.max(0.1F, scale)));
 
-      for (String text2 : this.wrapToPixelWidth(value == null ? "" : value, max)) {
-         resultVisualLines.add(new SnackCalculatorScreen.ResultVisualLine(text2, number, amount, stacks == null ? List.of() : stacks));
+      for (String wrapped : this.wrapToPixelWidth(text == null ? "" : text, scaledWidth)) {
+         lines.add(new SnackCalculatorScreen.ResultVisualLine(wrapped, color, scale, stacks == null ? List.of() : stacks));
       }
    }
 
-   private void addResultWrappedTextTooltip(List<SnackCalculatorScreen.ResultVisualLine> resultVisualLines, String value, int number, int number2, float amount, List<String> texts) {
-      int max = Math.max(12, (int)Math.floor((double)number2 / Math.max(0.1F, amount)));
+   private void addResultWrappedTextTooltip(List<SnackCalculatorScreen.ResultVisualLine> lines, String text, int color, int width, float scale, List<String> tooltip) {
+      int scaledWidth = Math.max(12, (int)Math.floor((double)width / Math.max(0.1F, scale)));
 
-      for (String text2 : this.wrapToPixelWidth(value == null ? "" : value, max)) {
-         resultVisualLines.add(new SnackCalculatorScreen.ResultVisualLine(text2, number, amount, List.of(), -1, -1, texts == null ? List.of() : List.copyOf(texts), null, -1, -1));
+      for (String wrapped : this.wrapToPixelWidth(text == null ? "" : text, scaledWidth)) {
+         lines.add(new SnackCalculatorScreen.ResultVisualLine(wrapped, color, scale, List.of(), -1, -1, tooltip == null ? List.of() : List.copyOf(tooltip), null, -1, -1));
       }
    }
 
-   private void addResultWrappedAction(List<SnackCalculatorScreen.ResultVisualLine> resultVisualLines, String value, int number, int number2, String text2) {
-      String value2 = value == null ? "" : value;
-      int index = value2.indexOf(32);
-      String text3 = index < 0 ? value2 : value2.substring(0, index);
-      boolean flag = false;
+   private void addResultWrappedAction(List<SnackCalculatorScreen.ResultVisualLine> lines, String text, int color, int width, String action) {
+      String safeText = text == null ? "" : text;
+      int space = safeText.indexOf(32);
+      String clickable = space < 0 ? safeText : safeText.substring(0, space);
+      boolean placed = false;
 
-      for (String value3 : this.wrapToPixelWidth(value2, Math.max(12, number2))) {
-         int number3 = text2 != null && !flag && !text3.isEmpty() ? value3.indexOf(text3) : -1;
-         int number4 = number3 < 0 ? -1 : number3 + text3.length();
-         if (number3 >= 0) {
-            flag = true;
+      for (String wrapped : this.wrapToPixelWidth(safeText, Math.max(12, width))) {
+         int start = action != null && !placed && !clickable.isEmpty() ? wrapped.indexOf(clickable) : -1;
+         int end = start < 0 ? -1 : start + clickable.length();
+         if (start >= 0) {
+            placed = true;
          }
 
-         List list = number3 < 0 ? List.of() : List.of("Click the number to use it.");
-         resultVisualLines.add(new SnackCalculatorScreen.ResultVisualLine(value3, number, 1.0F, List.of(), -1, -1, list, number3 < 0 ? null : text2, number3, number4));
+         List tooltip = start < 0 ? List.of() : List.of("Click the number to use it.");
+         lines.add(new SnackCalculatorScreen.ResultVisualLine(wrapped, color, 1.0F, List.of(), -1, -1, tooltip, start < 0 ? null : action, start, end));
       }
    }
 
    private void addResultWrappedTooltipSpan(
-      List<SnackCalculatorScreen.ResultVisualLine> resultVisualLines, String value, int number, int number2, float amount, String text2, List<ItemStack> stacks
+      List<SnackCalculatorScreen.ResultVisualLine> lines, String text, int color, int width, float scale, String span, List<ItemStack> stacks
    ) {
-      int max = Math.max(12, (int)Math.floor((double)number2 / Math.max(0.1F, amount)));
+      int scaledWidth = Math.max(12, (int)Math.floor((double)width / Math.max(0.1F, scale)));
 
-      for (String value2 : this.wrapToPixelWidth(value == null ? "" : value, max)) {
-         int number3 = text2 == null ? -1 : value2.indexOf(text2);
-         int value3 = number3 < 0 ? -1 : number3 + text2.length();
-         resultVisualLines.add(new SnackCalculatorScreen.ResultVisualLine(value2, number, amount, number3 < 0 ? List.of() : stacks, number3, value3));
+      for (String wrapped : this.wrapToPixelWidth(text == null ? "" : text, scaledWidth)) {
+         int start = span == null ? -1 : wrapped.indexOf(span);
+         int end = start < 0 ? -1 : start + span.length();
+         lines.add(new SnackCalculatorScreen.ResultVisualLine(wrapped, color, scale, start < 0 ? List.of() : stacks, start, end));
       }
    }
 
-   private static String cleanLegacyRouteSummary(String value) {
-      return value != null && !value.isBlank()
-         ? Arrays.stream(value.split(" \\u2022 "))
+   private static String cleanLegacyRouteSummary(String summary) {
+      return summary != null && !summary.isBlank()
+         ? Arrays.stream(summary.split(" \\u2022 "))
             .filter(item -> !item.startsWith("On: ") && !item.startsWith("Near: "))
             .map(SnackCalculatorScreen::friendlyRequirement)
             .collect(Collectors.joining(" • "))
@@ -1717,50 +1717,50 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private int resultsMaxScrollOffset() {
-      int max = Math.max(20, this.resultsWidth - 22);
-      return Math.max(0, this.resultVisualLines(max).size() - this.resultsVisibleLineCount());
+      int width = Math.max(20, this.resultsWidth - 22);
+      return Math.max(0, this.resultVisualLines(width).size() - this.resultsVisibleLineCount());
    }
 
-   private boolean resultsOnScrollbar(double amount, double value) {
-      int number = this.resultsX + this.resultsWidth - 5;
-      return amount >= number && amount <= number + 4 && value >= this.resultsY + 4 && value <= this.resultsY + this.resultsHeight - 4;
+   private boolean resultsOnScrollbar(double mouseX, double mouseY) {
+      int barX = this.resultsX + this.resultsWidth - 5;
+      return mouseX >= barX && mouseX <= barX + 4 && mouseY >= this.resultsY + 4 && mouseY <= this.resultsY + this.resultsHeight - 4;
    }
 
    private int resultsThumbHeight() {
-      int max = Math.max(1, this.resultsHeight - 8);
-      int number = Math.max(1, this.resultVisualLines(Math.max(20, this.resultsWidth - 22)).size());
-      return Math.max(18, Math.min(max, (int)Math.round(max * ((double)this.resultsVisibleLineCount() / number))));
+      int trackHeight = Math.max(1, this.resultsHeight - 8);
+      int lineCount = Math.max(1, this.resultVisualLines(Math.max(20, this.resultsWidth - 22)).size());
+      return Math.max(18, Math.min(trackHeight, (int)Math.round(trackHeight * ((double)this.resultsVisibleLineCount() / lineCount))));
    }
 
-   private void setResultsScrollFromMouse(double amount) {
-      int resultsMaxScrollOffset = this.resultsMaxScrollOffset();
-      if (resultsMaxScrollOffset > 0) {
-         int max = Math.max(1, this.resultsHeight - 8);
-         int resultsThumbHeight = this.resultsThumbHeight();
-         double value = (amount - (this.resultsY + 4) - resultsThumbHeight / 2.0) / Math.max(1.0, max - resultsThumbHeight);
-         this.resultsScrollOffset = (int)Math.round(Math.max(0.0, Math.min(1.0, value)) * resultsMaxScrollOffset);
+   private void setResultsScrollFromMouse(double mouseY) {
+      int maxOffset = this.resultsMaxScrollOffset();
+      if (maxOffset > 0) {
+         int trackHeight = Math.max(1, this.resultsHeight - 8);
+         int thumbHeight = this.resultsThumbHeight();
+         double fraction = (mouseY - (this.resultsY + 4) - thumbHeight / 2.0) / Math.max(1.0, trackHeight - thumbHeight);
+         this.resultsScrollOffset = (int)Math.round(Math.max(0.0, Math.min(1.0, fraction)) * maxOffset);
       }
    }
 
-   private boolean mainPokemonOnScrollbar(double amount, double value) {
-      int number = this.pokemonGridX + this.pokemonGridWidth + 2;
-      return amount >= number && amount <= number + 4 && value >= this.pokemonGridTop && value <= this.pokemonGridBottom;
+   private boolean mainPokemonOnScrollbar(double mouseX, double mouseY) {
+      int barX = this.pokemonGridX + this.pokemonGridWidth + 2;
+      return mouseX >= barX && mouseX <= barX + 4 && mouseY >= this.pokemonGridTop && mouseY <= this.pokemonGridBottom;
    }
 
    private int mainPokemonThumbHeight() {
-      int max = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
+      int trackHeight = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
       int total = this.pokemonLayoutRows.stream().mapToInt(SnackCalculatorScreen.PokemonLayoutRow::height).sum();
-      return total <= 0 ? max : Math.max(16, Math.min(max, (int)Math.round(max * ((double)max / total))));
+      return total <= 0 ? trackHeight : Math.max(16, Math.min(trackHeight, (int)Math.round(trackHeight * ((double)trackHeight / total))));
    }
 
-   private void setMainPokemonScrollFromMouse(double amount) {
-      int mainPokemonMaxScrollPixels = this.mainPokemonMaxScrollPixels();
-      if (mainPokemonMaxScrollPixels > 0) {
-         int max = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
-         int mainPokemonThumbHeight = this.mainPokemonThumbHeight();
-         double value = Math.max(1, max - mainPokemonThumbHeight);
-         double amount2 = (amount - this.pokemonGridTop - mainPokemonThumbHeight / 2.0) / value;
-         this.pokemonScrollPixels = Math.max(0.0, Math.min(1.0, amount2)) * mainPokemonMaxScrollPixels;
+   private void setMainPokemonScrollFromMouse(double mouseY) {
+      int maxScroll = this.mainPokemonMaxScrollPixels();
+      if (maxScroll > 0) {
+         int trackHeight = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
+         int thumbHeight = this.mainPokemonThumbHeight();
+         double travel = Math.max(1, trackHeight - thumbHeight);
+         double fraction = (mouseY - this.pokemonGridTop - thumbHeight / 2.0) / travel;
+         this.pokemonScrollPixels = Math.max(0.0, Math.min(1.0, fraction)) * maxScroll;
          this.pokemonScrollTarget = this.pokemonScrollPixels;
          this.updatePokemonLowerControlsPosition();
       }
@@ -1782,21 +1782,21 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void openBiomePicker() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.world == null) {
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client.world == null) {
          this.statusLine = "Join a world first.";
       } else {
          if (this.availableBiomes.isEmpty()) {
             this.refreshAvailableBiomes();
          }
 
-         instance.setScreen(new BiomeSelectionScreen(this, this.availableBiomes, this.selectedBiomeId, this::selectBiome));
+         client.setScreen(new BiomeSelectionScreen(this, this.availableBiomes, this.selectedBiomeId, this::selectBiome));
       }
    }
 
-   private void selectBiome(String value) {
-      this.selectedBiomeId = value;
-      this.statusLine = "Selected biome: " + BiomeCatalog.friendlyName(value);
+   private void selectBiome(String biomeId) {
+      this.selectedBiomeId = biomeId;
+      this.statusLine = "Selected biome: " + BiomeCatalog.friendlyName(biomeId);
       this.showTargetRequirements();
       this.resultsScrollOffset = 0;
       this.refreshButtonLabels();
@@ -1804,17 +1804,17 @@ public final class SnackCalculatorScreen extends Screen {
 
    private void refreshAvailableBiomes() {
       InlineFormDropdown.ensureSelectedForm(this);
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.world == null) {
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client.world == null) {
          this.availableBiomes = List.of();
       } else {
          if (this.selectedPokemon != null
             && this.selectedSpawnForm != null
-            && !this.allFormChoices(this.selectedPokemon).stream().anyMatch(formSelectionScreenFormOption -> formKeysMatch(formSelectionScreenFormOption.key(), this.selectedSpawnForm))) {
+            && !this.allFormChoices(this.selectedPokemon).stream().anyMatch(option -> formKeysMatch(option.key(), this.selectedSpawnForm))) {
             this.selectedSpawnForm = null;
          }
 
-         BiomeLookup biomeLookup = BiomeLookup.of(instance.world.getRegistryManager().get(RegistryKeys.BIOME));
+         BiomeLookup biomeLookup = BiomeLookup.of(client.world.getRegistryManager().get(RegistryKeys.BIOME));
          this.availableBiomes = this.selectedPokemon == null
             ? BiomeCatalog.naturallySupportedBiomeIds(biomeLookup, DataIndex.get())
             : BiomeCatalog.possibleBiomesForSpecies(biomeLookup, DataIndex.get(), this.selectedPokemon, this.selectedSpawnFilter(), MenuStateStore.practicalHabitats());
@@ -1822,16 +1822,16 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void useCurrentBiome() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.world != null && instance.player != null) {
-         Optional key = instance.world.getBiome(instance.player.getBlockPos()).getKey();
-         if (!key.isEmpty()) {
-            String value = ((RegistryKey)key.get()).getValue().toString();
-            if (this.selectedPokemon != null && !this.availableBiomes.contains(value)) {
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client.world != null && client.player != null) {
+         Optional biomeKey = client.world.getBiome(client.player.getBlockPos()).getKey();
+         if (!biomeKey.isEmpty()) {
+            String biomeId = ((RegistryKey)biomeKey.get()).getValue().toString();
+            if (this.selectedPokemon != null && !this.availableBiomes.contains(biomeId)) {
                this.statusLine = this.selectedPokemon.displayName() + " can't spawn from a snack in this biome.";
             } else {
-               this.selectedBiomeId = value;
-               this.statusLine = "Using current biome: " + BiomeCatalog.friendlyName(value);
+               this.selectedBiomeId = biomeId;
+               this.statusLine = "Using current biome: " + BiomeCatalog.friendlyName(biomeId);
                this.showTargetRequirements();
                this.resultsScrollOffset = 0;
                this.refreshButtonLabels();
@@ -1842,9 +1842,9 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private void openSeasoningPicker(int number) {
-      MinecraftClient.getInstance().setScreen(new SeasoningSelectionScreen(this, this.selected[number], item -> {
-         this.selected[number] = item;
+   private void openSeasoningPicker(int slot) {
+      MinecraftClient.getInstance().setScreen(new SeasoningSelectionScreen(this, this.selected[slot], item -> {
+         this.selected[slot] = item;
          this.refreshButtonLabels();
          this.saveRememberedState();
       }));
@@ -1869,46 +1869,46 @@ public final class SnackCalculatorScreen extends Screen {
          && !this.resultSeasoningSignature.equals(this.currentSeasoningSignature())
          && this.hasComputedResults()
          && !this.outputLines.stream().anyMatch(item -> item != null && item.startsWith("STALE|"))) {
-         ArrayList arrayList = new ArrayList();
-         arrayList.add("STALE|Ingredients changed. Simulate or calculate again.");
-         arrayList.addAll(this.outputLines);
-         this.outputLines = List.copyOf(arrayList);
+         ArrayList lines = new ArrayList();
+         lines.add("STALE|Ingredients changed. Simulate or calculate again.");
+         lines.addAll(this.outputLines);
+         this.outputLines = List.copyOf(lines);
          this.statusLine = "Results are out of date";
          this.resultsScrollOffset = 0;
       }
    }
 
-   private void applyAlternativeAction(String value) {
-      if (value != null && !value.isBlank()) {
-         String[] parts = value.split("\u001f", -1);
+   private void applyAlternativeAction(String action) {
+      if (action != null && !action.isBlank()) {
+         String[] parts = action.split("\u001f", -1);
          if (parts.length >= 3) {
-            String text2 = parts[0];
-            String value2 = parts[1];
-            boolean keepBiome = value2.isBlank();
-            if (!keepBiome && !this.availableBiomes.contains(value2)) {
+            String rank = parts[0];
+            String biomeId = parts[1];
+            boolean keepBiome = biomeId.isBlank();
+            if (!keepBiome && !this.availableBiomes.contains(biomeId)) {
                this.refreshAvailableBiomes();
             }
 
-            if (!keepBiome && !this.availableBiomes.contains(value2)) {
+            if (!keepBiome && !this.availableBiomes.contains(biomeId)) {
                this.statusLine = "That biome isn't available anymore. Calculate again.";
             } else {
                Seasoning[] seasonings = new Seasoning[]{Seasoning.NONE, Seasoning.NONE, Seasoning.NONE};
-               String[] texts = parts[2].split(",", -1);
+               String[] seasoningNames = parts[2].split(",", -1);
 
-               for (int i = 0; i < Math.min(seasonings.length, texts.length); i++) {
-                  seasonings[i] = Seasoning.findOrNone(texts[i]);
+               for (int i = 0; i < Math.min(seasonings.length, seasoningNames.length); i++) {
+                  seasonings[i] = Seasoning.findOrNone(seasoningNames[i]);
                }
 
                if (!keepBiome) {
-                  this.selectedBiomeId = value2;
+                  this.selectedBiomeId = biomeId;
                }
 
                System.arraycopy(seasonings, 0, this.selected, 0, this.selected.length);
                this.rememberCurrentResultIngredients();
                this.outputLines = this.outputLines.stream().filter(item -> item == null || !item.startsWith("STALE|")).toList();
                this.statusLine = keepBiome
-                  ? "Using snack #" + text2 + ". Press Simulate here to see its spawns."
-                  : "Using alternative #" + text2 + " in " + BiomeCatalog.friendlyName(value2);
+                  ? "Using snack #" + rank + ". Press Simulate here to see its spawns."
+                  : "Using alternative #" + rank + " in " + BiomeCatalog.friendlyName(biomeId);
                this.refreshButtonLabels();
                this.saveRememberedState();
             }
@@ -1917,26 +1917,26 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void giveSelectedSnack() {
-      PokeSnackGiver.GiveResult giveSelected = PokeSnackGiver.giveSelected(MinecraftClient.getInstance(), this.selected, this.giveAmount);
-      this.statusLine = giveSelected.message();
+      PokeSnackGiver.GiveResult result = PokeSnackGiver.giveSelected(MinecraftClient.getInstance(), this.selected, this.giveAmount);
+      this.statusLine = result.message();
       this.saveRememberedState();
       this.refreshGiveControls();
    }
 
    private void copySelectedSnackItem() {
-      PokeSnackGiver.GiveResult copySelectedItemArgument = PokeSnackGiver.copySelectedItemArgument(MinecraftClient.getInstance(), this.selected);
-      this.statusLine = copySelectedItemArgument.message();
+      PokeSnackGiver.GiveResult result = PokeSnackGiver.copySelectedItemArgument(MinecraftClient.getInstance(), this.selected);
+      this.statusLine = result.message();
       this.saveRememberedState();
    }
 
-   private void changeGiveAmount(int number) {
-      this.giveAmount = Math.max(1, Math.min(64, this.giveAmount + number));
+   private void changeGiveAmount(int delta) {
+      this.giveAmount = Math.max(1, Math.min(64, this.giveAmount + delta));
       this.refreshGiveControls();
       this.saveRememberedState();
    }
 
-   private void setGiveAmount(int number) {
-      this.giveAmount = Math.max(1, Math.min(64, number));
+   private void setGiveAmount(int amount) {
+      this.giveAmount = Math.max(1, Math.min(64, amount));
       if (this.giveAmountField != null) {
          this.giveAmountField.setText(String.valueOf(this.giveAmount));
       }
@@ -1947,35 +1947,35 @@ public final class SnackCalculatorScreen extends Screen {
 
    private void commitGiveAmountField() {
       if (this.giveAmountField != null) {
-         String value = this.giveAmountField.getText().replaceAll("[^0-9]", "");
-         int number = 1;
-         if (!value.isBlank()) {
+         String digits = this.giveAmountField.getText().replaceAll("[^0-9]", "");
+         int amount = 1;
+         if (!digits.isBlank()) {
             try {
-               number = Integer.parseInt(value);
+               amount = Integer.parseInt(digits);
             } catch (NumberFormatException error) {
-               number = 1;
+               amount = 1;
             }
          }
 
-         this.giveAmount = Math.max(1, Math.min(64, number));
+         this.giveAmount = Math.max(1, Math.min(64, amount));
          this.giveAmountField.setText(String.valueOf(this.giveAmount));
          this.refreshGiveControls();
          this.saveRememberedState();
       }
    }
 
-   private void onGiveAmountTyped(String value) {
-      if (value == null) {
-         value = "";
+   private void onGiveAmountTyped(String text) {
+      if (text == null) {
+         text = "";
       }
 
-      String text2;
-      if (!(text2 = value.replaceAll("[^0-9]", "")).equals(value) && this.giveAmountField != null) {
-         this.giveAmountField.setText(text2);
-      } else if (!text2.isBlank()) {
+      String digits;
+      if (!(digits = text.replaceAll("[^0-9]", "")).equals(text) && this.giveAmountField != null) {
+         this.giveAmountField.setText(digits);
+      } else if (!digits.isBlank()) {
          try {
-            int number = Integer.parseInt(text2);
-            this.giveAmount = Math.max(1, Math.min(64, number));
+            int amount = Integer.parseInt(digits);
+            this.giveAmount = Math.max(1, Math.min(64, amount));
             this.refreshGiveControls();
             this.saveRememberedState();
          } catch (NumberFormatException error) {
@@ -1984,20 +1984,20 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private Optional<BiomeMatcher> resolveBiome() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.world == null) {
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client.world == null) {
          this.statusLine = "Join a world first.";
          return Optional.empty();
       }
 
       if (this.selectedBiomeId != null && !this.selectedBiomeId.isBlank()) {
-         BiomeLookup biomeLookup = BiomeLookup.of(instance.world.getRegistryManager().get(RegistryKeys.BIOME));
-         Optional optional = BiomeMatcher.create(biomeLookup, this.selectedBiomeId);
-         if (optional.isEmpty()) {
+         BiomeLookup biomeLookup = BiomeLookup.of(client.world.getRegistryManager().get(RegistryKeys.BIOME));
+         Optional matcher = BiomeMatcher.create(biomeLookup, this.selectedBiomeId);
+         if (matcher.isEmpty()) {
             this.statusLine = "Biome isn't in this world: " + this.selectedBiomeId;
          }
 
-         return optional;
+         return matcher;
       } else {
          this.statusLine = "Select a biome first.";
          return Optional.empty();
@@ -2008,59 +2008,59 @@ public final class SnackCalculatorScreen extends Screen {
       Optional biome = this.resolveBiome();
       if (!biome.isEmpty()) {
          SpawnCalculator spawnCalculator = new SpawnCalculator(DataIndex.get());
-         List<Seasoning> list = Arrays.asList(this.selected.clone());
+         List<Seasoning> seasonings = Arrays.asList(this.selected.clone());
          SpawnEnvironmentProfile profile = null;
          SpawnCalculator.SimulationResult simulation;
          if (this.selectedPokemon != null) {
-            SpawnCalculator.TargetedSimulationResult simulateForTarget = spawnCalculator.simulateForTarget(
-               (BiomeMatcher)biome.get(), list, this.selectedPokemon.key(), this.selectedSpawnFilter(), MenuStateStore.practicalHabitats()
+            SpawnCalculator.TargetedSimulationResult targeted = spawnCalculator.simulateForTarget(
+               (BiomeMatcher)biome.get(), seasonings, this.selectedPokemon.key(), this.selectedSpawnFilter(), MenuStateStore.practicalHabitats()
             );
-            simulation = simulateForTarget.simulation();
-            profile = simulateForTarget.profile();
+            simulation = targeted.simulation();
+            profile = targeted.profile();
          } else {
-            simulation = spawnCalculator.simulate((BiomeMatcher)biome.get(), list);
+            simulation = spawnCalculator.simulate((BiomeMatcher)biome.get(), seasonings);
          }
 
          if (simulation == null) {
             this.outputLines = List.of("This Pokémon can't spawn from a snack in this biome.");
             this.statusLine = "No spawn route";
          } else {
-            List<String> arrayList = new ArrayList<>();
-            arrayList.add("HEADER|Simulation");
-            arrayList.add("BIOME|" + BiomeCatalog.friendlyName(this.selectedBiomeId));
+            List<String> lines = new ArrayList<>();
+            lines.add("HEADER|Simulation");
+            lines.add("BIOME|" + BiomeCatalog.friendlyName(this.selectedBiomeId));
             if (this.selectedPokemon != null) {
-               arrayList.add("TARGET|" + this.selectedTargetDisplayName());
+               lines.add("TARGET|" + this.selectedTargetDisplayName());
             }
 
             if (profile != null) {
-               arrayList.add(this.routeOutputLine(profile.targetEntry));
+               lines.add(this.routeOutputLine(profile.targetEntry));
             }
 
-            arrayList.add("HEADER|Likely spawns");
+            lines.add("HEADER|Likely spawns");
 
             for (int i = 0; i < Math.min(20, simulation.results().size()); i++) {
-               SpawnCalculator.SpeciesChance speciesChance = simulation.results().get(i);
-               arrayList.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s", i + 1, speciesChance.chance() * 100.0, speciesChance.displayName()));
+               SpawnCalculator.SpeciesChance chance = simulation.results().get(i);
+               lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s", i + 1, chance.chance() * 100.0, chance.displayName()));
             }
 
             if (simulation.results().isEmpty()) {
-               arrayList.add("NOTE|Nothing can spawn here.");
+               lines.add("NOTE|Nothing can spawn here.");
             }
 
             if (simulation.emptyAttemptChance() > 0.0) {
-               arrayList.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing", simulation.emptyAttemptChance() * 100.0));
+               lines.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing", simulation.emptyAttemptChance() * 100.0));
             }
 
-            arrayList.add("HEADER|This snack");
+            lines.add("HEADER|This snack");
             if (this.selectedPokemon != null) {
-               arrayList.addAll(snackOutcomeLines(list, simulation.chanceOf(this.selectedPokemon.key()), MenuStateStore.maximizeShinyChance(), true));
+               lines.addAll(snackOutcomeLines(seasonings, simulation.chanceOf(this.selectedPokemon.key()), MenuStateStore.maximizeShinyChance(), true));
             } else {
-               arrayList.addAll(snackOutcomeLines(list, 0.0, MenuStateStore.maximizeShinyChance(), false));
+               lines.addAll(snackOutcomeLines(seasonings, 0.0, MenuStateStore.maximizeShinyChance(), false));
             }
 
-            arrayList.add("ASSUME|" + BIOME_MODEL_ASSUMPTIONS);
+            lines.add("ASSUME|" + BIOME_MODEL_ASSUMPTIONS);
 
-            this.outputLines = List.copyOf(arrayList);
+            this.outputLines = List.copyOf(lines);
             this.statusLine = "Simulated in " + BiomeCatalog.friendlyName(this.selectedBiomeId);
             this.rememberCurrentResultIngredients();
             this.resultsScrollOffset = 0;
@@ -2551,35 +2551,35 @@ public final class SnackCalculatorScreen extends Screen {
       return itemIds;
    }
 
-   private void showFishingOnlyRoutes(String value, String text2, List<SpawnEntry> entries) {
-      String value2 = Arrays.stream(this.selected).filter(item -> item != null && item != Seasoning.NONE).map(Seasoning::name).collect(Collectors.joining(","));
+   private void showFishingOnlyRoutes(String targetName, String pokemonKey, List<SpawnEntry> entries) {
+      String replacedIngredients = Arrays.stream(this.selected).filter(item -> item != null && item != Seasoning.NONE).map(Seasoning::name).collect(Collectors.joining(","));
       Arrays.fill(this.selected, Seasoning.NONE);
       this.resultSeasoningSignature = List.of();
-      ArrayList arrayList = new ArrayList();
-      arrayList.add("TARGET|" + value);
-      arrayList.add("CATCH|Fishing");
-      arrayList.add("NOTE|PokéSnacks do not affect fishing. Seasonings cleared.");
+      ArrayList lines = new ArrayList();
+      lines.add("TARGET|" + targetName);
+      lines.add("CATCH|Fishing");
+      lines.add("NOTE|PokéSnacks do not affect fishing. Seasonings cleared.");
 
       for (int i = 0; i < entries.size(); i++) {
          SpawnEntry entry = (SpawnEntry)entries.get(i);
-         arrayList.add("FISHROUTE|" + (i + 1));
-         arrayList.add(FishingRoutePresentation.useOutputLine(entry));
-         arrayList.add(this.fishingConditionsOutputLine(entry));
+         lines.add("FISHROUTE|" + (i + 1));
+         lines.add(FishingRoutePresentation.useOutputLine(entry));
+         lines.add(this.fishingConditionsOutputLine(entry));
       }
 
-      this.outputLines = List.copyOf(arrayList);
+      this.outputLines = List.copyOf(lines);
       this.statusLine = "Fishing route found";
       this.resultsScrollOffset = 0;
       SessionDiagnostics.event(
          "fishing-only-route",
          "pokemon="
-            + text2
+            + pokemonKey
             + " routes="
             + entries.size()
             + " rods="
             + entries.stream().flatMap(entry -> entry.conditions.stream()).flatMap(condition -> condition.rodTypes.stream()).distinct().collect(Collectors.joining(","))
             + " clearedIngredients="
-            + value2
+            + replacedIngredients
       );
       this.refreshButtonLabels();
       this.saveRememberedState();
@@ -2589,7 +2589,7 @@ public final class SnackCalculatorScreen extends Screen {
       if (this.selectedPokemon != null && this.selectedBiomeId != null) {
          Optional biome = this.resolveBiome();
          if (!biome.isEmpty()) {
-            List list = DataIndex.get()
+            List routes = DataIndex.get()
                .spawnsForSpecies(this.selectedPokemon.key(), this.selectedSpawnFilter())
                .stream()
                .filter(entry -> !entry.isFishingRoute())
@@ -2597,23 +2597,23 @@ public final class SnackCalculatorScreen extends Screen {
                .filter(((BiomeMatcher)biome.get())::satisfiesEntryBiome)
                .filter(entry -> HabitatPolicy.allows((BiomeMatcher)biome.get(), entry, MenuStateStore.practicalHabitats()))
                .toList();
-            ArrayList arrayList = new ArrayList();
-            arrayList.add("HEADER|Spawn requirements");
+            ArrayList lines = new ArrayList();
+            lines.add("HEADER|Spawn requirements");
 
-            for (int i = 0; i < Math.min(4, list.size()); i++) {
-               SpawnEntry entry = (SpawnEntry)list.get(i);
-               arrayList.add(this.routeOutputLine(entry));
+            for (int i = 0; i < Math.min(4, routes.size()); i++) {
+               SpawnEntry entry = (SpawnEntry)routes.get(i);
+               lines.add(this.routeOutputLine(entry));
             }
 
-            if (list.size() > 4) {
-               arrayList.add("+" + (list.size() - 4) + " more routes");
+            if (routes.size() > 4) {
+               lines.add("+" + (routes.size() - 4) + " more routes");
             }
 
-            if (list.isEmpty()) {
-               arrayList.add("No snack route in this biome.");
+            if (routes.isEmpty()) {
+               lines.add("No snack route in this biome.");
             }
 
-            this.outputLines = arrayList;
+            this.outputLines = lines;
          }
       }
    }
@@ -2652,11 +2652,11 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       if (this.pokemonButton != null) {
-         boolean flag = this.pokemonButton.active = this.selectedPokemon != null && !this.allFormChoices(this.selectedPokemon).isEmpty();
+         this.pokemonButton.active = this.selectedPokemon != null && !this.allFormChoices(this.selectedPokemon).isEmpty();
       }
 
       if (this.deselectPokemonButton != null) {
-         boolean flag = this.deselectPokemonButton.active = this.selectedPokemon != null;
+         this.deselectPokemonButton.active = this.selectedPokemon != null;
       }
 
       if (this.biomeButton != null) {
@@ -2715,17 +2715,17 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void refreshSnackPreview() {
-      List list = List.copyOf(Arrays.asList((Seasoning[])this.selected.clone()));
-      if (!list.equals(this.snackPreviewSignature)) {
+      List signature = List.copyOf(Arrays.asList((Seasoning[])this.selected.clone()));
+      if (!signature.equals(this.snackPreviewSignature)) {
          try {
-            Method method = PokeSnackGiver.class.getDeclaredMethod("buildSelected", Seasoning[].class);
-            method.setAccessible(true);
-            Object value = method.invoke(null, (Object)this.selected.clone());
-            Method method2 = value.getClass().getDeclaredMethod("stack");
-            method2.setAccessible(true);
-            Object value2 = method2.invoke(value);
-            this.snackPreviewStack = value2 instanceof ItemStack ? (ItemStack)value2 : ItemStack.EMPTY;
-            this.snackPreviewSignature = list;
+            Method buildSelected = PokeSnackGiver.class.getDeclaredMethod("buildSelected", Seasoning[].class);
+            buildSelected.setAccessible(true);
+            Object builtSnack = buildSelected.invoke(null, (Object)this.selected.clone());
+            Method stackAccessor = builtSnack.getClass().getDeclaredMethod("stack");
+            stackAccessor.setAccessible(true);
+            Object stack = stackAccessor.invoke(builtSnack);
+            this.snackPreviewStack = stack instanceof ItemStack ? (ItemStack)stack : ItemStack.EMPTY;
+            this.snackPreviewSignature = signature;
          } catch (Throwable error) {
             this.snackPreviewStack = ItemStack.EMPTY;
             this.snackPreviewSignature = List.of();
@@ -2759,25 +2759,25 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void refreshGiveControls() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      MinecraftClient client = MinecraftClient.getInstance();
       if (this.giveSnackButton != null) {
          this.giveSnackButton.setMessage(Text.literal("Give"));
-         this.giveSnackButton.active = PokeSnackGiver.canGive(instance);
+         this.giveSnackButton.active = PokeSnackGiver.canGive(client);
       }
 
       if (this.copyItemButton != null) {
-         boolean flag = this.copyItemButton.active = instance != null;
+         this.copyItemButton.active = client != null;
       }
 
       if (this.giveMinusButton != null) {
-         boolean flag = this.giveMinusButton.active = this.giveAmount > 1;
+         this.giveMinusButton.active = this.giveAmount > 1;
       }
 
-      String value;
-      if (this.giveAmountField != null && !this.giveAmountField.isFocused() && !(value = String.valueOf(this.giveAmount)).equals(this.giveAmountField.getText())
+      String amountText;
+      if (this.giveAmountField != null && !this.giveAmountField.isFocused() && !(amountText = String.valueOf(this.giveAmount)).equals(this.giveAmountField.getText())
          )
        {
-         this.giveAmountField.setText(value);
+         this.giveAmountField.setText(amountText);
       }
 
       if (this.givePlusButton != null) {
@@ -2793,9 +2793,9 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void toggleRememberState() {
-      boolean flag = !MenuStateStore.rememberEnabled();
-      MenuStateStore.setRememberEnabled(flag);
-      if (flag) {
+      boolean enabled = !MenuStateStore.rememberEnabled();
+      MenuStateStore.setRememberEnabled(enabled);
+      if (enabled) {
          this.saveRememberedState();
          this.statusLine = "Remember choices: on";
       } else {
@@ -2819,14 +2819,14 @@ public final class SnackCalculatorScreen extends Screen {
       if (this.calculating) {
          this.statusLine = "Wait for the calculation to finish.";
       } else {
-         boolean flag = !MenuStateStore.onlyOwnedIngredients();
-         MenuStateStore.setOnlyOwnedIngredients(flag);
+         boolean enabled = !MenuStateStore.onlyOwnedIngredients();
+         MenuStateStore.setOnlyOwnedIngredients(enabled);
          BestPokeSnackOptimizer.clearCache();
          this.markOptimizerResultsStale("Settings changed. Calculate again.");
-         this.statusLine = flag
+         this.statusLine = enabled
             ? "Only ingredients I own: on"
             : "Only ingredients I own: off";
-         SessionDiagnostics.event("optimizer-option", "onlyOwned=" + flag);
+         SessionDiagnostics.event("optimizer-option", "onlyOwned=" + enabled);
          this.refreshButtonLabels();
          this.saveRememberedState();
       }
@@ -2836,8 +2836,8 @@ public final class SnackCalculatorScreen extends Screen {
       if (this.calculating) {
          this.statusLine = "Wait for the calculation to finish.";
       } else {
-         boolean flag = !MenuStateStore.practicalHabitats();
-         MenuStateStore.setPracticalHabitats(flag);
+         boolean enabled = !MenuStateStore.practicalHabitats();
+         MenuStateStore.setPracticalHabitats(enabled);
          BiomeCatalog.clearCache();
          BestPokeSnackOptimizer.clearCache();
          this.refreshAvailableBiomes();
@@ -2846,20 +2846,20 @@ public final class SnackCalculatorScreen extends Screen {
          }
 
          if (this.hasComputedResults()) {
-            ArrayList arrayList = new ArrayList();
-            arrayList.add("STALE|Settings changed. Simulate or calculate again.");
-            this.outputLines.stream().filter(item -> item == null || !item.startsWith("STALE|")).forEach(arrayList::add);
-            this.outputLines = List.copyOf(arrayList);
+            ArrayList lines = new ArrayList();
+            lines.add("STALE|Settings changed. Simulate or calculate again.");
+            this.outputLines.stream().filter(item -> item == null || !item.startsWith("STALE|")).forEach(lines::add);
+            this.outputLines = List.copyOf(lines);
          }
 
-         this.statusLine = flag
+         this.statusLine = enabled
             ? "Realistic habitats: on"
             : "Realistic habitats: off";
          this.resultsScrollOffset = 0;
          SessionDiagnostics.event(
             "habitat-mode",
             "mode="
-               + (flag ? "practical" : "raw")
+               + (enabled ? "practical" : "raw")
                + " pokemon="
                + (this.selectedPokemon == null ? "none" : this.selectedPokemon.key())
                + " biomes="
@@ -2889,23 +2889,23 @@ public final class SnackCalculatorScreen extends Screen {
       if (this.calculating) {
          this.statusLine = "Wait for the calculation to finish.";
       } else {
-         boolean flag = !MenuStateStore.maximizeShinyChance();
-         MenuStateStore.setMaximizeShinyChance(flag);
+         boolean enabled = !MenuStateStore.maximizeShinyChance();
+         MenuStateStore.setMaximizeShinyChance(enabled);
          BestPokeSnackOptimizer.clearCache();
          this.markOptimizerResultsStale("Settings changed. Calculate again.");
-         this.statusLine = flag ? "Shiny boost: on" : "Shiny boost: off";
-         SessionDiagnostics.event("optimizer-option", "maximizeShiny=" + flag);
+         this.statusLine = enabled ? "Shiny boost: on" : "Shiny boost: off";
+         SessionDiagnostics.event("optimizer-option", "maximizeShiny=" + enabled);
          this.refreshButtonLabels();
          this.saveRememberedState();
       }
    }
 
-   private void markOptimizerResultsStale(String value) {
+   private void markOptimizerResultsStale(String message) {
       if (this.hasComputedResults() && !this.outputLines.stream().anyMatch(item -> item != null && item.startsWith("STALE|"))) {
-         ArrayList arrayList = new ArrayList();
-         arrayList.add("STALE|" + value);
-         arrayList.addAll(this.outputLines);
-         this.outputLines = List.copyOf(arrayList);
+         ArrayList lines = new ArrayList();
+         lines.add("STALE|" + message);
+         lines.addAll(this.outputLines);
+         this.outputLines = List.copyOf(lines);
          this.resultsScrollOffset = 0;
       }
    }
@@ -2930,16 +2930,16 @@ public final class SnackCalculatorScreen extends Screen {
                }
             }
 
-            boolean flag = snapshot.outputLines != null
+            boolean hasLocationResults = snapshot.outputLines != null
                && snapshot.outputLines
                   .stream()
                   .anyMatch(item -> item != null && (item.startsWith("CHANCE|") || item.startsWith("BIOME|") || item.startsWith("ALT|")));
-            boolean value = snapshot.environmentIdentity != null && snapshot.environmentIdentity.equals(BiomeReplacementPolicy.cacheIdentity());
-            if ((!flag || value) && snapshot.outputLines != null && !snapshot.outputLines.isEmpty()) {
+            boolean sameWorld = snapshot.environmentIdentity != null && snapshot.environmentIdentity.equals(BiomeReplacementPolicy.cacheIdentity());
+            if ((!hasLocationResults || sameWorld) && snapshot.outputLines != null && !snapshot.outputLines.isEmpty()) {
                this.outputLines = List.copyOf(snapshot.outputLines);
             }
 
-            if (flag && !value) {
+            if (hasLocationResults && !sameWorld) {
                this.statusLine = "World changed";
                this.outputLines = List.of("Calculate again to find a location here.");
             } else {
@@ -2947,7 +2947,7 @@ public final class SnackCalculatorScreen extends Screen {
             }
 
             this.giveAmount = Math.max(1, Math.min(64, snapshot.giveAmount));
-            if (value && this.hasComputedResults()) {
+            if (sameWorld && this.hasComputedResults()) {
                this.rememberCurrentResultIngredients();
             }
 
@@ -2982,12 +2982,12 @@ public final class SnackCalculatorScreen extends Screen {
          return Text.literal("Select a Pokémon");
       }
 
-      MutableText value = Text.literal("Selected: ").append(Text.literal(this.selectedTargetDisplayName()).formatted(Formatting.YELLOW));
+      MutableText label = Text.literal("Selected: ").append(Text.literal(this.selectedTargetDisplayName()).formatted(Formatting.YELLOW));
       if (this.allFormChoices(this.selectedPokemon).size() > 1) {
-         value.append(Text.literal(" ▾"));
+         label.append(Text.literal(" ▾"));
       }
 
-      return value;
+      return label;
    }
 
    private void openSelectedFormPicker() {
@@ -3003,7 +3003,7 @@ public final class SnackCalculatorScreen extends Screen {
          return List.of();
       }
 
-      boolean same = "minior".equals(SpeciesInfo.normalize(species.key()));
+      boolean isMinior = "minior".equals(SpeciesInfo.normalize(species.key()));
       return DataIndex.get()
          .spawnFormOptions(species.key())
          .stream()
@@ -3016,9 +3016,9 @@ public final class SnackCalculatorScreen extends Screen {
                true
             )
          )
-         .sorted(Comparator.<FormSelectionScreen$FormOption>comparingInt(value -> {
-            String normalize = SpeciesInfo.normalize(value.key());
-            return !"__base__".equals(value.key()) && (!same || !normalize.contains("meteor") || normalize.contains("core")) ? 1 : 0;
+         .sorted(Comparator.<FormSelectionScreen$FormOption>comparingInt(option -> {
+            String key = SpeciesInfo.normalize(option.key());
+            return !"__base__".equals(option.key()) && (!isMinior || !key.contains("meteor") || key.contains("core")) ? 1 : 0;
          }).thenComparing(FormSelectionScreen$FormOption::label, String.CASE_INSENSITIVE_ORDER))
          .toList();
    }
@@ -3027,23 +3027,23 @@ public final class SnackCalculatorScreen extends Screen {
       return FormDisplayNames.baseFormLabel(species);
    }
 
-   private static boolean isNonWildBattleForm(String value, String text2) {
-      String lower = ((value == null ? "" : value) + " " + (text2 == null ? "" : text2)).toLowerCase(Locale.ROOT);
-      String normalize = SpeciesInfo.normalize(lower);
-      return normalize.contains("mega")
-         || normalize.contains("gigantamax")
-         || normalize.contains("gmax")
-         || normalize.contains("dynamax")
-         || normalize.contains("eternamax")
-         || normalize.contains("terastallized")
-         || normalize.contains("terastalized");
+   private static boolean isNonWildBattleForm(String formKey, String formLabel) {
+      String combined = ((formKey == null ? "" : formKey) + " " + (formLabel == null ? "" : formLabel)).toLowerCase(Locale.ROOT);
+      String normalized = SpeciesInfo.normalize(combined);
+      return normalized.contains("mega")
+         || normalized.contains("gigantamax")
+         || normalized.contains("gmax")
+         || normalized.contains("dynamax")
+         || normalized.contains("eternamax")
+         || normalized.contains("terastallized")
+         || normalized.contains("terastalized");
    }
 
    private String selectedSpawnFilter() {
       if (this.selectedPokemon != null && this.selectedSpawnForm != null && !this.selectedSpawnForm.isBlank()) {
-         String matchingSpawnFormKey = matchingSpawnFormKey(this.selectedSpawnForm, DataIndex.get().spawnFormOptions(this.selectedPokemon.key()));
-         if (matchingSpawnFormKey != null) {
-            return matchingSpawnFormKey;
+         String match = matchingSpawnFormKey(this.selectedSpawnForm, DataIndex.get().spawnFormOptions(this.selectedPokemon.key()));
+         if (match != null) {
+            return match;
          } else {
             return !this.selectedSpawnForm.startsWith("sprite:") && !this.selectedSpawnForm.startsWith("form:")
                ? "__missing_form_route__:" + this.selectedSpawnForm
@@ -3058,32 +3058,32 @@ public final class SnackCalculatorScreen extends Screen {
       return this.selectedPokemon != null && this.selectedSpawnForm != null
          ? this.allFormChoices(this.selectedPokemon)
             .stream()
-            .filter(formSelectionScreenFormOption -> formKeysMatch(formSelectionScreenFormOption.key(), this.selectedSpawnForm))
+            .filter(option -> formKeysMatch(option.key(), this.selectedSpawnForm))
             .map(FormSelectionScreen$FormOption::label)
             .findFirst()
             .orElse(prettyFormLabel(this.selectedSpawnForm))
          : "Any form";
    }
 
-   private static String matchingSpawnFormKey(String value, List<DataIndex.FormSpawnOption> formSpawnOptions) {
-      if (value != null && value.equalsIgnoreCase("__base__")) {
-         for (DataIndex.FormSpawnOption formSpawnOption : formSpawnOptions) {
-            if (formSpawnOption.key().equals("__base__")) {
+   private static String matchingSpawnFormKey(String formKey, List<DataIndex.FormSpawnOption> options) {
+      if (formKey != null && formKey.equalsIgnoreCase("__base__")) {
+         for (DataIndex.FormSpawnOption option : options) {
+            if (option.key().equals("__base__")) {
                return "__base__";
             }
          }
 
          return null;
       } else {
-         String simplifyFormKey = simplifyFormKey(value);
-         if (simplifyFormKey.isBlank()) {
+         String wanted = simplifyFormKey(formKey);
+         if (wanted.isBlank()) {
             return null;
          }
 
-         for (DataIndex.FormSpawnOption formSpawnOption : formSpawnOptions) {
-            String simplifyFormKey2 = simplifyFormKey(formSpawnOption.key());
-            if (!simplifyFormKey2.isBlank() && (simplifyFormKey2.equals(simplifyFormKey) || simplifyFormKey2.contains(simplifyFormKey) || simplifyFormKey.contains(simplifyFormKey2))) {
-               return formSpawnOption.key();
+         for (DataIndex.FormSpawnOption option : options) {
+            String candidate = simplifyFormKey(option.key());
+            if (!candidate.isBlank() && (candidate.equals(wanted) || candidate.contains(wanted) || wanted.contains(candidate))) {
+               return option.key();
             }
          }
 
@@ -3091,47 +3091,47 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private static boolean formKeysMatch(String value, String text2) {
-      if (!"__base__".equalsIgnoreCase(value) && !"__base__".equalsIgnoreCase(text2)) {
-         String simplifyFormKey = simplifyFormKey(value);
-         String simplifyFormKey2 = simplifyFormKey(text2);
-         return !simplifyFormKey.isBlank() && !simplifyFormKey2.isBlank() && (simplifyFormKey.equals(simplifyFormKey2) || simplifyFormKey.contains(simplifyFormKey2) || simplifyFormKey2.contains(simplifyFormKey));
+   private static boolean formKeysMatch(String left, String right) {
+      if (!"__base__".equalsIgnoreCase(left) && !"__base__".equalsIgnoreCase(right)) {
+         String simpleLeft = simplifyFormKey(left);
+         String simpleRight = simplifyFormKey(right);
+         return !simpleLeft.isBlank() && !simpleRight.isBlank() && (simpleLeft.equals(simpleRight) || simpleLeft.contains(simpleRight) || simpleRight.contains(simpleLeft));
       } else {
-         return "__base__".equalsIgnoreCase(value) && "__base__".equalsIgnoreCase(text2);
+         return "__base__".equalsIgnoreCase(left) && "__base__".equalsIgnoreCase(right);
       }
    }
 
-   private static String simplifyFormKey(String value) {
-      if (value == null) {
+   private static String simplifyFormKey(String formKey) {
+      if (formKey == null) {
          return "";
       }
 
-      String normalize = SpeciesInfo.normalize(value);
-      normalize = normalize.replace("hisuian", "hisui").replace("alolan", "alola").replace("galarian", "galar").replace("paldean", "paldea");
+      String simplified = SpeciesInfo.normalize(formKey);
+      simplified = simplified.replace("hisuian", "hisui").replace("alolan", "alola").replace("galarian", "galar").replace("paldean", "paldea");
 
-      for (String text2 : List.of("flower", "form", "variant", "aspect", "mode", "style", "pattern", "breed", "props", "sprite", "base")) {
-         normalize = normalize.replace(text2, "");
+      for (String noise : List.of("flower", "form", "variant", "aspect", "mode", "style", "pattern", "breed", "props", "sprite", "base")) {
+         simplified = simplified.replace(noise, "");
       }
 
-      return normalize;
+      return simplified;
    }
 
-   private static String prettyFormLabel(String value) {
-      if (value != null && !value.isBlank()) {
-         String text2 = value.replace('_', ' ').replace('-', ' ');
+   private static String prettyFormLabel(String formKey) {
+      if (formKey != null && !formKey.isBlank()) {
+         String spaced = formKey.replace('_', ' ').replace('-', ' ');
          StringBuilder builder = new StringBuilder();
-         boolean flag = true;
+         boolean capitalizeNext = true;
 
-         for (char character : text2.toCharArray()) {
-            if (flag && Character.isLetter(character)) {
+         for (char character : spaced.toCharArray()) {
+            if (capitalizeNext && Character.isLetter(character)) {
                builder.append(Character.toUpperCase(character));
-               flag = false;
+               capitalizeNext = false;
             } else {
                builder.append(character);
             }
 
             if (character == ' ') {
-               flag = true;
+               capitalizeNext = true;
             }
          }
 
@@ -3148,11 +3148,11 @@ public final class SnackCalculatorScreen extends Screen {
 
       String displayName = this.selectedPokemon.displayName();
       if (this.selectedSpawnForm != null && !this.selectedSpawnForm.isBlank()) {
-         String selectedFormLabel = this.selectedFormLabel();
-         if (selectedFormLabel != null && !selectedFormLabel.isBlank() && !selectedFormLabel.equalsIgnoreCase("Any form") && !selectedFormLabel.equalsIgnoreCase("Base form") && !selectedFormLabel.equalsIgnoreCase("Base")) {
-            String trimmed = selectedFormLabel.toLowerCase(Locale.ROOT).replace('_', '-').trim();
+         String formLabel = this.selectedFormLabel();
+         if (formLabel != null && !formLabel.isBlank() && !formLabel.equalsIgnoreCase("Any form") && !formLabel.equalsIgnoreCase("Base form") && !formLabel.equalsIgnoreCase("Base")) {
+            String lowerLabel = formLabel.toLowerCase(Locale.ROOT).replace('_', '-').trim();
 
-            for (String[] texts : new String[][]{
+            for (String[] region : new String[][]{
                {"kanto", "Kantonian"},
                {"kantonian", "Kantonian"},
                {"johto", "Johtonian"},
@@ -3174,17 +3174,17 @@ public final class SnackCalculatorScreen extends Screen {
                {"paldea", "Paldean"},
                {"paldean", "Paldean"}
             }) {
-               String value = texts[0];
-               if (trimmed.equals(value) || trimmed.startsWith(value + "-") || trimmed.startsWith(value + " ")) {
-                  String trimmed2 = selectedFormLabel.substring(Math.min(selectedFormLabel.length(), value.length())).replaceFirst("^[\\s_-]+", "").trim();
-                  return texts[1] + " " + displayName + (trimmed2.isBlank() ? "" : " (" + prettyFormLabel(trimmed2) + ")");
+               String prefix = region[0];
+               if (lowerLabel.equals(prefix) || lowerLabel.startsWith(prefix + "-") || lowerLabel.startsWith(prefix + " ")) {
+                  String rest = formLabel.substring(Math.min(formLabel.length(), prefix.length())).replaceFirst("^[\\s_-]+", "").trim();
+                  return region[1] + " " + displayName + (rest.isBlank() ? "" : " (" + prettyFormLabel(rest) + ")");
                }
             }
 
-            if (SpeciesInfo.normalize(displayName).equals("floette") && SpeciesInfo.normalize(selectedFormLabel).contains("eternalflower")) {
+            if (SpeciesInfo.normalize(displayName).equals("floette") && SpeciesInfo.normalize(formLabel).contains("eternalflower")) {
                return "Eternal Flower Floette";
             } else {
-               return SpeciesInfo.normalize(selectedFormLabel).contains(SpeciesInfo.normalize(displayName)) ? selectedFormLabel : displayName + " (" + selectedFormLabel + ")";
+               return SpeciesInfo.normalize(formLabel).contains(SpeciesInfo.normalize(displayName)) ? formLabel : displayName + " (" + formLabel + ")";
             }
          } else {
             return displayName;
@@ -3209,8 +3209,8 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private boolean isCurrentBiomeViable() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance == null || instance.world == null || instance.player == null) {
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client == null || client.world == null || client.player == null) {
          return false;
       }
 
@@ -3218,32 +3218,32 @@ public final class SnackCalculatorScreen extends Screen {
          return true;
       }
 
-      Optional key = instance.world.getBiome(instance.player.getBlockPos()).getKey();
-      return key.isEmpty() ? false : this.availableBiomes.contains(((RegistryKey)key.get()).getValue().toString());
+      Optional biomeKey = client.world.getBiome(client.player.getBlockPos()).getKey();
+      return biomeKey.isEmpty() ? false : this.availableBiomes.contains(((RegistryKey)biomeKey.get()).getValue().toString());
    }
 
    private static String comboText(List<Seasoning> seasonings) {
       if (seasonings != null && !seasonings.isEmpty()) {
-         ArrayList arrayList = new ArrayList();
+         ArrayList names = new ArrayList();
 
          for (Seasoning seasoning : seasonings) {
             if (seasoning != Seasoning.NONE) {
-               arrayList.add(shortName(seasoning));
+               names.add(shortName(seasoning));
             }
          }
 
-         return arrayList.isEmpty() ? "No seasoning" : String.join(" + ", arrayList);
+         return names.isEmpty() ? "No seasoning" : String.join(" + ", names);
       } else {
          return "No seasoning";
       }
    }
 
    private static String structureEstimateText(StructureEstimateOptimizer.Result result) {
-      double amount = result.lowChance() * 100.0;
-      double value = result.highChance() * 100.0;
-      return Math.abs(value - amount) < 0.005
+      double low = result.lowChance() * 100.0;
+      double high = result.highChance() * 100.0;
+      return Math.abs(high - low) < 0.005
          ? String.format(Locale.ROOT, "About %.2f%% (estimate)", result.typicalChance() * 100.0)
-         : String.format(Locale.ROOT, "%.2f%%–%.2f%% estimate", amount, value);
+         : String.format(Locale.ROOT, "%.2f%%–%.2f%% estimate", low, high);
    }
 
    private static String shortName(Seasoning seasoning) {
@@ -3253,36 +3253,36 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private int longestSeasoningButtonWidth() {
-      int number = this.textRenderer.getWidth("No seasoning");
+      int widest = this.textRenderer.getWidth("No seasoning");
 
       for (Seasoning seasoning : Seasoning.values()) {
-         number = Math.max(number, this.textRenderer.getWidth(shortName(seasoning)));
+         widest = Math.max(widest, this.textRenderer.getWidth(shortName(seasoning)));
       }
 
-      return number + 14;
+      return widest + 14;
    }
 
    private int longestSelectedPokemonButtonWidth() {
-      int number = this.textRenderer.getWidth("Select a Pokémon");
-      Set selectableSpawnFormSpeciesKeys = DataIndex.get().selectableSpawnFormSpeciesKeys();
+      int widest = this.textRenderer.getWidth("Select a Pokémon");
+      Set formSpecies = DataIndex.get().selectableSpawnFormSpeciesKeys();
 
       for (SpeciesInfo species : PerformanceWarmup.species()) {
-         number = Math.max(number, this.textRenderer.getWidth("Selected: " + species.displayName()));
-         if (selectableSpawnFormSpeciesKeys.contains(species.key()) && !"spinda".equals(species.key())) {
-            for (FormSelectionScreen$FormOption formSelectionScreenFormOption : this.allFormChoices(species)) {
-               number = Math.max(number, this.textRenderer.getWidth("Selected: " + species.displayName() + " (" + formSelectionScreenFormOption.label() + ") ▾"));
+         widest = Math.max(widest, this.textRenderer.getWidth("Selected: " + species.displayName()));
+         if (formSpecies.contains(species.key()) && !"spinda".equals(species.key())) {
+            for (FormSelectionScreen$FormOption option : this.allFormChoices(species)) {
+               widest = Math.max(widest, this.textRenderer.getWidth("Selected: " + species.displayName() + " (" + option.label() + ") ▾"));
             }
          }
       }
 
-      return number + 14;
+      return widest + 14;
    }
 
-   private static String trim(String value, int number) {
-      if (value == null) {
+   private static String trim(String text, int maxLength) {
+      if (text == null) {
          return "";
       } else {
-         return value.length() <= number ? value : value.substring(0, Math.max(0, number - 3)) + "...";
+         return text.length() <= maxLength ? text : text.substring(0, Math.max(0, maxLength - 3)) + "...";
       }
    }
 
@@ -3352,11 +3352,11 @@ public final class SnackCalculatorScreen extends Screen {
             return true;
          }
 
-         int number = this.uiTop + 36;
+         int seasoningTop = this.uiTop + 36;
 
          for (int i = 0; i < this.seasoningButtons.size(); i++) {
-            boolean flag = mouseX >= this.rightPanelX + 6 && mouseX < this.rightPanelX + 26 && mouseY >= number + i * 28 && mouseY < number + i * 28 + 20;
-            if (flag || isInsideButton(this.seasoningButtons.get(i), mouseX, mouseY)) {
+            boolean onIcon = mouseX >= this.rightPanelX + 6 && mouseX < this.rightPanelX + 26 && mouseY >= seasoningTop + i * 28 && mouseY < seasoningTop + i * 28 + 20;
+            if (onIcon || isInsideButton(this.seasoningButtons.get(i), mouseX, mouseY)) {
                this.selected[i] = Seasoning.NONE;
                this.refreshButtonLabels();
                this.saveRememberedState();
@@ -3398,13 +3398,13 @@ public final class SnackCalculatorScreen extends Screen {
             }
          }
 
-         for (SnackCalculatorScreen.RenderedPokemonCell renderedPokemonCell : this.renderedPokemonCells) {
-            if (!(mouseY < this.pokemonGridTop) && !(mouseY >= this.pokemonGridBottom) && renderedPokemonCell.contains(mouseX, mouseY)) {
-               if (renderedPokemonCell.isOnStar(mouseX, mouseY)) {
-                  MenuStateStore.toggleFavoritePokemon(renderedPokemonCell.info().key());
+         for (SnackCalculatorScreen.RenderedPokemonCell cell : this.renderedPokemonCells) {
+            if (!(mouseY < this.pokemonGridTop) && !(mouseY >= this.pokemonGridBottom) && cell.contains(mouseX, mouseY)) {
+               if (cell.isOnStar(mouseX, mouseY)) {
+                  MenuStateStore.toggleFavoritePokemon(cell.info().key());
                   this.rebuildMainPokemonFilter();
                } else {
-                  this.selectMainPokemon(renderedPokemonCell.info());
+                  this.selectMainPokemon(cell.info());
                }
 
                return true;
@@ -3418,12 +3418,12 @@ public final class SnackCalculatorScreen extends Screen {
          }
       }
 
-      boolean afterMouseClicked = SeasoningUiHelper.afterMouseClicked(super.mouseClicked(mouseX, mouseY, button), this, button);
+      boolean handled = SeasoningUiHelper.afterMouseClicked(super.mouseClicked(mouseX, mouseY, button), this, button);
       if (button == 0 && this.getFocused() instanceof ButtonWidget) {
          this.setFocused((Element)null);
       }
 
-      return afterMouseClicked;
+      return handled;
    }
 
    @Override
@@ -3475,8 +3475,8 @@ public final class SnackCalculatorScreen extends Screen {
       context.getMatrices().scale((float)this.presentationScale, (float)this.presentationScale, 1.0F);
       this.animatePokemonScroll();
       this.updatePokemonLowerControlsPosition();
-      int number = this.pokemonLowerControlsY;
-      context.fill(this.uiLeft - 4, this.uiTop - 2, this.uiLeft + this.leftPanelWidth + 4, number + 26, 1478694198);
+      int lowerControlsY = this.pokemonLowerControlsY;
+      context.fill(this.uiLeft - 4, this.uiTop - 2, this.uiLeft + this.leftPanelWidth + 4, lowerControlsY + 26, 1478694198);
       context.fill(this.rightPanelX - 5, this.uiTop + 20, this.rightPanelX + this.rightPanelWidth + 5, this.resultsY - 9, 1478694198);
       context.fill(this.resultsX - 5, this.resultsY - 5, this.resultsX + this.resultsWidth + 5, this.resultsY + this.resultsHeight + 5, 1880625693);
       super.render(context, mouseX, mouseY, delta);
@@ -3487,80 +3487,80 @@ public final class SnackCalculatorScreen extends Screen {
       context.drawTextWithShadow(this.textRenderer, Text.literal("Biome:"), this.biomeHeaderX, this.uiTop + 22, 15921906);
       this.renderSearchClear(context, mouseX, mouseY);
       this.renderSeasoningIcons(context);
-      boolean renderSnackPreview = this.renderSnackPreview(context, mouseX, mouseY);
-      SnackCalculatorScreen.RenderedPokemonCell renderMainPokemonGrid = this.renderMainPokemonGrid(context, mouseX, mouseY);
-      int value = this.resultsX + 7;
-      int number2 = this.resultsY + 7;
-      int max = Math.max(20, this.resultsWidth - 22);
-      List resultVisualLines = this.resultVisualLines(max);
+      boolean snackPreviewHovered = this.renderSnackPreview(context, mouseX, mouseY);
+      SnackCalculatorScreen.RenderedPokemonCell hoveredCell = this.renderMainPokemonGrid(context, mouseX, mouseY);
+      int textX = this.resultsX + 7;
+      int lineY = this.resultsY + 7;
+      int textWidth = Math.max(20, this.resultsWidth - 22);
+      List lines = this.resultVisualLines(textWidth);
       this.resultsScrollOffset = Math.max(0, Math.min(this.resultsMaxScrollOffset(), this.resultsScrollOffset));
-      int resultsVisibleLineCount = this.resultsVisibleLineCount();
-      List list = List.of();
-      List list2 = List.of();
+      int visibleLines = this.resultsVisibleLineCount();
+      List iconTooltip = List.of();
+      List textTooltip = List.of();
       this.hoveredResultAction = null;
 
-      for (int i = this.resultsScrollOffset; i < Math.min(resultVisualLines.size(), this.resultsScrollOffset + resultsVisibleLineCount); i++) {
-         SnackCalculatorScreen.ResultVisualLine resultVisualLine = (SnackCalculatorScreen.ResultVisualLine)resultVisualLines.get(i);
-         boolean flag = mouseY >= number2 && mouseY < number2 + 12 && mouseX >= value && mouseX < this.resultsX + this.resultsWidth - 7;
-         if (!resultVisualLine.text().isEmpty()) {
-            if (flag && resultVisualLine.actionKey() != null && resultVisualLine.actionStart() >= 0 && resultVisualLine.actionEnd() > resultVisualLine.actionStart()) {
-               int value3 = value + (int)Math.floor(this.textRenderer.getWidth(resultVisualLine.text().substring(0, resultVisualLine.actionStart())) * resultVisualLine.scale());
-               int number4 = value + (int)Math.ceil(this.textRenderer.getWidth(resultVisualLine.text().substring(0, resultVisualLine.actionEnd())) * resultVisualLine.scale());
-               if (mouseX >= value3 && mouseX <= number4) {
-                  context.fill(value3 - 1, number2 - 1, number4 + 1, number2 + 11, 1346322208);
-                  this.hoveredResultAction = resultVisualLine.actionKey();
-                  list2 = resultVisualLine.textTooltip();
+      for (int i = this.resultsScrollOffset; i < Math.min(lines.size(), this.resultsScrollOffset + visibleLines); i++) {
+         SnackCalculatorScreen.ResultVisualLine line = (SnackCalculatorScreen.ResultVisualLine)lines.get(i);
+         boolean lineHovered = mouseY >= lineY && mouseY < lineY + 12 && mouseX >= textX && mouseX < this.resultsX + this.resultsWidth - 7;
+         if (!line.text().isEmpty()) {
+            if (lineHovered && line.actionKey() != null && line.actionStart() >= 0 && line.actionEnd() > line.actionStart()) {
+               int actionStartX = textX + (int)Math.floor(this.textRenderer.getWidth(line.text().substring(0, line.actionStart())) * line.scale());
+               int actionEndX = textX + (int)Math.ceil(this.textRenderer.getWidth(line.text().substring(0, line.actionEnd())) * line.scale());
+               if (mouseX >= actionStartX && mouseX <= actionEndX) {
+                  context.fill(actionStartX - 1, lineY - 1, actionEndX + 1, lineY + 11, 1346322208);
+                  this.hoveredResultAction = line.actionKey();
+                  textTooltip = line.textTooltip();
                }
             }
 
-            this.drawScaledLeftText(context, resultVisualLine.text(), value, number2, resultVisualLine.color(), resultVisualLine.scale());
-            int number3 = value + (int)Math.ceil(this.textRenderer.getWidth(resultVisualLine.text()) * resultVisualLine.scale());
-            if (flag && mouseX <= number3 && resultVisualLine.actionKey() == null && !resultVisualLine.textTooltip().isEmpty()) {
-               list2 = resultVisualLine.textTooltip();
+            this.drawScaledLeftText(context, line.text(), textX, lineY, line.color(), line.scale());
+            int textEndX = textX + (int)Math.ceil(this.textRenderer.getWidth(line.text()) * line.scale());
+            if (lineHovered && mouseX <= textEndX && line.actionKey() == null && !line.textTooltip().isEmpty()) {
+               textTooltip = line.textTooltip();
             }
 
-            if (!resultVisualLine.tooltip().isEmpty() && resultVisualLine.tooltipStart() >= 0 && resultVisualLine.tooltipEnd() > resultVisualLine.tooltipStart() && mouseY >= number2 && mouseY < number2 + 12) {
-               int value3 = value + (int)Math.floor(this.textRenderer.getWidth(resultVisualLine.text().substring(0, resultVisualLine.tooltipStart())) * resultVisualLine.scale());
-               int number4 = value + (int)Math.ceil(this.textRenderer.getWidth(resultVisualLine.text().substring(0, resultVisualLine.tooltipEnd())) * resultVisualLine.scale());
-               if (mouseX >= value3 && mouseX <= number4) {
-                  list = resultVisualLine.tooltip();
+            if (!line.tooltip().isEmpty() && line.tooltipStart() >= 0 && line.tooltipEnd() > line.tooltipStart() && mouseY >= lineY && mouseY < lineY + 12) {
+               int tooltipStartX = textX + (int)Math.floor(this.textRenderer.getWidth(line.text().substring(0, line.tooltipStart())) * line.scale());
+               int tooltipEndX = textX + (int)Math.ceil(this.textRenderer.getWidth(line.text().substring(0, line.tooltipEnd())) * line.scale());
+               if (mouseX >= tooltipStartX && mouseX <= tooltipEndX) {
+                  iconTooltip = line.tooltip();
                }
             }
          }
 
-         number2 += 12;
+         lineY += 12;
       }
 
-      int value2 = this.resultsX + this.resultsWidth - 5;
-      context.fill(value2, this.resultsY + 4, value2 + 4, this.resultsY + this.resultsHeight - 4, 1345664309);
+      int barX = this.resultsX + this.resultsWidth - 5;
+      context.fill(barX, this.resultsY + 4, barX + 4, this.resultsY + this.resultsHeight - 4, 1345664309);
       if (this.resultsMaxScrollOffset() > 0) {
-         int number3 = this.resultsHeight - 8;
-         int resultsThumbHeight = this.resultsThumbHeight();
-         int value3 = this.resultsY + 4 + (int)Math.round((number3 - resultsThumbHeight) * ((double)this.resultsScrollOffset / this.resultsMaxScrollOffset()));
-         context.fill(value2, value3, value2 + 4, value3 + resultsThumbHeight, this.draggingResultsScrollbar ? -1644826 : -4671304);
+         int trackHeight = this.resultsHeight - 8;
+         int thumbHeight = this.resultsThumbHeight();
+         int thumbY = this.resultsY + 4 + (int)Math.round((trackHeight - thumbHeight) * ((double)this.resultsScrollOffset / this.resultsMaxScrollOffset()));
+         context.fill(barX, thumbY, barX + 4, thumbY + thumbHeight, this.draggingResultsScrollbar ? -1644826 : -4671304);
       }
 
       this.renderPokemonSortDropdown(context, mouseX, mouseY);
-      if (renderMainPokemonGrid != null && !this.pokemonSortMenuOpen) {
-         ArrayList arrayList = new ArrayList();
-         arrayList.add(Text.literal(renderMainPokemonGrid.info.displayName()));
-         if (renderMainPokemonGrid.info.nationalPokedexNumber() != Integer.MAX_VALUE) {
-            arrayList.add(Text.literal(String.format(Locale.ROOT, "#%03d", renderMainPokemonGrid.info.nationalPokedexNumber())));
+      if (hoveredCell != null && !this.pokemonSortMenuOpen) {
+         ArrayList tooltip = new ArrayList();
+         tooltip.add(Text.literal(hoveredCell.info.displayName()));
+         if (hoveredCell.info.nationalPokedexNumber() != Integer.MAX_VALUE) {
+            tooltip.add(Text.literal(String.format(Locale.ROOT, "#%03d", hoveredCell.info.nationalPokedexNumber())));
          }
 
-         arrayList.add(Text.literal(MenuStateStore.isFavoritePokemon(renderMainPokemonGrid.info.key()) ? "★ Favorite" : "☆ Click star to favorite"));
-         context.drawTooltip(this.textRenderer, arrayList, mouseX, mouseY);
+         tooltip.add(Text.literal(MenuStateStore.isFavoritePokemon(hoveredCell.info.key()) ? "★ Favorite" : "☆ Click star to favorite"));
+         context.drawTooltip(this.textRenderer, tooltip, mouseX, mouseY);
       }
 
       PokemonZoomOverlay.render(this, context, mouseX, mouseY);
       InlineFormDropdown.render(this, context, mouseX, mouseY);
       SeasoningUiHelper.afterCalculatorRender(this, context, mouseX, mouseY);
-      if (renderSnackPreview && !this.snackPreviewStack.isEmpty()) {
+      if (snackPreviewHovered && !this.snackPreviewStack.isEmpty()) {
          context.drawItemTooltip(this.textRenderer, this.snackPreviewStack, mouseX, mouseY);
-      } else if (!list.isEmpty()) {
-         this.renderBlockIconTooltip(context, list, mouseX, mouseY);
-      } else if (!list2.isEmpty()) {
-         this.renderTextTooltip(context, list2, mouseX, mouseY);
+      } else if (!iconTooltip.isEmpty()) {
+         this.renderBlockIconTooltip(context, iconTooltip, mouseX, mouseY);
+      } else if (!textTooltip.isEmpty()) {
+         this.renderTextTooltip(context, textTooltip, mouseX, mouseY);
       } else {
          this.renderControlTooltip(context, mouseX, mouseY);
       }
@@ -3568,42 +3568,42 @@ public final class SnackCalculatorScreen extends Screen {
       context.getMatrices().pop();
    }
 
-   private void renderTextTooltip(DrawContext context, List<String> texts, int number, int value) {
-      ArrayList arrayList = new ArrayList();
+   private void renderTextTooltip(DrawContext context, List<String> lines, int mouseX, int mouseY) {
+      ArrayList texts = new ArrayList();
 
-      for (String text2 : texts) {
-         arrayList.add(Text.literal(text2));
+      for (String line : lines) {
+         texts.add(Text.literal(line));
       }
 
-      if (!arrayList.isEmpty()) {
-         context.drawTooltip(this.textRenderer, arrayList, number, value);
+      if (!texts.isEmpty()) {
+         context.drawTooltip(this.textRenderer, texts, mouseX, mouseY);
       }
    }
 
-   private void renderBlockIconTooltip(DrawContext context, List<ItemStack> stacks, int number, int value) {
-      int min = Math.min(48, stacks.size());
-      if (min > 0) {
+   private void renderBlockIconTooltip(DrawContext context, List<ItemStack> stacks, int mouseX, int mouseY) {
+      int count = Math.min(48, stacks.size());
+      if (count > 0) {
          OverlayZ.push(context);
 
          try {
-            int min2 = Math.min(8, min);
-            int number2 = (min + min2 - 1) / min2;
-            int value2 = min2 * 18 + 8;
-            int number3 = number2 * 18 + 8;
-            int max = Math.max(4, Math.min(number + 10, this.width - value2 - 4));
-            int max2 = Math.max(4, Math.min(value + 10, this.height - number3 - 4));
-            context.fill(max - 1, max2 - 1, max + value2 + 1, max2 + number3 + 1, -11513856);
-            context.fill(max, max2, max + value2, max2 + number3, -15728624);
+            int columns = Math.min(8, count);
+            int rows = (count + columns - 1) / columns;
+            int boxWidth = columns * 18 + 8;
+            int boxHeight = rows * 18 + 8;
+            int boxX = Math.max(4, Math.min(mouseX + 10, this.width - boxWidth - 4));
+            int boxY = Math.max(4, Math.min(mouseY + 10, this.height - boxHeight - 4));
+            context.fill(boxX - 1, boxY - 1, boxX + boxWidth + 1, boxY + boxHeight + 1, -11513856);
+            context.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, -15728624);
 
-            for (int i = 0; i < min; i++) {
-               int value3 = max + 4 + i % min2 * 18;
-               int number4 = max2 + 4 + i / min2 * 18;
+            for (int i = 0; i < count; i++) {
+               int iconX = boxX + 4 + i % columns * 18;
+               int iconY = boxY + 4 + i / columns * 18;
                ItemStack stack = (ItemStack)stacks.get(i);
-               String fluidIdForSourceIcon = fluidIdForSourceIcon(stack);
-               if (fluidIdForSourceIcon != null) {
-                  renderFluidSourceIcon(context, value3, number4, fluidIdForSourceIcon);
+               String fluidId = fluidIdForSourceIcon(stack);
+               if (fluidId != null) {
+                  renderFluidSourceIcon(context, iconX, iconY, fluidId);
                } else {
-                  context.drawItem(stack, value3, number4);
+                  context.drawItem(stack, iconX, iconY);
                }
             }
          } finally {
@@ -3623,56 +3623,56 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private static void renderFluidSourceIcon(DrawContext context, int number, int value, String text2) {
-      String value2 = text2 == null ? "" : text2.toLowerCase(Locale.ROOT);
-      if (value2.endsWith(":water")) {
-         renderWaterSourceIcon(context, number, value);
-      } else if (value2.endsWith(":lava")) {
-         renderLavaSourceIcon(context, number, value);
+   private static void renderFluidSourceIcon(DrawContext context, int x, int y, String fluidId) {
+      String lowerId = fluidId == null ? "" : fluidId.toLowerCase(Locale.ROOT);
+      if (lowerId.endsWith(":water")) {
+         renderWaterSourceIcon(context, x, y);
+      } else if (lowerId.endsWith(":lava")) {
+         renderLavaSourceIcon(context, x, y);
       } else {
-         int number2 = value2.hashCode();
-         int number3 = 72 + (number2 >>> 16 & 127);
-         int value3 = 72 + (number2 >>> 8 & 127);
-         int number4 = 72 + (number2 & 127);
-         int value4 = 0xFF000000 | number3 << 16 | value3 << 8 | number4;
-         int number5 = 0xFF000000 | Math.min(255, number3 + 45) << 16 | Math.min(255, value3 + 45) << 8 | Math.min(255, number4 + 45);
-         context.fill(number + 1, value + 3, number + 15, value + 15, -14671840);
-         context.fill(number + 2, value + 4, number + 14, value + 14, value4);
-         context.fill(number + 3, value + 5, number + 10, value + 7, number5);
-         context.fill(number + 5, value + 10, number + 13, value + 12, number5);
+         int hash = lowerId.hashCode();
+         int red = 72 + (hash >>> 16 & 127);
+         int green = 72 + (hash >>> 8 & 127);
+         int blue = 72 + (hash & 127);
+         int baseColor = 0xFF000000 | red << 16 | green << 8 | blue;
+         int highlight = 0xFF000000 | Math.min(255, red + 45) << 16 | Math.min(255, green + 45) << 8 | Math.min(255, blue + 45);
+         context.fill(x + 1, y + 3, x + 15, y + 15, -14671840);
+         context.fill(x + 2, y + 4, x + 14, y + 14, baseColor);
+         context.fill(x + 3, y + 5, x + 10, y + 7, highlight);
+         context.fill(x + 5, y + 10, x + 13, y + 12, highlight);
       }
    }
 
-   private static void renderWaterSourceIcon(DrawContext context, int number, int value) {
-      context.fill(number + 1, value + 3, number + 15, value + 15, -16175778);
-      context.fill(number + 2, value + 4, number + 14, value + 14, -534480696);
-      context.fill(number + 2, value + 4, number + 14, value + 7, -263542552);
-      context.fill(number + 3, value + 5, number + 8, value + 6, -4133121);
-      context.fill(number + 9, value + 7, number + 13, value + 8, -8925185);
-      context.fill(number + 3, value + 10, number + 7, value + 11, -11160082);
-      context.fill(number + 12, value + 7, number + 14, value + 14, -1072276322);
-      context.fill(number + 2, value + 14, number + 14, value + 15, -16375995);
+   private static void renderWaterSourceIcon(DrawContext context, int x, int y) {
+      context.fill(x + 1, y + 3, x + 15, y + 15, -16175778);
+      context.fill(x + 2, y + 4, x + 14, y + 14, -534480696);
+      context.fill(x + 2, y + 4, x + 14, y + 7, -263542552);
+      context.fill(x + 3, y + 5, x + 8, y + 6, -4133121);
+      context.fill(x + 9, y + 7, x + 13, y + 8, -8925185);
+      context.fill(x + 3, y + 10, x + 7, y + 11, -11160082);
+      context.fill(x + 12, y + 7, x + 14, y + 14, -1072276322);
+      context.fill(x + 2, y + 14, x + 14, y + 15, -16375995);
    }
 
-   private static void renderLavaSourceIcon(DrawContext context, int number, int value) {
-      context.fill(number + 1, value + 3, number + 15, value + 15, -10873088);
-      context.fill(number + 2, value + 4, number + 14, value + 14, -960000);
-      context.fill(number + 2, value + 4, number + 14, value + 7, -22528);
-      context.fill(number + 3, value + 5, number + 8, value + 6, -154);
-      context.fill(number + 9, value + 8, number + 13, value + 10, -12246);
-      context.fill(number + 3, value + 11, number + 7, value + 13, -30208);
-      context.fill(number + 11, value + 5, number + 13, value + 7, -103);
-      context.fill(number + 2, value + 14, number + 14, value + 15, -8773376);
+   private static void renderLavaSourceIcon(DrawContext context, int x, int y) {
+      context.fill(x + 1, y + 3, x + 15, y + 15, -10873088);
+      context.fill(x + 2, y + 4, x + 14, y + 14, -960000);
+      context.fill(x + 2, y + 4, x + 14, y + 7, -22528);
+      context.fill(x + 3, y + 5, x + 8, y + 6, -154);
+      context.fill(x + 9, y + 8, x + 13, y + 10, -12246);
+      context.fill(x + 3, y + 11, x + 7, y + 13, -30208);
+      context.fill(x + 11, y + 5, x + 13, y + 7, -103);
+      context.fill(x + 2, y + 14, x + 14, y + 15, -8773376);
    }
 
-   private void drawScaledLeftText(DrawContext context, String value, int number, int number2, int value2, float amount) {
-      if (Math.abs(amount - 1.0F) < 0.001F) {
-         context.drawTextWithShadow(this.textRenderer, Text.literal(value), number, number2, value2);
+   private void drawScaledLeftText(DrawContext context, String text, int x, int y, int color, float scale) {
+      if (Math.abs(scale - 1.0F) < 0.001F) {
+         context.drawTextWithShadow(this.textRenderer, Text.literal(text), x, y, color);
       } else {
          context.getMatrices().push();
-         context.getMatrices().translate(number, number2, 0.0F);
-         context.getMatrices().scale(amount, amount, 1.0F);
-         context.drawTextWithShadow(this.textRenderer, Text.literal(value), 0, 0, value2);
+         context.getMatrices().translate(x, y, 0.0F);
+         context.getMatrices().scale(scale, scale, 1.0F);
+         context.drawTextWithShadow(this.textRenderer, Text.literal(text), 0, 0, color);
          context.getMatrices().pop();
       }
    }
@@ -3719,19 +3719,19 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       if (this.pokemonFavoritesButton != null) {
-         String value = this.pokemonFavoriteMode == SnackCalculatorScreen.PokemonFavoriteMode.OFF ? "☆" : "★";
+         String star = this.pokemonFavoriteMode == SnackCalculatorScreen.PokemonFavoriteMode.OFF ? "☆" : "★";
 
-         int number = switch (this.pokemonFavoriteMode) {
+         int color = switch (this.pokemonFavoriteMode) {
             case OFF -> 12105912;
             case FIRST -> 16777045;
             case ONLY -> 16755200;
          };
          context.drawCenteredTextWithShadow(
             this.textRenderer,
-            Text.literal(value),
+            Text.literal(star),
             this.pokemonFavoritesButton.getX() + this.pokemonFavoritesButton.getWidth() / 2,
             this.pokemonFavoritesButton.getY() + 6,
-            number
+            color
          );
       }
 
@@ -3750,222 +3750,222 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       if (this.shinyChanceButton != null) {
-         int number = MenuStateStore.maximizeShinyChance() ? -1 : -2565928;
+         int color = MenuStateStore.maximizeShinyChance() ? -1 : -2565928;
          context.drawCenteredTextWithShadow(
             this.textRenderer,
             Text.literal("✦"),
             this.shinyChanceButton.getX() + this.shinyChanceButton.getWidth() / 2,
             this.shinyChanceButton.getY() + 6,
-            number
+            color
          );
       }
    }
 
-   private void renderButtonItemIcon(DrawContext context, ButtonWidget button, String value) {
+   private void renderButtonItemIcon(DrawContext context, ButtonWidget button, String itemId) {
       if (button != null) {
-         ItemStack registeredItemStack = registeredItemStack(value);
-         if (!registeredItemStack.isEmpty()) {
-            context.drawItem(registeredItemStack, button.getX() + 2, button.getY() + 2);
+         ItemStack stack = registeredItemStack(itemId);
+         if (!stack.isEmpty()) {
+            context.drawItem(stack, button.getX() + 2, button.getY() + 2);
          }
       }
    }
 
    private void renderCycleIcon(DrawContext context) {
       if (this.cycleSpritesButton != null) {
-         int number = this.cycleSpritesButton.getX() + 4;
-         int value = this.cycleSpritesButton.getY() + 5;
-         int number2 = -1513240;
-         context.fill(number + 2, value, number + 9, value + 1, number2);
-         context.fill(number + 8, value + 1, number + 10, value + 3, number2);
-         context.fill(number + 7, value + 3, number + 9, value + 4, number2);
-         context.fill(number + 1, value + 7, number + 8, value + 8, number2);
-         context.fill(number, value + 5, number + 2, value + 7, number2);
-         context.fill(number + 1, value + 4, number + 3, value + 5, number2);
+         int x = this.cycleSpritesButton.getX() + 4;
+         int y = this.cycleSpritesButton.getY() + 5;
+         int color = -1513240;
+         context.fill(x + 2, y, x + 9, y + 1, color);
+         context.fill(x + 8, y + 1, x + 10, y + 3, color);
+         context.fill(x + 7, y + 3, x + 9, y + 4, color);
+         context.fill(x + 1, y + 7, x + 8, y + 8, color);
+         context.fill(x, y + 5, x + 2, y + 7, color);
+         context.fill(x + 1, y + 4, x + 3, y + 5, color);
       }
    }
 
    private void renderReloadIcon(DrawContext context) {
       if (this.reloadButton != null) {
-         int number = this.reloadButton.getX() + 5;
-         int value = this.reloadButton.getY() + 5;
-         int number2 = -1513240;
-         context.fill(number + 2, value, number + 8, value + 1, number2);
-         context.fill(number + 1, value + 1, number + 3, value + 3, number2);
-         context.fill(number, value + 2, number + 1, value + 7, number2);
-         context.fill(number + 7, value, number + 10, value + 3, number2);
-         context.fill(number + 2, value + 9, number + 8, value + 10, number2);
-         context.fill(number + 7, value + 7, number + 9, value + 9, number2);
-         context.fill(number + 9, value + 3, number + 10, value + 8, number2);
-         context.fill(number, value + 7, number + 3, value + 10, number2);
+         int x = this.reloadButton.getX() + 5;
+         int y = this.reloadButton.getY() + 5;
+         int color = -1513240;
+         context.fill(x + 2, y, x + 8, y + 1, color);
+         context.fill(x + 1, y + 1, x + 3, y + 3, color);
+         context.fill(x, y + 2, x + 1, y + 7, color);
+         context.fill(x + 7, y, x + 10, y + 3, color);
+         context.fill(x + 2, y + 9, x + 8, y + 10, color);
+         context.fill(x + 7, y + 7, x + 9, y + 9, color);
+         context.fill(x + 9, y + 3, x + 10, y + 8, color);
+         context.fill(x, y + 7, x + 3, y + 10, color);
       }
    }
 
    private void renderCopyIcon(DrawContext context) {
       if (this.copyItemButton != null) {
-         int number = this.copyItemButton.getX() + 6;
-         int value = this.copyItemButton.getY() + 5;
-         int number2 = this.copyItemButton.active ? -1513240 : -7829368;
-         context.fill(number + 2, value, number + 8, value + 1, number2);
-         context.fill(number + 7, value, number + 8, value + 7, number2);
-         context.fill(number + 2, value, number + 3, value + 3, number2);
-         context.fill(number, value + 3, number + 6, value + 4, number2);
-         context.fill(number, value + 3, number + 1, value + 10, number2);
-         context.fill(number, value + 9, number + 6, value + 10, number2);
-         context.fill(number + 5, value + 6, number + 6, value + 10, number2);
+         int x = this.copyItemButton.getX() + 6;
+         int y = this.copyItemButton.getY() + 5;
+         int color = this.copyItemButton.active ? -1513240 : -7829368;
+         context.fill(x + 2, y, x + 8, y + 1, color);
+         context.fill(x + 7, y, x + 8, y + 7, color);
+         context.fill(x + 2, y, x + 3, y + 3, color);
+         context.fill(x, y + 3, x + 6, y + 4, color);
+         context.fill(x, y + 3, x + 1, y + 10, color);
+         context.fill(x, y + 9, x + 6, y + 10, color);
+         context.fill(x + 5, y + 6, x + 6, y + 10, color);
       }
    }
 
-   private void renderControlTooltip(DrawContext context, int number, int value) {
-      String text2 = null;
-      String value2 = null;
-      String text3 = "gray";
-      if (isInsideButton(this.pokemonNamesButton, number, value)) {
-         text2 = "Names: " + (this.pokemonNamesShown ? "on" : "off");
-         value2 = "Show names instead of Pokédex numbers.";
-         text3 = this.pokemonNamesShown ? "yellow" : "gray";
-      } else if (isInsideButton(this.pokemonFormsButton, number, value)) {
-         text2 = "Forms filter: " + (this.pokemonFormsOnly ? "on" : "off");
-         value2 = this.pokemonFormsOnly ? "Show only Pokémon with a form menu." : "Show every Pokémon.";
-         text3 = this.pokemonFormsOnly ? "light_purple" : "gray";
-      } else if (isInsideButton(this.pokemonRegionButton, number, value)) {
-         text2 = "Region groups: " + (this.pokemonRegionGrouped ? "on" : "off");
-         value2 = "Split the list into Kanto, Johto, and other regions.";
-         text3 = this.pokemonRegionGrouped ? "gold" : "gray";
-      } else if (isInsideButton(this.pokemonFavoritesButton, number, value)) {
-         text2 = switch (this.pokemonFavoriteMode) {
+   private void renderControlTooltip(DrawContext context, int mouseX, int mouseY) {
+      String title = null;
+      String detail = null;
+      String titleColor = "gray";
+      if (isInsideButton(this.pokemonNamesButton, mouseX, mouseY)) {
+         title = "Names: " + (this.pokemonNamesShown ? "on" : "off");
+         detail = "Show names instead of Pokédex numbers.";
+         titleColor = this.pokemonNamesShown ? "yellow" : "gray";
+      } else if (isInsideButton(this.pokemonFormsButton, mouseX, mouseY)) {
+         title = "Forms filter: " + (this.pokemonFormsOnly ? "on" : "off");
+         detail = this.pokemonFormsOnly ? "Show only Pokémon with a form menu." : "Show every Pokémon.";
+         titleColor = this.pokemonFormsOnly ? "light_purple" : "gray";
+      } else if (isInsideButton(this.pokemonRegionButton, mouseX, mouseY)) {
+         title = "Region groups: " + (this.pokemonRegionGrouped ? "on" : "off");
+         detail = "Split the list into Kanto, Johto, and other regions.";
+         titleColor = this.pokemonRegionGrouped ? "gold" : "gray";
+      } else if (isInsideButton(this.pokemonFavoritesButton, mouseX, mouseY)) {
+         title = switch (this.pokemonFavoriteMode) {
             case OFF -> "Favorites: off";
             case FIRST -> "Favorites: first";
             case ONLY -> "Favorites: only";
          };
 
-         value2 = switch (this.pokemonFavoriteMode) {
+         detail = switch (this.pokemonFavoriteMode) {
             case OFF -> "Click to put favorites first.";
             case FIRST -> "Click to show only favorites.";
             case ONLY -> "Click to turn this filter off.";
          };
 
-         text3 = switch (this.pokemonFavoriteMode) {
+         titleColor = switch (this.pokemonFavoriteMode) {
             case OFF -> "gray";
             case FIRST -> "yellow";
             case ONLY -> "gold";
          };
-      } else if (isInsideButton(this.ownedOnlyButton, number, value)) {
+      } else if (isInsideButton(this.ownedOnlyButton, mouseX, mouseY)) {
          boolean onlyOwned = MenuStateStore.onlyOwnedIngredients();
-         text2 = "Only ingredients I own: " + (onlyOwned ? "on" : "off");
-         value2 = onlyOwned
+         title = "Only ingredients I own: " + (onlyOwned ? "on" : "off");
+         detail = onlyOwned
             ? "Only use items in your inventory or the Tom's storage terminal you opened this from."
             : "Use any ingredient.";
-         text3 = onlyOwned ? "gold" : "gray";
-      } else if (isInsideButton(this.habitatButton, number, value)) {
+         titleColor = onlyOwned ? "gold" : "gray";
+      } else if (isInsideButton(this.habitatButton, mouseX, mouseY)) {
          boolean practicalHabitats = MenuStateStore.practicalHabitats();
-         text2 = "Realistic habitats: " + (practicalHabitats ? "on" : "off");
-         value2 = practicalHabitats ? "Skip odd results, like land Pokémon in oceans." : "Show every location allowed by the spawn files.";
-         text3 = practicalHabitats ? "aqua" : "gray";
-      } else if (isInsideButton(this.exclusionsButton, number, value)) {
+         title = "Realistic habitats: " + (practicalHabitats ? "on" : "off");
+         detail = practicalHabitats ? "Skip odd results, like land Pokémon in oceans." : "Show every location allowed by the spawn files.";
+         titleColor = practicalHabitats ? "aqua" : "gray";
+      } else if (isInsideButton(this.exclusionsButton, mouseX, mouseY)) {
          int excludedCount = MenuStateStore.excludedIngredients().size();
-         text2 = "Excluded ingredients: " + excludedCount;
-         value2 = "Ingredients the search never uses.";
-         text3 = excludedCount > 0 ? "dark_purple" : "gray";
-      } else if (isInsideButton(this.shinyChanceButton, number, value)) {
+         title = "Excluded ingredients: " + excludedCount;
+         detail = "Ingredients the search never uses.";
+         titleColor = excludedCount > 0 ? "dark_purple" : "gray";
+      } else if (isInsideButton(this.shinyChanceButton, mouseX, mouseY)) {
          boolean maximizeShinyChance = MenuStateStore.maximizeShinyChance();
-         text2 = "Shiny boost: " + (maximizeShinyChance ? "on" : "off");
-         value2 = maximizeShinyChance ? "Use the best shiny boosts, plus one ingredient for this Pokémon." : "Focus on the highest spawn odds.";
-         text3 = maximizeShinyChance ? "white" : "gray";
-      } else if (isInsideButton(this.copyItemButton, number, value)) {
-         text2 = "Copy /give command";
-         value2 = "Copy a ready-to-paste command. Colors are removed.";
-         text3 = "aqua";
-      } else if (isInsideButton(this.rememberButton, number, value)) {
+         title = "Shiny boost: " + (maximizeShinyChance ? "on" : "off");
+         detail = maximizeShinyChance ? "Use the best shiny boosts, plus one ingredient for this Pokémon." : "Focus on the highest spawn odds.";
+         titleColor = maximizeShinyChance ? "white" : "gray";
+      } else if (isInsideButton(this.copyItemButton, mouseX, mouseY)) {
+         title = "Copy /give command";
+         detail = "Copy a ready-to-paste command. Colors are removed.";
+         titleColor = "aqua";
+      } else if (isInsideButton(this.rememberButton, mouseX, mouseY)) {
          boolean rememberEnabled = MenuStateStore.rememberEnabled();
-         text2 = "Remember choices: " + (rememberEnabled ? "on" : "off");
-         value2 = "Save your Pokémon, seasonings, biome, and results.";
-         text3 = rememberEnabled ? "green" : "gray";
-      } else if (isInsideButton(this.cycleSpritesButton, number, value)) {
-         text2 = "Moving sprites: " + (this.pokemonSpritesCycle ? "on" : "off");
-         value2 = "Let Pokémon pictures switch between their forms.";
-         text3 = this.pokemonSpritesCycle ? "blue" : "gray";
-      } else if (isInsideButton(this.reloadButton, number, value)) {
-         text2 = "Reload Pokémon data";
-         value2 = "Re-read Pokémon and spawn data from installed mods.";
-         text3 = "aqua";
+         title = "Remember choices: " + (rememberEnabled ? "on" : "off");
+         detail = "Save your Pokémon, seasonings, biome, and results.";
+         titleColor = rememberEnabled ? "green" : "gray";
+      } else if (isInsideButton(this.cycleSpritesButton, mouseX, mouseY)) {
+         title = "Moving sprites: " + (this.pokemonSpritesCycle ? "on" : "off");
+         detail = "Let Pokémon pictures switch between their forms.";
+         titleColor = this.pokemonSpritesCycle ? "blue" : "gray";
+      } else if (isInsideButton(this.reloadButton, mouseX, mouseY)) {
+         title = "Reload Pokémon data";
+         detail = "Re-read Pokémon and spawn data from installed mods.";
+         titleColor = "aqua";
       }
 
-      if (text2 != null) {
-         ArrayList arrayList = new ArrayList();
-         Formatting byName = Formatting.byName(text3);
-         MutableText value3 = Text.literal(text2);
-         if (byName != null) {
-            value3 = value3.formatted(byName);
+      if (title != null) {
+         ArrayList lines = new ArrayList();
+         Formatting formatting = Formatting.byName(titleColor);
+         MutableText titleText = Text.literal(title);
+         if (formatting != null) {
+            titleText = titleText.formatted(formatting);
          }
 
-         arrayList.add(value3);
-         if (value2 != null) {
-            arrayList.add(Text.literal(value2));
+         lines.add(titleText);
+         if (detail != null) {
+            lines.add(Text.literal(detail));
          }
 
-         context.drawTooltip(this.textRenderer, arrayList, number, value);
+         context.drawTooltip(this.textRenderer, lines, mouseX, mouseY);
       }
    }
 
-   private void drawButtonHighlight(DrawContext context, ButtonWidget button, int number) {
+   private void drawButtonHighlight(DrawContext context, ButtonWidget button, int color) {
       if (button != null) {
-         int value = button.getX();
-         int y2 = button.getY();
-         int width2 = button.getWidth();
-         int height2 = button.getHeight();
-         context.fill(value, y2, value + width2, y2 + 1, number);
-         context.fill(value, y2 + height2 - 1, value + width2, y2 + height2, number);
-         context.fill(value, y2, value + 1, y2 + height2, number);
-         context.fill(value + width2 - 1, y2, value + width2, y2 + height2, number);
+         int x = button.getX();
+         int y = button.getY();
+         int width = button.getWidth();
+         int height = button.getHeight();
+         context.fill(x, y, x + width, y + 1, color);
+         context.fill(x, y + height - 1, x + width, y + height, color);
+         context.fill(x, y, x + 1, y + height, color);
+         context.fill(x + width - 1, y, x + width, y + height, color);
       }
    }
 
-   private void renderSearchClear(DrawContext context, int number, int value) {
+   private void renderSearchClear(DrawContext context, int mouseX, int mouseY) {
       if (this.searchClearVisible()) {
-         boolean flag = number >= this.searchClearX
-            && number < this.searchClearX + this.searchClearSize
-            && value >= this.searchClearY
-            && value < this.searchClearY + this.searchClearSize;
+         boolean hovered = mouseX >= this.searchClearX
+            && mouseX < this.searchClearX + this.searchClearSize
+            && mouseY >= this.searchClearY
+            && mouseY < this.searchClearY + this.searchClearSize;
          context.fill(
             this.searchClearX,
             this.searchClearY,
             this.searchClearX + this.searchClearSize,
             this.searchClearY + this.searchClearSize,
-            flag ? -8947849 : -11250604
+            hovered ? -8947849 : -11250604
          );
          context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("×"), this.searchClearX + this.searchClearSize / 2, this.searchClearY + 4, 16777215);
       }
    }
 
-   private boolean renderSnackPreview(DrawContext context, int number, int value) {
-      int snackPreviewX2 = this.snackPreviewX;
-      int snackPreviewY2 = this.snackPreviewY;
-      context.fill(snackPreviewX2, snackPreviewY2, snackPreviewX2 + 20, snackPreviewY2 + 20, -1067491489);
-      context.fill(snackPreviewX2, snackPreviewY2, snackPreviewX2 + 20, snackPreviewY2 + 1, -4737097);
-      context.fill(snackPreviewX2, snackPreviewY2 + 19, snackPreviewX2 + 20, snackPreviewY2 + 20, -4737097);
-      context.fill(snackPreviewX2, snackPreviewY2, snackPreviewX2 + 1, snackPreviewY2 + 20, -4737097);
-      context.fill(snackPreviewX2 + 19, snackPreviewY2, snackPreviewX2 + 20, snackPreviewY2 + 20, -4737097);
+   private boolean renderSnackPreview(DrawContext context, int mouseX, int mouseY) {
+      int x = this.snackPreviewX;
+      int y = this.snackPreviewY;
+      context.fill(x, y, x + 20, y + 20, -1067491489);
+      context.fill(x, y, x + 20, y + 1, -4737097);
+      context.fill(x, y + 19, x + 20, y + 20, -4737097);
+      context.fill(x, y, x + 1, y + 20, -4737097);
+      context.fill(x + 19, y, x + 20, y + 20, -4737097);
       if (!this.snackPreviewStack.isEmpty()) {
-         context.drawItem(this.snackPreviewStack, snackPreviewX2 + 2, snackPreviewY2 + 2);
+         context.drawItem(this.snackPreviewStack, x + 2, y + 2);
       }
 
-      return number >= snackPreviewX2 && number < snackPreviewX2 + 20 && value >= snackPreviewY2 && value < snackPreviewY2 + 20;
+      return mouseX >= x && mouseX < x + 20 && mouseY >= y && mouseY < y + 20;
    }
 
    private void renderSeasoningIcons(DrawContext context) {
-      int number = this.uiTop + 36;
+      int top = this.uiTop + 36;
 
       for (int i = 0; i < 3; i++) {
-         int value = this.rightPanelX + 6;
-         int number2 = number + i * 28;
-         context.fill(value, number2, value + 20, number2 + 20, -1067491489);
-         context.fill(value, number2, value + 20, number2 + 1, -4737097);
-         context.fill(value, number2 + 20 - 1, value + 20, number2 + 20, -4737097);
-         context.fill(value, number2, value + 1, number2 + 20, -4737097);
-         context.fill(value + 20 - 1, number2, value + 20, number2 + 20, -4737097);
-         ItemStack seasoningStack = this.seasoningStack(this.selected[i]);
-         if (!seasoningStack.isEmpty()) {
-            context.drawItem(seasoningStack, value + 2, number2 + 2);
+         int x = this.rightPanelX + 6;
+         int y = top + i * 28;
+         context.fill(x, y, x + 20, y + 20, -1067491489);
+         context.fill(x, y, x + 20, y + 1, -4737097);
+         context.fill(x, y + 20 - 1, x + 20, y + 20, -4737097);
+         context.fill(x, y, x + 1, y + 20, -4737097);
+         context.fill(x + 20 - 1, y, x + 20, y + 20, -4737097);
+         ItemStack stack = this.seasoningStack(this.selected[i]);
+         if (!stack.isEmpty()) {
+            context.drawItem(stack, x + 2, y + 2);
          }
       }
    }
@@ -3984,10 +3984,10 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private SnackCalculatorScreen.RenderedPokemonCell renderMainPokemonGrid(DrawContext context, int number, int value) {
+   private SnackCalculatorScreen.RenderedPokemonCell renderMainPokemonGrid(DrawContext context, int mouseX, int mouseY) {
       this.renderedPokemonCells.clear();
-      SnackCalculatorScreen.RenderedPokemonCell renderedPokemonCell = null;
-      int number2 = this.pokemonGridTop - (int)Math.round(this.pokemonScrollPixels);
+      SnackCalculatorScreen.RenderedPokemonCell hovered = null;
+      int rowY = this.pokemonGridTop - (int)Math.round(this.pokemonScrollPixels);
       context.enableScissor(
          this.presentationClipFloor(this.pokemonGridX),
          this.presentationClipFloor(this.pokemonGridTop),
@@ -3996,120 +3996,120 @@ public final class SnackCalculatorScreen extends Screen {
       );
 
       try {
-         for (SnackCalculatorScreen.PokemonLayoutRow pokemonLayoutRow : this.pokemonLayoutRows) {
-            if (number2 + pokemonLayoutRow.height() > this.pokemonGridTop && number2 < this.pokemonGridBottom) {
-               if (pokemonLayoutRow.header() != null) {
-                  int number3 = number2 + 5;
-                  context.drawTextWithShadow(this.textRenderer, Text.literal(pokemonLayoutRow.header()), this.pokemonGridX + 4, number3, -921103);
-                  int value3 = number2 + 20 - 3;
-                  context.fill(this.pokemonGridX + 4, value3, this.pokemonGridX + this.pokemonGridWidth - 4, value3 + 1, 1888121487);
+         for (SnackCalculatorScreen.PokemonLayoutRow row : this.pokemonLayoutRows) {
+            if (rowY + row.height() > this.pokemonGridTop && rowY < this.pokemonGridBottom) {
+               if (row.header() != null) {
+                  int headerY = rowY + 5;
+                  context.drawTextWithShadow(this.textRenderer, Text.literal(row.header()), this.pokemonGridX + 4, headerY, -921103);
+                  int ruleY = rowY + 20 - 3;
+                  context.fill(this.pokemonGridX + 4, ruleY, this.pokemonGridX + this.pokemonGridWidth - 4, ruleY + 1, 1888121487);
                } else {
-                  for (int i = 0; i < pokemonLayoutRow.pokemon().size(); i++) {
-                     SpeciesInfo species = pokemonLayoutRow.pokemon().get(i);
-                     int number3 = this.pokemonGridX + i * (this.pokemonCellWidth + 2);
-                     SnackCalculatorScreen.RenderedPokemonCell renderedPokemonCell2 = new SnackCalculatorScreen.RenderedPokemonCell(
-                        species, number3, number2, this.pokemonCellWidth, this.pokemonCellSize
+                  for (int i = 0; i < row.pokemon().size(); i++) {
+                     SpeciesInfo species = row.pokemon().get(i);
+                     int cellX = this.pokemonGridX + i * (this.pokemonCellWidth + 2);
+                     SnackCalculatorScreen.RenderedPokemonCell cell = new SnackCalculatorScreen.RenderedPokemonCell(
+                        species, cellX, rowY, this.pokemonCellWidth, this.pokemonCellSize
                      );
-                     this.renderedPokemonCells.add(renderedPokemonCell2);
-                     boolean flag = value >= this.pokemonGridTop && value < this.pokemonGridBottom && renderedPokemonCell2.contains(number, value);
-                     if (flag) {
-                        renderedPokemonCell = renderedPokemonCell2;
+                     this.renderedPokemonCells.add(cell);
+                     boolean cellHovered = mouseY >= this.pokemonGridTop && mouseY < this.pokemonGridBottom && cell.contains(mouseX, mouseY);
+                     if (cellHovered) {
+                        hovered = cell;
                      }
 
-                     this.renderPokemonTile(context, renderedPokemonCell2, flag);
+                     this.renderPokemonTile(context, cell, cellHovered);
                   }
                }
             }
 
-            number2 += pokemonLayoutRow.height();
+            rowY += row.height();
          }
       } finally {
          context.disableScissor();
       }
 
-      int value2 = this.pokemonGridX + this.pokemonGridWidth + 2;
-      context.fill(value2, this.pokemonGridTop, value2 + 4, this.pokemonGridBottom, 1345664309);
-      int mainPokemonMaxScrollPixels = this.mainPokemonMaxScrollPixels();
-      if (mainPokemonMaxScrollPixels > 0) {
-         int number3 = this.pokemonGridBottom - this.pokemonGridTop;
-         int mainPokemonThumbHeight = this.mainPokemonThumbHeight();
-         int value3 = this.pokemonGridTop + (int)Math.round((number3 - mainPokemonThumbHeight) * (this.pokemonScrollPixels / mainPokemonMaxScrollPixels));
-         context.fill(value2, value3, value2 + 4, value3 + mainPokemonThumbHeight, this.draggingPokemonScrollbar ? -1644826 : -4671304);
+      int barX = this.pokemonGridX + this.pokemonGridWidth + 2;
+      context.fill(barX, this.pokemonGridTop, barX + 4, this.pokemonGridBottom, 1345664309);
+      int maxScroll = this.mainPokemonMaxScrollPixels();
+      if (maxScroll > 0) {
+         int trackHeight = this.pokemonGridBottom - this.pokemonGridTop;
+         int thumbHeight = this.mainPokemonThumbHeight();
+         int thumbY = this.pokemonGridTop + (int)Math.round((trackHeight - thumbHeight) * (this.pokemonScrollPixels / maxScroll));
+         context.fill(barX, thumbY, barX + 4, thumbY + thumbHeight, this.draggingPokemonScrollbar ? -1644826 : -4671304);
       }
 
-      return renderedPokemonCell;
+      return hovered;
    }
 
-   private void renderPokemonTile(DrawContext context, SnackCalculatorScreen.RenderedPokemonCell renderedPokemonCell, boolean flag) {
-      int number = renderedPokemonCell.x();
-      int value = renderedPokemonCell.y();
-      boolean flag2 = this.selectedPokemon != null && this.selectedPokemon.key().equals(renderedPokemonCell.info().key());
-      int number2 = flag ? -797477001 : -1067491489;
-      context.fill(number, value, number + renderedPokemonCell.width(), value + renderedPokemonCell.height(), number2);
-      int value2 = flag2 ? -171 : -4737097;
-      context.fill(number, value, number + renderedPokemonCell.width(), value + 1, value2);
-      context.fill(number, value + renderedPokemonCell.height() - 1, number + renderedPokemonCell.width(), value + renderedPokemonCell.height(), value2);
-      context.fill(number, value, number + 1, value + renderedPokemonCell.height(), value2);
-      context.fill(number + renderedPokemonCell.width() - 1, value, number + renderedPokemonCell.width(), value + renderedPokemonCell.height(), value2);
+   private void renderPokemonTile(DrawContext context, SnackCalculatorScreen.RenderedPokemonCell cell, boolean hovered) {
+      int x = cell.x();
+      int y = cell.y();
+      boolean selected = this.selectedPokemon != null && this.selectedPokemon.key().equals(cell.info().key());
+      int background = hovered ? -797477001 : -1067491489;
+      context.fill(x, y, x + cell.width(), y + cell.height(), background);
+      int border = selected ? -171 : -4737097;
+      context.fill(x, y, x + cell.width(), y + 1, border);
+      context.fill(x, y + cell.height() - 1, x + cell.width(), y + cell.height(), border);
+      context.fill(x, y, x + 1, y + cell.height(), border);
+      context.fill(x + cell.width() - 1, y, x + cell.width(), y + cell.height(), border);
       int iconSize = PokemonZoomOverlay.iconSize();
-      int number3 = number + (renderedPokemonCell.width() - iconSize) / 2;
-      int max = Math.max(8, Math.min(renderedPokemonCell.height() - 8, (int)Math.round(renderedPokemonCell.height() * 0.38)));
-      int value3 = value + max - iconSize / 2;
-      MinimapSpriteResolver.SpriteRef spriteRef = flag2 && this.selectedSpawnForm != null
-         ? MinimapSpriteResolver.spriteForSpawnForm(renderedPokemonCell.info(), this.selectedSpawnForm, this.selectedFormLabel())
-         : MinimapSpriteResolver.spriteFor(renderedPokemonCell.info(), this.pokemonSpritesCycle);
+      int iconX = x + (cell.width() - iconSize) / 2;
+      int iconCenterOffset = Math.max(8, Math.min(cell.height() - 8, (int)Math.round(cell.height() * 0.38)));
+      int iconY = y + iconCenterOffset - iconSize / 2;
+      MinimapSpriteResolver.SpriteRef spriteRef = selected && this.selectedSpawnForm != null
+         ? MinimapSpriteResolver.spriteForSpawnForm(cell.info(), this.selectedSpawnForm, this.selectedFormLabel())
+         : MinimapSpriteResolver.spriteFor(cell.info(), this.pokemonSpritesCycle);
       if (spriteRef != null) {
          MinimapSpriteResolver.useNearest(spriteRef);
          context.drawTexture(
-            spriteRef.texture(), number3, value3, iconSize, iconSize, 0.0F, 0.0F, spriteRef.textureWidth(), spriteRef.textureHeight(), spriteRef.textureWidth(), spriteRef.textureHeight()
+            spriteRef.texture(), iconX, iconY, iconSize, iconSize, 0.0F, 0.0F, spriteRef.textureWidth(), spriteRef.textureHeight(), spriteRef.textureWidth(), spriteRef.textureHeight()
          );
       } else {
-         ItemStack iconFor = PokemonIconFactory.iconFor(renderedPokemonCell.info());
-         if (!iconFor.isEmpty()) {
-            this.drawScaledPokemonItemIcon(context, iconFor, number3, value3, iconSize);
+         ItemStack icon = PokemonIconFactory.iconFor(cell.info());
+         if (!icon.isEmpty()) {
+            this.drawScaledPokemonItemIcon(context, icon, iconX, iconY, iconSize);
          }
       }
 
-      if (renderedPokemonCell.height() >= 26) {
-         String mainPokemonLabel = this.mainPokemonLabel(renderedPokemonCell.info());
-         int number4 = flag2 ? 16777045 : 16777215;
-         int value4 = value + Math.max(4, renderedPokemonCell.height() - 11);
-         this.drawAdaptiveCenteredText(context, mainPokemonLabel, number + renderedPokemonCell.width() / 2, value4, Math.max(8, renderedPokemonCell.width() - 4), number4);
+      if (cell.height() >= 26) {
+         String label = this.mainPokemonLabel(cell.info());
+         int labelColor = selected ? 16777045 : 16777215;
+         int labelY = y + Math.max(4, cell.height() - 11);
+         this.drawAdaptiveCenteredText(context, label, x + cell.width() / 2, labelY, Math.max(8, cell.width() - 4), labelColor);
       }
 
-      boolean favoritePokemon = MenuStateStore.isFavoritePokemon(renderedPokemonCell.info().key());
-      if (renderedPokemonCell.width() >= 14 && renderedPokemonCell.height() >= 14) {
-         context.drawTextWithShadow(this.textRenderer, favoritePokemon ? "★" : "☆", number + renderedPokemonCell.width() - 8, value + 1, favoritePokemon ? 16777045 : 14211288);
+      boolean favorite = MenuStateStore.isFavoritePokemon(cell.info().key());
+      if (cell.width() >= 14 && cell.height() >= 14) {
+         context.drawTextWithShadow(this.textRenderer, favorite ? "★" : "☆", x + cell.width() - 8, y + 1, favorite ? 16777045 : 14211288);
       }
    }
 
-   private void drawScaledPokemonItemIcon(DrawContext context, ItemStack stack, int number, int value, int number2) {
-      float max = Math.max(1.0F, number2 / 16.0F);
+   private void drawScaledPokemonItemIcon(DrawContext context, ItemStack stack, int x, int y, int size) {
+      float scale = Math.max(1.0F, size / 16.0F);
       context.getMatrices().push();
 
       try {
-         context.getMatrices().translate(number, value, 0.0F);
-         context.getMatrices().scale(max, max, 1.0F);
+         context.getMatrices().translate(x, y, 0.0F);
+         context.getMatrices().scale(scale, scale, 1.0F);
          context.drawItem(stack, 0, 0);
       } finally {
          context.getMatrices().pop();
       }
    }
 
-   private boolean handlePokemonSortMenuClick(double amount, double value) {
+   private boolean handlePokemonSortMenuClick(double mouseX, double mouseY) {
       if (this.pokemonSortButton == null) {
          return false;
       }
 
-      int number = this.pokemonSortButton.getX();
-      int number2 = this.pokemonSortButton.getY() + this.pokemonSortButton.getHeight() + 1;
-      int max = Math.max(86, this.pokemonSortButton.getWidth());
-      byte value2 = 18;
-      SnackCalculatorScreen.PokemonSortMode[] values = SnackCalculatorScreen.PokemonSortMode.values();
-      if (!(amount < number) && !(amount >= number + max) && !(value < number2) && !(value >= number2 + value2 * values.length)) {
-         int number3 = (int)((value - number2) / value2);
-         if (number3 >= 0 && number3 < values.length) {
-            this.pokemonSortMode = values[number3];
+      int menuX = this.pokemonSortButton.getX();
+      int menuY = this.pokemonSortButton.getY() + this.pokemonSortButton.getHeight() + 1;
+      int menuWidth = Math.max(86, this.pokemonSortButton.getWidth());
+      byte rowHeight = 18;
+      SnackCalculatorScreen.PokemonSortMode[] modes = SnackCalculatorScreen.PokemonSortMode.values();
+      if (!(mouseX < menuX) && !(mouseX >= menuX + menuWidth) && !(mouseY < menuY) && !(mouseY >= menuY + rowHeight * modes.length)) {
+         int row = (int)((mouseY - menuY) / rowHeight);
+         if (row >= 0 && row < modes.length) {
+            this.pokemonSortMode = modes[row];
             this.saveBrowserPreferences();
             this.pokemonSortMenuOpen = false;
             this.resetPokemonScroll();
@@ -4123,23 +4123,23 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private void renderPokemonSortDropdown(DrawContext context, int number, int value) {
+   private void renderPokemonSortDropdown(DrawContext context, int mouseX, int mouseY) {
       OverlayZ.push(context);
       if (this.pokemonSortMenuOpen && this.pokemonSortButton != null) {
-         int x2 = this.pokemonSortButton.getX();
-         int number2 = this.pokemonSortButton.getY() + this.pokemonSortButton.getHeight() + 1;
-         int max = Math.max(86, this.pokemonSortButton.getWidth());
-         byte value2 = 18;
-         SnackCalculatorScreen.PokemonSortMode[] values = SnackCalculatorScreen.PokemonSortMode.values();
-         context.fill(x2 - 2, number2 - 2, x2 + max + 2, number2 + value2 * values.length + 2, -15265255);
+         int menuX = this.pokemonSortButton.getX();
+         int menuY = this.pokemonSortButton.getY() + this.pokemonSortButton.getHeight() + 1;
+         int menuWidth = Math.max(86, this.pokemonSortButton.getWidth());
+         byte rowHeight = 18;
+         SnackCalculatorScreen.PokemonSortMode[] modes = SnackCalculatorScreen.PokemonSortMode.values();
+         context.fill(menuX - 2, menuY - 2, menuX + menuWidth + 2, menuY + rowHeight * modes.length + 2, -15265255);
 
-         for (int i = 0; i < values.length; i++) {
-            int number3 = number2 + i * value2;
-            boolean flag = number >= x2 && number < x2 + max && value >= number3 && value < number3 + value2;
-            context.fill(x2, number3, x2 + max, number3 + value2, flag ? -8947849 : -11250604);
-            context.fill(x2, number3 + value2 - 1, x2 + max, number3 + value2, 1883258944);
-            int value3 = values[i] == this.pokemonSortMode ? 16777045 : 16777215;
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(values[i].label), x2 + max / 2, number3 + 5, value3);
+         for (int i = 0; i < modes.length; i++) {
+            int rowY = menuY + i * rowHeight;
+            boolean hovered = mouseX >= menuX && mouseX < menuX + menuWidth && mouseY >= rowY && mouseY < rowY + rowHeight;
+            context.fill(menuX, rowY, menuX + menuWidth, rowY + rowHeight, hovered ? -8947849 : -11250604);
+            context.fill(menuX, rowY + rowHeight - 1, menuX + menuWidth, rowY + rowHeight, 1883258944);
+            int color = modes[i] == this.pokemonSortMode ? 16777045 : 16777215;
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(modes[i].label), menuX + menuWidth / 2, rowY + 5, color);
          }
 
          OverlayZ.pop(context);
@@ -4148,25 +4148,25 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private static boolean isInsideWidget(TextFieldWidget field, double amount, double value) {
-      return field != null && amount >= field.getX() && amount < field.getX() + field.getWidth() && value >= field.getY() && value < field.getY() + field.getHeight();
+   private static boolean isInsideWidget(TextFieldWidget field, double x, double y) {
+      return field != null && x >= field.getX() && x < field.getX() + field.getWidth() && y >= field.getY() && y < field.getY() + field.getHeight();
    }
 
-   private static boolean isInsideButton(ButtonWidget button, double amount, double value) {
-      return button != null && amount >= button.getX() && amount < button.getX() + button.getWidth() && value >= button.getY() && value < button.getY() + button.getHeight();
+   private static boolean isInsideButton(ButtonWidget button, double x, double y) {
+      return button != null && x >= button.getX() && x < button.getX() + button.getWidth() && y >= button.getY() && y < button.getY() + button.getHeight();
    }
 
-   private void drawAdaptiveCenteredText(DrawContext context, String value, int number, int number2, int value2, int number3) {
-      if (value != null && !value.isBlank()) {
-         int width2 = this.textRenderer.getWidth(value);
-         if (width2 <= value2) {
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(value), number, number2, number3);
+   private void drawAdaptiveCenteredText(DrawContext context, String text, int centerX, int y, int maxWidth, int color) {
+      if (text != null && !text.isBlank()) {
+         int textWidth = this.textRenderer.getWidth(text);
+         if (textWidth <= maxWidth) {
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(text), centerX, y, color);
          } else {
-            float max = Math.max(0.38F, (float)value2 / width2);
+            float scale = Math.max(0.38F, (float)maxWidth / textWidth);
             context.getMatrices().push();
-            context.getMatrices().translate(number, number2, 0.0F);
-            context.getMatrices().scale(max, max, 1.0F);
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(value), 0, 0, number3);
+            context.getMatrices().translate(centerX, y, 0.0F);
+            context.getMatrices().scale(scale, scale, 1.0F);
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(text), 0, 0, color);
             context.getMatrices().pop();
          }
       }
@@ -4182,7 +4182,7 @@ public final class SnackCalculatorScreen extends Screen {
          return true;
       }
 
-      MinecraftClient instance = MinecraftClient.getInstance();
+      MinecraftClient client = MinecraftClient.getInstance();
       if (this.giveAmountField != null && this.giveAmountField.isFocused()) {
          if (keyCode == 257 || keyCode == 335) {
             this.commitGiveAmountField();
@@ -4204,7 +4204,7 @@ public final class SnackCalculatorScreen extends Screen {
             return true;
          }
       } else {
-         if (!PokeSnackCalcClient.matchesOpenCalculatorKey(keyCode, scanCode) && (instance == null || !instance.options.inventoryKey.matchesKey(keyCode, scanCode))) {
+         if (!PokeSnackCalcClient.matchesOpenCalculatorKey(keyCode, scanCode) && (client == null || !client.options.inventoryKey.matchesKey(keyCode, scanCode))) {
             return super.keyPressed(keyCode, scanCode, modifiers);
          }
 
@@ -4228,39 +4228,6 @@ public final class SnackCalculatorScreen extends Screen {
    @Override
    public boolean shouldPause() {
       return false;
-   }
-
-   private static boolean lambda$matchingSpawnFormKey$30(DataIndex.FormSpawnOption formSpawnOption) {
-      return formSpawnOption.key().equals("__base__");
-   }
-
-   private void lambda$openSelectedFormPicker$26(String value) {
-      this.selectedSpawnForm = value != null && !value.isBlank() ? value : null;
-      this.refreshAvailableBiomes();
-      if (this.selectedBiomeId != null && !this.availableBiomes.contains(this.selectedBiomeId)) {
-         this.selectedBiomeId = null;
-      }
-
-      if (this.selectedSpawnForm == null) {
-         String text2 = "Any form";
-      } else {
-         this.selectedFormLabel();
-      }
-
-      this.statusLine = this.selectedTargetDisplayName();
-      String selectedSpawnFilter = this.selectedSpawnFilter();
-      this.outputLines = List.of(
-         selectedSpawnFilter == null && this.selectedSpawnForm != null
-            ? "This form spawns like the base species."
-            : (
-               selectedSpawnFilter != null && selectedSpawnFilter.startsWith("__missing_form_route__:")
-                  ? "No spawn route for this form. Check your datapacks, then reload data."
-                  : "This form has its own spawn routes."
-            )
-      );
-      this.resultsScrollOffset = 0;
-      this.refreshButtonLabels();
-      this.saveRememberedState();
    }
 
    /**
@@ -4291,12 +4258,12 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private record PokemonLayoutRow(String header, List<SpeciesInfo> pokemon, int height) {
-      static SnackCalculatorScreen.PokemonLayoutRow header(String value) {
-         return new SnackCalculatorScreen.PokemonLayoutRow(value, List.of(), 20);
+      static SnackCalculatorScreen.PokemonLayoutRow header(String title) {
+         return new SnackCalculatorScreen.PokemonLayoutRow(title, List.of(), 20);
       }
 
-      static SnackCalculatorScreen.PokemonLayoutRow pokemon(List<SpeciesInfo> species, int number) {
-         return new SnackCalculatorScreen.PokemonLayoutRow(null, List.copyOf(species), number);
+      static SnackCalculatorScreen.PokemonLayoutRow pokemon(List<SpeciesInfo> species, int height) {
+         return new SnackCalculatorScreen.PokemonLayoutRow(null, List.copyOf(species), height);
       }
    }
 
@@ -4313,12 +4280,12 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private record RenderedPokemonCell(SpeciesInfo info, int x, int y, int width, int height) {
-      boolean contains(double amount, double value) {
-         return amount >= this.x && amount < this.x + this.width && value >= this.y && value < this.y + this.height;
+      boolean contains(double pointX, double pointY) {
+         return pointX >= this.x && pointX < this.x + this.width && pointY >= this.y && pointY < this.y + this.height;
       }
 
-      boolean isOnStar(double amount, double value) {
-         return amount >= this.x + this.width - 11 && amount < this.x + this.width && value >= this.y && value < this.y + 11;
+      boolean isOnStar(double pointX, double pointY) {
+         return pointX >= this.x + this.width - 11 && pointX < this.x + this.width && pointY >= this.y && pointY < this.y + 11;
       }
    }
 
@@ -4334,14 +4301,14 @@ public final class SnackCalculatorScreen extends Screen {
       int actionStart,
       int actionEnd
    ) {
-      ResultVisualLine(String value, int number, float amount, List<ItemStack> stacks) {
+      ResultVisualLine(String text, int color, float scale, List<ItemStack> tooltip) {
          this(
-            value,
-            number,
-            amount,
-            stacks,
-            stacks != null && !stacks.isEmpty() ? 0 : -1,
-            stacks != null && !stacks.isEmpty() && value != null ? value.length() : -1,
+            text,
+            color,
+            scale,
+            tooltip,
+            tooltip != null && !tooltip.isEmpty() ? 0 : -1,
+            tooltip != null && !tooltip.isEmpty() && text != null ? text.length() : -1,
             List.of(),
             null,
             -1,
@@ -4349,8 +4316,8 @@ public final class SnackCalculatorScreen extends Screen {
          );
       }
 
-      ResultVisualLine(String value, int number, float amount, List<ItemStack> stacks, int number2, int value2) {
-         this(value, number, amount, stacks, number2, value2, List.of(), null, -1, -1);
+      ResultVisualLine(String text, int color, float scale, List<ItemStack> tooltip, int tooltipStart, int tooltipEnd) {
+         this(text, color, scale, tooltip, tooltipStart, tooltipEnd, List.of(), null, -1, -1);
       }
    }
 }

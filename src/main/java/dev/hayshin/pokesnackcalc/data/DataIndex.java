@@ -82,7 +82,6 @@ public final class DataIndex {
          return index;
       }
 
-      Class<DataIndex> lock = DataIndex.class;
       synchronized (DataIndex.class) {
          if (CONTEXT_CACHE_CHECKED) {
             return index;

@@ -20,86 +20,86 @@ public final class InlineFormDropdown {
    private InlineFormDropdown() {
    }
 
-   private static InlineFormDropdown.State state(Object value) {
-      return STATES.computeIfAbsent(value, item -> new InlineFormDropdown.State());
+   private static InlineFormDropdown.State state(Object screen) {
+      return STATES.computeIfAbsent(screen, item -> new InlineFormDropdown.State());
    }
 
-   public static void toggle(Object value) {
+   public static void toggle(Object screen) {
       try {
-         ensureSelectedForm(value);
-         List list = options(value);
-         InlineFormDropdown.State state = state(value);
-         if (list.size() <= 1) {
+         ensureSelectedForm(screen);
+         List options = options(screen);
+         InlineFormDropdown.State state = state(screen);
+         if (options.size() <= 1) {
             state.open = false;
             return;
          }
 
-         setField(value, "pokemonSortMenuOpen", false);
-         boolean flag = state.open = !state.open;
+         setField(screen, "pokemonSortMenuOpen", false);
+         state.open = !state.open;
          if (state.open) {
-            scrollSelectedIntoView(value, state, list);
+            scrollSelectedIntoView(screen, state, options);
          }
       } catch (Throwable error) {
       }
    }
 
-   public static void ensureSelectedForm(Object value) {
+   public static void ensureSelectedForm(Object screen) {
       try {
-         Object field = getField(value, "selectedPokemon");
-         if (field == null) {
-            setField(value, "selectedSpawnForm", null);
+         Object pokemon = getField(screen, "selectedPokemon");
+         if (pokemon == null) {
+            setField(screen, "selectedSpawnForm", null);
             return;
          }
 
-         List list = options(value);
-         if (list.isEmpty()) {
-            setField(value, "selectedSpawnForm", null);
+         List options = options(screen);
+         if (options.isEmpty()) {
+            setField(screen, "selectedSpawnForm", null);
             return;
          }
 
-         String text = (String)getField(value, "selectedSpawnForm");
-         boolean flag = false;
-         if (text != null && !text.isBlank()) {
-            for (Object value2 : list) {
-               if (formKeysMatch(value, optionKey(value2), text)) {
-                  flag = true;
+         String selectedForm = (String)getField(screen, "selectedSpawnForm");
+         boolean found = false;
+         if (selectedForm != null && !selectedForm.isBlank()) {
+            for (Object option : options) {
+               if (formKeysMatch(screen, optionKey(option), selectedForm)) {
+                  found = true;
                   break;
                }
             }
          }
 
-         if (!flag) {
-            setField(value, "selectedSpawnForm", defaultKey(list));
+         if (!found) {
+            setField(screen, "selectedSpawnForm", defaultKey(options));
          }
       } catch (Throwable error) {
       }
    }
 
-   public static void updateButtonState(Object value) {
+   public static void updateButtonState(Object screen) {
       try {
-         Object field = getField(value, "pokemonButton");
-         if (field == null) {
+         Object button = getField(screen, "pokemonButton");
+         if (button == null) {
             return;
          }
 
-         Object field2 = getField(value, "selectedPokemon");
-         boolean flag = field2 != null && options(value).size() > 1;
-         setField(field, "field_22763", flag);
+         Object pokemon = getField(screen, "selectedPokemon");
+         boolean active = pokemon != null && options(screen).size() > 1;
+         setField(button, "field_22763", active);
       } catch (Throwable error) {
       }
    }
 
-   public static boolean mouseScrolled(Object value, double amount, double amount2, double value2, double amount3) {
-      InlineFormDropdown.State state = state(value);
+   public static boolean mouseScrolled(Object screen, double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+      InlineFormDropdown.State state = state(screen);
       if (!state.open) {
          return false;
       }
 
       try {
-         InlineFormDropdown.Geometry geometry = geometry(value);
-         if (geometry != null && inside(geometry, amount, amount2) && amount3 != 0.0) {
-            int maxScroll = maxScroll(value);
-            state.scroll = clamp(state.scroll + (amount3 < 0.0 ? 1 : -1), 0, maxScroll);
+         InlineFormDropdown.Geometry geometry = geometry(screen);
+         if (geometry != null && inside(geometry, mouseX, mouseY) && verticalAmount != 0.0) {
+            int maxScroll = maxScroll(screen);
+            state.scroll = clamp(state.scroll + (verticalAmount < 0.0 ? 1 : -1), 0, maxScroll);
          }
       } catch (Throwable error) {
       }
@@ -107,23 +107,23 @@ public final class InlineFormDropdown {
       return true;
    }
 
-   public static boolean mouseClicked(Object value, double amount, double amount2, int number) {
-      InlineFormDropdown.State state = state(value);
-      if (state.open && number == 0) {
+   public static boolean mouseClicked(Object screen, double mouseX, double mouseY, int button) {
+      InlineFormDropdown.State state = state(screen);
+      if (state.open && button == 0) {
          try {
-            InlineFormDropdown.Geometry geometry = geometry(value);
-            Object field = getField(value, "pokemonButton");
-            if (field != null && insideButton(field, amount, amount2)) {
+            InlineFormDropdown.Geometry geometry = geometry(screen);
+            Object pokemonButton = getField(screen, "pokemonButton");
+            if (pokemonButton != null && insideButton(pokemonButton, mouseX, mouseY)) {
                state.open = false;
                return true;
             }
 
-            if (geometry != null && inside(geometry, amount, amount2)) {
-               int number2 = (int)((amount2 - geometry.y) / 24.0);
-               int value2 = state.scroll + number2;
-               List list = options(value);
-               if (value2 >= 0 && value2 < list.size()) {
-                  select(value, optionKey(list.get(value2)));
+            if (geometry != null && inside(geometry, mouseX, mouseY)) {
+               int row = (int)((mouseY - geometry.y) / 24.0);
+               int index = state.scroll + row;
+               List options = options(screen);
+               if (index >= 0 && index < options.size()) {
+                  select(screen, optionKey(options.get(index)));
                   state.open = false;
                   return true;
                }
@@ -140,9 +140,9 @@ public final class InlineFormDropdown {
       }
    }
 
-   public static boolean keyPressed(Object value, int number) {
-      InlineFormDropdown.State state = state(value);
-      if (state.open && number == 256) {
+   public static boolean keyPressed(Object screen, int keyCode) {
+      InlineFormDropdown.State state = state(screen);
+      if (state.open && keyCode == 256) {
          state.open = false;
          return true;
       } else {
@@ -150,60 +150,60 @@ public final class InlineFormDropdown {
       }
    }
 
-   public static void render(Object value, Object value2, int number, int number2) {
-      OverlayZ.push(value2);
-      InlineFormDropdown.State state = state(value);
+   public static void render(Object screen, Object context, int mouseX, int mouseY) {
+      OverlayZ.push(context);
+      InlineFormDropdown.State state = state(screen);
 
       try {
          if (!state.open) {
             return;
          }
 
-         ensureSelectedForm(value);
-         List list = options(value);
-         InlineFormDropdown.Geometry geometry = geometry(value);
-         if (geometry != null && list.size() > 1) {
-            int max = Math.max(0, list.size() - 8);
-            state.scroll = clamp(state.scroll, 0, max);
-            fill(value2, geometry.x - 2, geometry.y - 2, geometry.x + geometry.w + 2, geometry.y + geometry.h() + 2, -15265255);
-            String field = (String)getField(value, "selectedSpawnForm");
-            Object field2 = getField(value, "field_22793");
-            Object field3 = getField(value, "selectedPokemon");
+         ensureSelectedForm(screen);
+         List options = options(screen);
+         InlineFormDropdown.Geometry geometry = geometry(screen);
+         if (geometry != null && options.size() > 1) {
+            int maxScroll = Math.max(0, options.size() - 8);
+            state.scroll = clamp(state.scroll, 0, maxScroll);
+            fill(context, geometry.x - 2, geometry.y - 2, geometry.x + geometry.w + 2, geometry.y + geometry.h() + 2, -15265255);
+            String selectedForm = (String)getField(screen, "selectedSpawnForm");
+            Object textRenderer = getField(screen, "field_22793");
+            Object pokemon = getField(screen, "selectedPokemon");
 
-            int number3;
-            for (int i = 0; i < geometry.rows && (number3 = state.scroll + i) < list.size(); i++) {
-               Object value3 = list.get(number3);
-               String optionKey = optionKey(value3);
-               String optionLabel = optionLabel(value3);
-               int number4 = geometry.y + i * 24;
-               boolean flag = number >= geometry.x && number < geometry.x + geometry.w && number2 >= number4 && number2 < number4 + 24;
-               boolean formKeysMatch = formKeysMatch(value, optionKey, field);
-               int value4 = flag ? -8947849 : (formKeysMatch ? -9936825 : -11250604);
-               fill(value2, geometry.x, number4, geometry.x + geometry.w, number4 + 24, value4);
-               fill(value2, geometry.x, number4 + 24 - 1, geometry.x + geometry.w, number4 + 24, 1883258944);
-               if (formKeysMatch) {
-                  drawText(value2, field2, "✓", geometry.x + 4, number4 + 8, 16777045);
+            int index;
+            for (int i = 0; i < geometry.rows && (index = state.scroll + i) < options.size(); i++) {
+               Object option = options.get(index);
+               String optionKey = optionKey(option);
+               String optionLabel = optionLabel(option);
+               int rowY = geometry.y + i * 24;
+               boolean hovered = mouseX >= geometry.x && mouseX < geometry.x + geometry.w && mouseY >= rowY && mouseY < rowY + 24;
+               boolean selected = formKeysMatch(screen, optionKey, selectedForm);
+               int background = hovered ? -8947849 : (selected ? -9936825 : -11250604);
+               fill(context, geometry.x, rowY, geometry.x + geometry.w, rowY + 24, background);
+               fill(context, geometry.x, rowY + 24 - 1, geometry.x + geometry.w, rowY + 24, 1883258944);
+               if (selected) {
+                  drawText(context, textRenderer, "✓", geometry.x + 4, rowY + 8, 16777045);
                }
 
-               if (field3 instanceof SpeciesInfo species) {
-                  MinimapSpriteResolver.SpriteRef spriteForSpawnForm = MinimapSpriteResolver.spriteForSpawnForm(species, optionKey, optionLabel);
-                  if (spriteForSpawnForm != null) {
-                     MinimapSpriteResolver.useNearest(spriteForSpawnForm);
-                     drawTexture(value2, spriteForSpawnForm.texture(), geometry.x + 14, number4 - 4, spriteForSpawnForm.textureWidth(), spriteForSpawnForm.textureHeight());
+               if (pokemon instanceof SpeciesInfo species) {
+                  MinimapSpriteResolver.SpriteRef sprite = MinimapSpriteResolver.spriteForSpawnForm(species, optionKey, optionLabel);
+                  if (sprite != null) {
+                     MinimapSpriteResolver.useNearest(sprite);
+                     drawTexture(context, sprite.texture(), geometry.x + 14, rowY - 4, sprite.textureWidth(), sprite.textureHeight());
                   }
                }
 
-               String trimToWidth = trimToWidth(field2, optionLabel, Math.max(20, geometry.w - 60));
-               drawText(value2, field2, trimToWidth, geometry.x + 48, number4 + 8, formKeysMatch ? 16777045 : 16777215);
+               String label = trimToWidth(textRenderer, optionLabel, Math.max(20, geometry.w - 60));
+               drawText(context, textRenderer, label, geometry.x + 48, rowY + 8, selected ? 16777045 : 16777215);
             }
 
-            if (max > 0) {
-               number3 = geometry.x + geometry.w - 4;
-               int max2 = Math.max(1, list.size());
-               int max3 = Math.max(24, (int)Math.round(geometry.h() * ((double)geometry.rows / max2)));
-               int value3 = geometry.y + (int)Math.round((geometry.h() - max3) * ((double)state.scroll / max));
-               fill(value2, number3, geometry.y, number3 + 3, geometry.y + geometry.h(), -13619152);
-               fill(value2, number3, value3, number3 + 3, value3 + max3, -3618616);
+            if (maxScroll > 0) {
+               int barX = geometry.x + geometry.w - 4;
+               int optionCount = Math.max(1, options.size());
+               int thumbHeight = Math.max(24, (int)Math.round(geometry.h() * ((double)geometry.rows / optionCount)));
+               int thumbY = geometry.y + (int)Math.round((geometry.h() - thumbHeight) * ((double)state.scroll / maxScroll));
+               fill(context, barX, geometry.y, barX + 3, geometry.y + geometry.h(), -13619152);
+               fill(context, barX, thumbY, barX + 3, thumbY + thumbHeight, -3618616);
             }
 
             return;
@@ -214,209 +214,209 @@ public final class InlineFormDropdown {
          state.open = false;
          return;
       } finally {
-         OverlayZ.pop(value2);
+         OverlayZ.pop(context);
       }
    }
 
-   private static void select(Object value, String text) throws Exception {
-      setField(value, "selectedSpawnForm", text);
-      invoke(value, "refreshAvailableBiomes");
-      String field = (String)getField(value, "selectedBiomeId");
-      List list = (List)getField(value, "availableBiomes");
-      if (field != null && (list == null || !list.contains(field))) {
-         setField(value, "selectedBiomeId", null);
+   private static void select(Object screen, String formKey) throws Exception {
+      setField(screen, "selectedSpawnForm", formKey);
+      invoke(screen, "refreshAvailableBiomes");
+      String biomeId = (String)getField(screen, "selectedBiomeId");
+      List biomes = (List)getField(screen, "availableBiomes");
+      if (biomeId != null && (biomes == null || !biomes.contains(biomeId))) {
+         setField(screen, "selectedBiomeId", null);
       }
 
-      Object value2;
-      setField(value, "statusLine", (value2 = invoke(value, "selectedTargetDisplayName")) == null ? "" : String.valueOf(value2));
-      setField(value, "outputLines", List.of("This form has its own spawn routes."));
-      setField(value, "resultsScrollOffset", 0);
-      invoke(value, "refreshButtonLabels");
-      invoke(value, "saveRememberedState");
+      Object targetName;
+      setField(screen, "statusLine", (targetName = invoke(screen, "selectedTargetDisplayName")) == null ? "" : String.valueOf(targetName));
+      setField(screen, "outputLines", List.of("This form has its own spawn routes."));
+      setField(screen, "resultsScrollOffset", 0);
+      invoke(screen, "refreshButtonLabels");
+      invoke(screen, "saveRememberedState");
    }
 
-   private static List<?> options(Object value) throws Exception {
-      Object field = getField(value, "selectedPokemon");
-      InlineFormDropdown.State state = state(value);
-      if (field == null) {
+   private static List<?> options(Object screen) throws Exception {
+      Object pokemon = getField(screen, "selectedPokemon");
+      InlineFormDropdown.State state = state(screen);
+      if (pokemon == null) {
          state.optionOwner = null;
          state.options = List.of();
          state.widestLabelWidth = -1;
          return List.of();
       }
 
-      if (field == state.optionOwner) {
+      if (pokemon == state.optionOwner) {
          return state.options;
       }
 
-      Object value2 = invoke(value, "allFormChoices", field);
-      List list = value2 instanceof List ? (List)value2 : List.of();
-      state.optionOwner = field;
-      state.options = list;
+      Object choices = invoke(screen, "allFormChoices", pokemon);
+      List options = choices instanceof List ? (List)choices : List.of();
+      state.optionOwner = pokemon;
+      state.options = options;
       state.widestLabelWidth = -1;
-      return list;
+      return options;
    }
 
-   private static String defaultKey(List<?> values) throws Exception {
-      for (Object value : values) {
-         if ("__base__".equalsIgnoreCase(optionKey(value))) {
-            return optionKey(value);
+   private static String defaultKey(List<?> options) throws Exception {
+      for (Object option : options) {
+         if ("__base__".equalsIgnoreCase(optionKey(option))) {
+            return optionKey(option);
          }
       }
 
-      return values.isEmpty() ? null : optionKey(values.get(0));
+      return options.isEmpty() ? null : optionKey(options.get(0));
    }
 
-   private static String optionKey(Object value) throws Exception {
-      return String.valueOf(publicMethod(value.getClass(), "key").invoke(value));
+   private static String optionKey(Object option) throws Exception {
+      return String.valueOf(publicMethod(option.getClass(), "key").invoke(option));
    }
 
-   private static String optionLabel(Object value) throws Exception {
-      return String.valueOf(publicMethod(value.getClass(), "label").invoke(value));
+   private static String optionLabel(Object option) throws Exception {
+      return String.valueOf(publicMethod(option.getClass(), "label").invoke(option));
    }
 
-   private static boolean formKeysMatch(Object value, String text, String text2) {
-      if (text != null && text2 != null) {
+   private static boolean formKeysMatch(Object screen, String left, String right) {
+      if (left != null && right != null) {
          try {
-            Method method = findMethod(value.getClass(), "formKeysMatch", 2);
-            return Boolean.TRUE.equals(method.invoke(null, text, text2));
+            Method method = findMethod(screen.getClass(), "formKeysMatch", 2);
+            return Boolean.TRUE.equals(method.invoke(null, left, right));
          } catch (Throwable error) {
-            return text.equalsIgnoreCase(text2);
+            return left.equalsIgnoreCase(right);
          }
       } else {
          return false;
       }
    }
 
-   private static void scrollSelectedIntoView(Object value, InlineFormDropdown.State state, List<?> values) throws Exception {
-      String field = (String)getField(value, "selectedSpawnForm");
-      int number = -1;
+   private static void scrollSelectedIntoView(Object screen, InlineFormDropdown.State state, List<?> options) throws Exception {
+      String selectedForm = (String)getField(screen, "selectedSpawnForm");
+      int selectedIndex = -1;
 
-      for (int i = 0; i < values.size(); i++) {
-         if (formKeysMatch(value, optionKey(values.get(i)), field)) {
-            number = i;
+      for (int i = 0; i < options.size(); i++) {
+         if (formKeysMatch(screen, optionKey(options.get(i)), selectedForm)) {
+            selectedIndex = i;
             break;
          }
       }
 
-      if (number < 0) {
+      if (selectedIndex < 0) {
          state.scroll = 0;
       } else {
-         if (number < state.scroll) {
-            state.scroll = number;
+         if (selectedIndex < state.scroll) {
+            state.scroll = selectedIndex;
          }
 
-         if (number >= state.scroll + 8) {
-            state.scroll = number - 8 + 1;
+         if (selectedIndex >= state.scroll + 8) {
+            state.scroll = selectedIndex - 8 + 1;
          }
 
-         state.scroll = clamp(state.scroll, 0, Math.max(0, values.size() - 8));
+         state.scroll = clamp(state.scroll, 0, Math.max(0, options.size() - 8));
       }
    }
 
-   private static int maxScroll(Object value) throws Exception {
-      return Math.max(0, options(value).size() - 8);
+   private static int maxScroll(Object screen) throws Exception {
+      return Math.max(0, options(screen).size() - 8);
    }
 
-   private static InlineFormDropdown.Geometry geometry(Object value) throws Exception {
-      Object field = getField(value, "pokemonButton");
-      if (field != null && options(value).size() > 1) {
-         int intMethod = intMethod(field, "method_46426");
-         int number = intMethod(field, "method_46427");
-         int intMethod2 = intMethod(field, "method_25368");
-         int number2 = intMethod(field, "method_25364");
-         int field2 = (Integer)getField(value, "leftPanelWidth");
-         int value2 = (Integer)getField(value, "uiLeft");
-         int field3 = (Integer)getField(value, "field_22790");
-         Object value3 = getField(value, "field_22793");
-         List list = options(value);
-         InlineFormDropdown.State state = state(value);
-         int min = Math.min(8, list.size());
+   private static InlineFormDropdown.Geometry geometry(Object screen) throws Exception {
+      Object button = getField(screen, "pokemonButton");
+      if (button != null && options(screen).size() > 1) {
+         int buttonX = intMethod(button, "method_46426");
+         int buttonY = intMethod(button, "method_46427");
+         int buttonWidth = intMethod(button, "method_25368");
+         int buttonHeight = intMethod(button, "method_25364");
+         int panelWidth = (Integer)getField(screen, "leftPanelWidth");
+         int uiLeft = (Integer)getField(screen, "uiLeft");
+         int screenHeight = (Integer)getField(screen, "field_22790");
+         Object textRenderer = getField(screen, "field_22793");
+         List options = options(screen);
+         InlineFormDropdown.State state = state(screen);
+         int rows = Math.min(8, options.size());
          if (state.widestLabelWidth < 0) {
-            int number5 = 0;
+            int widest = 0;
 
-            for (Object value5 : list) {
-               number5 = Math.max(number5, textWidth(value3, optionLabel(value5)) + 64);
+            for (Object option : options) {
+               widest = Math.max(widest, textWidth(textRenderer, optionLabel(option)) + 64);
             }
 
-            state.widestLabelWidth = Math.max(128, number5);
+            state.widestLabelWidth = Math.max(128, widest);
          }
 
-         int min2 = Math.min(field2, state.widestLabelWidth);
-         int max = Math.max(value2, Math.min(intMethod, value2 + field2 - min2));
-         int number3 = number + number2 + 1;
-         int number4 = min * 24;
-         int value4 = number3 + number4 + 4 <= field3 ? number3 : number - number4 - 1;
-         value4 = Math.max(4, Math.min(value4, field3 - number4 - 4));
-         return new InlineFormDropdown.Geometry(max, value4, min2, min);
+         int width = Math.min(panelWidth, state.widestLabelWidth);
+         int x = Math.max(uiLeft, Math.min(buttonX, uiLeft + panelWidth - width));
+         int below = buttonY + buttonHeight + 1;
+         int height = rows * 24;
+         int y = below + height + 4 <= screenHeight ? below : buttonY - height - 1;
+         y = Math.max(4, Math.min(y, screenHeight - height - 4));
+         return new InlineFormDropdown.Geometry(x, y, width, rows);
       } else {
          return null;
       }
    }
 
-   private static boolean inside(InlineFormDropdown.Geometry geometry, double amount, double value) {
-      return amount >= geometry.x && amount < geometry.x + geometry.w && value >= geometry.y && value < geometry.y + geometry.h();
+   private static boolean inside(InlineFormDropdown.Geometry geometry, double x, double y) {
+      return x >= geometry.x && x < geometry.x + geometry.w && y >= geometry.y && y < geometry.y + geometry.h();
    }
 
-   private static boolean insideButton(Object value, double amount, double amount2) throws Exception {
-      int intMethod = intMethod(value, "method_46426");
-      int number = intMethod(value, "method_46427");
-      int intMethod2 = intMethod(value, "method_25368");
-      int number2 = intMethod(value, "method_25364");
-      return amount >= intMethod && amount < intMethod + intMethod2 && amount2 >= number && amount2 < number + number2;
+   private static boolean insideButton(Object button, double mouseX, double mouseY) throws Exception {
+      int x = intMethod(button, "method_46426");
+      int y = intMethod(button, "method_46427");
+      int width = intMethod(button, "method_25368");
+      int height = intMethod(button, "method_25364");
+      return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
    }
 
-   private static int intMethod(Object value, String text) throws Exception {
-      Method publicMethod = publicMethod(value.getClass(), text);
-      return ((Number)publicMethod.invoke(value)).intValue();
+   private static int intMethod(Object target, String name) throws Exception {
+      Method method = publicMethod(target.getClass(), name);
+      return ((Number)method.invoke(target)).intValue();
    }
 
-   private static int textWidth(Object value, String text) {
+   private static int textWidth(Object textRenderer, String text) {
       try {
-         Method publicMethod = publicMethod(value.getClass(), "method_1727", String.class);
-         return ((Number)publicMethod.invoke(value, text)).intValue();
+         Method method = publicMethod(textRenderer.getClass(), "method_1727", String.class);
+         return ((Number)method.invoke(textRenderer, text)).intValue();
       } catch (Throwable error) {
          return text == null ? 0 : text.length() * 6;
       }
    }
 
-   private static String trimToWidth(Object value, String text, int number) {
-      if (textWidth(value, text) <= number) {
+   private static String trimToWidth(Object textRenderer, String text, int maxWidth) {
+      if (textWidth(textRenderer, text) <= maxWidth) {
          return text;
       }
 
-      String text2 = "...";
-      String value2 = text;
+      String ellipsis = "...";
+      String trimmed = text;
 
-      while (!value2.isEmpty() && textWidth(value, value2 + text2) > number) {
-         value2 = value2.substring(0, value2.length() - 1);
+      while (!trimmed.isEmpty() && textWidth(textRenderer, trimmed + ellipsis) > maxWidth) {
+         trimmed = trimmed.substring(0, trimmed.length() - 1);
       }
 
-      return value2 + text2;
+      return trimmed + ellipsis;
    }
 
-   private static void fill(Object value, int number, int number2, int value2, int number3, int value3) throws Exception {
-      Method publicMethod = publicMethod(value.getClass(), "method_25294", int.class, int.class, int.class, int.class, int.class);
-      publicMethod.invoke(value, number, number2, value2, number3, value3);
+   private static void fill(Object context, int x1, int y1, int x2, int y2, int color) throws Exception {
+      Method method = publicMethod(context.getClass(), "method_25294", int.class, int.class, int.class, int.class, int.class);
+      method.invoke(context, x1, y1, x2, y2, color);
    }
 
-   private static void drawText(Object value, Object value2, String text, int number, int number2, int number3) throws Exception {
-      Class type = Class.forName("net.minecraft.class_2561");
-      Object value3 = type.getMethod("method_43470", String.class).invoke(null, text);
-      String text2 = "draw:" + value.getClass().getName() + ":" + value2.getClass().getName() + ":" + value3.getClass().getName();
-      Method method = METHOD_CACHE.get(text2);
+   private static void drawText(Object context, Object textRenderer, String text, int x, int y, int color) throws Exception {
+      Class textClass = Class.forName("net.minecraft.class_2561");
+      Object literal = textClass.getMethod("method_43470", String.class).invoke(null, text);
+      String cacheKey = "draw:" + context.getClass().getName() + ":" + textRenderer.getClass().getName() + ":" + literal.getClass().getName();
+      Method method = METHOD_CACHE.get(cacheKey);
       if (method == null) {
-         for (Method method2 : value.getClass().getMethods()) {
+         for (Method candidate : context.getClass().getMethods()) {
             Class[] types;
-            if (method2.getName().equals("method_27535")
-               && method2.getParameterCount() == 5
-               && (types = method2.getParameterTypes())[0].isAssignableFrom(value2.getClass())
-               && types[1].isAssignableFrom(value3.getClass())
+            if (candidate.getName().equals("method_27535")
+               && candidate.getParameterCount() == 5
+               && (types = candidate.getParameterTypes())[0].isAssignableFrom(textRenderer.getClass())
+               && types[1].isAssignableFrom(literal.getClass())
                && types[2] == int.class
                && types[3] == int.class
                && types[4] == int.class) {
-               method = method2;
-               METHOD_CACHE.put(text2, method);
+               method = candidate;
+               METHOD_CACHE.put(cacheKey, method);
                break;
             }
          }
@@ -426,18 +426,18 @@ public final class InlineFormDropdown {
          throw new NoSuchMethodException("DrawContext.method_27535");
       }
 
-      method.invoke(value, value2, value3, number, number2, number3);
+      method.invoke(context, textRenderer, literal, x, y, color);
    }
 
-   private static void drawTexture(Object value, Object value2, int number, int number2, int number3, int value3) throws Exception {
-      String text = "texture:" + value.getClass().getName() + ":" + value2.getClass().getName();
-      Method method = METHOD_CACHE.get(text);
+   private static void drawTexture(Object context, Object texture, int x, int y, int textureWidth, int textureHeight) throws Exception {
+      String cacheKey = "texture:" + context.getClass().getName() + ":" + texture.getClass().getName();
+      Method method = METHOD_CACHE.get(cacheKey);
       if (method == null) {
-         for (Method method2 : value.getClass().getMethods()) {
-            Class[] parameterTypes = method2.getParameterTypes();
-            if (method2.getName().equals("method_25293") && method2.getParameterCount() == 11 && parameterTypes[0].isAssignableFrom(value2.getClass())) {
-               method = method2;
-               METHOD_CACHE.put(text, method);
+         for (Method candidate : context.getClass().getMethods()) {
+            Class[] parameterTypes = candidate.getParameterTypes();
+            if (candidate.getName().equals("method_25293") && candidate.getParameterCount() == 11 && parameterTypes[0].isAssignableFrom(texture.getClass())) {
+               method = candidate;
+               METHOD_CACHE.put(cacheKey, method);
                break;
             }
          }
@@ -447,84 +447,84 @@ public final class InlineFormDropdown {
          throw new NoSuchMethodException("DrawContext.method_25293");
       }
 
-      method.invoke(value, value2, number, number2, 32, 32, 0.0F, 0.0F, number3, value3, number3, value3);
+      method.invoke(context, texture, x, y, 32, 32, 0.0F, 0.0F, textureWidth, textureHeight, textureWidth, textureHeight);
    }
 
-   private static Object getField(Object value, String text) throws Exception {
-      Field field = findField(value.getClass(), text);
-      return field.get(value);
+   private static Object getField(Object target, String name) throws Exception {
+      Field field = findField(target.getClass(), name);
+      return field.get(target);
    }
 
-   private static void setField(Object value, String text, Object value2) throws Exception {
-      Field field = findField(value.getClass(), text);
-      field.set(value, value2);
+   private static void setField(Object target, String name, Object newValue) throws Exception {
+      Field field = findField(target.getClass(), name);
+      field.set(target, newValue);
    }
 
-   private static Field findField(Class<?> type, String text) throws NoSuchFieldException {
-      String value = type.getName() + "#" + text;
-      Field field = FIELD_CACHE.get(value);
-      if (field != null) {
-         return field;
+   private static Field findField(Class<?> type, String name) throws NoSuchFieldException {
+      String cacheKey = type.getName() + "#" + name;
+      Field cached = FIELD_CACHE.get(cacheKey);
+      if (cached != null) {
+         return cached;
       }
 
-      for (Class type2 = type; type2 != null; type2 = type2.getSuperclass()) {
+      for (Class current = type; current != null; current = current.getSuperclass()) {
          try {
-            Field field2 = type2.getDeclaredField(text);
-            field2.setAccessible(true);
-            FIELD_CACHE.put(value, field2);
-            return field2;
+            Field found = current.getDeclaredField(name);
+            found.setAccessible(true);
+            FIELD_CACHE.put(cacheKey, found);
+            return found;
          } catch (NoSuchFieldException error) {
          }
       }
 
-      throw new NoSuchFieldException(text);
+      throw new NoSuchFieldException(name);
    }
 
-   private static Object invoke(Object value, String text, Object... value2) throws Exception {
-      Method method = findMethod(value.getClass(), text, value2.length);
-      return method.invoke(value, value2);
+   private static Object invoke(Object target, String name, Object... args) throws Exception {
+      Method method = findMethod(target.getClass(), name, args.length);
+      return method.invoke(target, args);
    }
 
-   private static Method findMethod(Class<?> type, String text, int number) throws NoSuchMethodException {
-      String value = "declared:" + type.getName() + "#" + text + "/" + number;
-      Method method = METHOD_CACHE.get(value);
-      if (method != null) {
-         return method;
+   private static Method findMethod(Class<?> type, String name, int parameterCount) throws NoSuchMethodException {
+      String cacheKey = "declared:" + type.getName() + "#" + name + "/" + parameterCount;
+      Method cached = METHOD_CACHE.get(cacheKey);
+      if (cached != null) {
+         return cached;
       }
 
-      for (Class type2 = type; type2 != null; type2 = type2.getSuperclass()) {
-         for (Method method2 : type2.getDeclaredMethods()) {
-            if (method2.getName().equals(text) && method2.getParameterCount() == number) {
-               method2.setAccessible(true);
-               METHOD_CACHE.put(value, method2);
-               return method2;
+      for (Class current = type; current != null; current = current.getSuperclass()) {
+         for (Method candidate : current.getDeclaredMethods()) {
+            if (candidate.getName().equals(name) && candidate.getParameterCount() == parameterCount) {
+               candidate.setAccessible(true);
+               METHOD_CACHE.put(cacheKey, candidate);
+               return candidate;
             }
          }
       }
 
-      throw new NoSuchMethodException(text + "/" + number);
+      throw new NoSuchMethodException(name + "/" + parameterCount);
    }
 
-   private static Method publicMethod(Class<?> type, String text, Class<?>... value) throws NoSuchMethodException {
-      StringBuilder builder = new StringBuilder("public:").append(type.getName()).append('#').append(text);
+   private static Method publicMethod(Class<?> type, String name, Class<?>... parameterTypes) throws NoSuchMethodException {
+      StringBuilder builder = new StringBuilder("public:").append(type.getName()).append('#').append(name);
 
-      for (Class type2 : value) {
-         builder.append('/').append(type2.getName());
+      for (Class parameterType : parameterTypes) {
+         builder.append('/').append(parameterType.getName());
       }
 
-      String text2 = builder.toString();
-      Method method = METHOD_CACHE.get(text2);
-      if (method != null) {
-         return method;
+      String cacheKey = builder.toString();
+      Method cached = METHOD_CACHE.get(cacheKey);
+      if (cached != null) {
+         return cached;
       }
 
-      Method method2 = type.getMethod(text, value);
-      METHOD_CACHE.put(text2, method2);
-      return method2;
+      Method found = type.getMethod(name, parameterTypes);
+      METHOD_CACHE.put(cacheKey, found);
+      return found;
    }
 
-   private static int clamp(int number, int value, int number2) {
-      return Math.max(value, Math.min(number2, number));
+   private static int clamp(int value, int min, int max) {
+      return Math.max(min, Math.min(max, value));
    }
 
    private record Geometry(int x, int y, int w, int rows) {

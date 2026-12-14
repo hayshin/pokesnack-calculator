@@ -10,177 +10,177 @@ public final class FormSpriteKeyResolver {
    private FormSpriteKeyResolver() {
    }
 
-   public static List<String> spriteKeys(SpeciesInfo species, String text, String value) {
-      LinkedHashSet linkedHashSet = new LinkedHashSet();
-      if (text != null && !text.isBlank() && !"__base__".equalsIgnoreCase(text)) {
-         String text2 = species == null ? "" : SpeciesInfo.normalize(species.key());
-         String normalize = SpeciesInfo.normalize(text);
-         String normalize2 = SpeciesInfo.normalize(value);
-         String value2 = normalize + normalize2;
-         switch (text2) {
+   public static List<String> spriteKeys(SpeciesInfo species, String formKey, String formLabel) {
+      LinkedHashSet keys = new LinkedHashSet();
+      if (formKey != null && !formKey.isBlank() && !"__base__".equalsIgnoreCase(formKey)) {
+         String speciesKey = species == null ? "" : SpeciesInfo.normalize(species.key());
+         String normalizedKey = SpeciesInfo.normalize(formKey);
+         String normalizedLabel = SpeciesInfo.normalize(formLabel);
+         String formText = normalizedKey + normalizedLabel;
+         switch (speciesKey) {
             case "pikachu":
-               addIfContains(linkedHashSet, value2, "alolabias", "alolabias");
-               addIfContains(linkedHashSet, value2, "rockstar", "rockstar");
-               addIfContains(linkedHashSet, value2, "popstar", "popstar");
-               addIfContains(linkedHashSet, value2, "phd", "phd");
-               addIfContains(linkedHashSet, value2, "libre", "libre");
-               addIfContains(linkedHashSet, value2, "belle", "belle");
-               addIfContains(linkedHashSet, value2, "cosplay", "cosplay");
+               addIfContains(keys, formText, "alolabias", "alolabias");
+               addIfContains(keys, formText, "rockstar", "rockstar");
+               addIfContains(keys, formText, "popstar", "popstar");
+               addIfContains(keys, formText, "phd", "phd");
+               addIfContains(keys, formText, "libre", "libre");
+               addIfContains(keys, formText, "belle", "belle");
+               addIfContains(keys, formText, "cosplay", "cosplay");
                break;
             case "raichu":
-               addIfContains(linkedHashSet, value2, "alola", "alolan");
+               addIfContains(keys, formText, "alola", "alolan");
                break;
             case "electrode":
-               addIfContains(linkedHashSet, value2, "hisui", "hisuian");
+               addIfContains(keys, formText, "hisui", "hisuian");
                break;
             case "cyndaquil":
             case "quilava":
-               addIfContains(linkedHashSet, value2, "hisuibias", "hisuibias");
+               addIfContains(keys, formText, "hisuibias", "hisuibias");
                break;
             case "pichu":
-               addIfContains(linkedHashSet, value2, "alolabias", "alolabias");
+               addIfContains(keys, formText, "alolabias", "alolabias");
                break;
             case "miltank":
-               addIfContains(linkedHashSet, value2, "brown", "brownmushroom");
-               addIfContains(linkedHashSet, value2, "red", "redmushroom");
+               addIfContains(keys, formText, "brown", "brownmushroom");
+               addIfContains(keys, formText, "red", "redmushroom");
                break;
             case "keldeo":
-               addIfContains(linkedHashSet, value2, "ordinary", "__base__");
-               addIfContains(linkedHashSet, value2, "resolute", "resolute");
+               addIfContains(keys, formText, "ordinary", "__base__");
+               addIfContains(keys, formText, "resolute", "resolute");
                break;
             case "castform":
-               addIfContains(linkedHashSet, value2, "normal", "__base__");
+               addIfContains(keys, formText, "normal", "__base__");
                break;
             case "basculin":
-               addIfContains(linkedHashSet, value2, "red", "redstripe");
-               addIfContains(linkedHashSet, value2, "blue", "bluestripe");
-               addIfContains(linkedHashSet, value2, "white", "whitestripe");
+               addIfContains(keys, formText, "red", "redstripe");
+               addIfContains(keys, formText, "blue", "bluestripe");
+               addIfContains(keys, formText, "white", "whitestripe");
                break;
             case "cherrim":
-               addIfContains(linkedHashSet, value2, "overcast", "__base__");
-               addIfContains(linkedHashSet, value2, "sunshine", "sunshine");
+               addIfContains(keys, formText, "overcast", "__base__");
+               addIfContains(keys, formText, "sunshine", "sunshine");
                break;
             case "tauros":
-               addIfContains(linkedHashSet, value2, "kanto", "__base__");
-               addIfContains(linkedHashSet, value2, "combat", "combat");
-               addIfContains(linkedHashSet, value2, "blaze", "blaze");
-               addIfContains(linkedHashSet, value2, "aqua", "aqua");
+               addIfContains(keys, formText, "kanto", "__base__");
+               addIfContains(keys, formText, "combat", "combat");
+               addIfContains(keys, formText, "blaze", "blaze");
+               addIfContains(keys, formText, "aqua", "aqua");
                break;
             case "sinistea":
             case "polteageist":
-               addIfContains(linkedHashSet, value2, "phony", "__base__");
-               addIfContains(linkedHashSet, value2, "antique", "antique");
+               addIfContains(keys, formText, "phony", "__base__");
+               addIfContains(keys, formText, "antique", "antique");
                break;
             case "indeedee":
-               addIfContains(linkedHashSet, value2, "female", "female");
-               addIfContains(linkedHashSet, value2, "male", "male");
+               addIfContains(keys, formText, "female", "female");
+               addIfContains(keys, formText, "male", "male");
                break;
             case "poltchageist":
-               addIfContains(linkedHashSet, value2, "counterfeit", "__base__");
-               addIfContains(linkedHashSet, value2, "artisan", "artisan");
+               addIfContains(keys, formText, "counterfeit", "__base__");
+               addIfContains(keys, formText, "artisan", "artisan");
                break;
             case "sinistcha":
-               addIfContains(linkedHashSet, value2, "unremarkable", "__base__");
-               addIfContains(linkedHashSet, value2, "masterpiece", "masterpiece");
+               addIfContains(keys, formText, "unremarkable", "__base__");
+               addIfContains(keys, formText, "masterpiece", "masterpiece");
                break;
             case "maushold":
-               addIfContains(linkedHashSet, value2, "three", "__base__");
-               addIfContains(linkedHashSet, value2, "four", "four");
+               addIfContains(keys, formText, "three", "__base__");
+               addIfContains(keys, formText, "four", "four");
                break;
             case "minior":
-               if (value2.contains("meteor") && !value2.contains("core")) {
-                  linkedHashSet.add("__base__");
+               if (formText.contains("meteor") && !formText.contains("core")) {
+                  keys.add("__base__");
                }
 
-               for (String text3 : List.of("red", "orange", "yellow", "green", "blue", "indigo", "violet")) {
-                  if (value2.contains(text3)) {
-                     linkedHashSet.add(text3);
+               for (String color : List.of("red", "orange", "yellow", "green", "blue", "indigo", "violet")) {
+                  if (formText.contains(color)) {
+                     keys.add(color);
                   }
                }
                break;
             case "magikarp":
-               addMagikarpKey(linkedHashSet, normalize2);
+               addMagikarpKey(keys, normalizedLabel);
                break;
             case "whiscash":
-               addIfContains(linkedHashSet, value2, "nero", "nero");
+               addIfContains(keys, formText, "nero", "nero");
                break;
             case "wooper":
-               addIfContains(linkedHashSet, value2, "heart", "heart");
+               addIfContains(keys, formText, "heart", "heart");
          }
 
-         if (!normalize2.isBlank()) {
-            linkedHashSet.add(normalize2);
-            addGenericLabelAliases(linkedHashSet, normalize2);
+         if (!normalizedLabel.isBlank()) {
+            keys.add(normalizedLabel);
+            addGenericLabelAliases(keys, normalizedLabel);
          }
 
-         addRegionalAliases(linkedHashSet, normalize2);
-         return new ArrayList<>(linkedHashSet);
+         addRegionalAliases(keys, normalizedLabel);
+         return new ArrayList<>(keys);
       } else {
-         linkedHashSet.add("__base__");
-         return List.copyOf(linkedHashSet);
+         keys.add("__base__");
+         return List.copyOf(keys);
       }
    }
 
-   private static void addGenericLabelAliases(Set<String> texts, String text) {
-      for (String value : List.of("form", "pattern", "style", "cloak", "breed", "flower", "sea", "core", "plumage", "size", "mode", "trim", "color", "colour")) {
-         if (text.endsWith(value) && text.length() > value.length()) {
-            texts.add(text.substring(0, text.length() - value.length()));
+   private static void addGenericLabelAliases(Set<String> keys, String label) {
+      for (String suffix : List.of("form", "pattern", "style", "cloak", "breed", "flower", "sea", "core", "plumage", "size", "mode", "trim", "color", "colour")) {
+         if (label.endsWith(suffix) && label.length() > suffix.length()) {
+            keys.add(label.substring(0, label.length() - suffix.length()));
          }
       }
    }
 
-   private static void addMagikarpKey(Set<String> texts, String text) {
-      switch (text) {
+   private static void addMagikarpKey(Set<String> keys, String label) {
+      switch (label) {
          case "calicoorangewhite":
-            texts.add("calico1");
+            keys.add("calico1");
             break;
          case "calicoorangewhiteblack":
-            texts.add("calico2");
+            keys.add("calico2");
             break;
          case "calicowhiteorange":
-            texts.add("calico3");
+            keys.add("calico3");
             break;
          case "calicoorangegold":
-            texts.add("calico4");
+            keys.add("calico4");
             break;
          case "orangetwotone":
-            texts.add("twotone");
+            keys.add("twotone");
             break;
          case "orangeorca":
-            texts.add("orca");
+            keys.add("orca");
             break;
          case "orangedapples":
-            texts.add("dapples");
+            keys.add("dapples");
       }
    }
 
-   private static void addRegionalAliases(Set<String> texts, String text) {
-      switch (text) {
+   private static void addRegionalAliases(Set<String> keys, String label) {
+      switch (label) {
          case "alola":
          case "alolan":
-            texts.add("alolan");
-            texts.add("alola");
+            keys.add("alolan");
+            keys.add("alola");
             break;
          case "hisui":
          case "hisuian":
-            texts.add("hisuian");
-            texts.add("hisui");
+            keys.add("hisuian");
+            keys.add("hisui");
             break;
          case "galar":
          case "galarian":
-            texts.add("galarian");
-            texts.add("galar");
+            keys.add("galarian");
+            keys.add("galar");
             break;
          case "paldea":
          case "paldean":
-            texts.add("paldean");
-            texts.add("paldea");
+            keys.add("paldean");
+            keys.add("paldea");
       }
    }
 
-   private static void addIfContains(Set<String> texts, String text, String value, String text2) {
-      if (text.contains(value)) {
-         texts.add(text2);
+   private static void addIfContains(Set<String> keys, String formText, String needle, String key) {
+      if (formText.contains(needle)) {
+         keys.add(key);
       }
    }
 }

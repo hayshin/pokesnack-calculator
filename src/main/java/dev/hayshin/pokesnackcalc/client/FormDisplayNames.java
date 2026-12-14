@@ -7,8 +7,8 @@ public final class FormDisplayNames {
    }
 
    public static String baseFormLabel(SpeciesInfo species) {
-      String text = species == null ? "" : SpeciesInfo.normalize(species.key());
-      switch (text) {
+      String speciesKey = species == null ? "" : SpeciesInfo.normalize(species.key());
+      switch (speciesKey) {
          case "castform":
             return "Normal";
          case "magikarp":
@@ -17,36 +17,36 @@ public final class FormDisplayNames {
          case "whiscash":
             return "Regular";
          default:
-            int number = species == null ? Integer.MAX_VALUE : species.nationalPokedexNumber();
-            if (number <= 151) {
+            int dex = species == null ? Integer.MAX_VALUE : species.nationalPokedexNumber();
+            if (dex <= 151) {
                return "Kantonian";
-            } else if (number <= 251) {
+            } else if (dex <= 251) {
                return "Johtonian";
-            } else if (number <= 386) {
+            } else if (dex <= 386) {
                return "Hoennian";
-            } else if (number <= 493) {
+            } else if (dex <= 493) {
                return "Sinnohan";
-            } else if (number <= 649) {
+            } else if (dex <= 649) {
                return "Unovan";
-            } else if (number <= 721) {
+            } else if (dex <= 721) {
                return "Kalosian";
-            } else if (number <= 809) {
+            } else if (dex <= 809) {
                return "Alolan";
-            } else if (number >= 899 && number <= 905) {
+            } else if (dex >= 899 && dex <= 905) {
                return "Hisuian";
-            } else if (number <= 905) {
+            } else if (dex <= 905) {
                return "Galarian";
             } else {
-               return number <= 1025 ? "Paldean" : "Original";
+               return dex <= 1025 ? "Paldean" : "Original";
             }
       }
    }
 
-   public static String formLabel(String text) {
-      if (text != null && !text.isBlank()) {
-         String value = SpeciesInfo.normalize(text).replace("form", "");
+   public static String formLabel(String label) {
+      if (label != null && !label.isBlank()) {
+         String region = SpeciesInfo.normalize(label).replace("form", "");
 
-         return switch (value) {
+         return switch (region) {
             case "kanto", "kantonian" -> "Kantonian";
             case "johto", "johtonian" -> "Johtonian";
             case "hoenn", "hoennian" -> "Hoennian";
@@ -57,269 +57,269 @@ public final class FormDisplayNames {
             case "galar", "galarian" -> "Galarian";
             case "hisui", "hisuian" -> "Hisuian";
             case "paldea", "paldean" -> "Paldean";
-            default -> text;
+            default -> label;
          };
       } else {
-         return text;
+         return label;
       }
    }
 
-   public static String dropdownLabel(String text) {
-      return text == null ? "" : text.replaceFirst("(?i)\\s+form\\s*$", "").trim();
+   public static String dropdownLabel(String label) {
+      return label == null ? "" : label.replaceFirst("(?i)\\s+form\\s*$", "").trim();
    }
 
-   public static String formLabel(SpeciesInfo species, String text, String value) {
-      String text2 = species == null ? "" : SpeciesInfo.normalize(species.key());
-      String normalize = SpeciesInfo.normalize(text);
-      String normalize2 = SpeciesInfo.normalize(value);
-      String value2 = normalize + normalize2;
-      if ("pikachu".equals(text2) && value2.contains("cosplay")) {
-         if (value2.contains("rockstar")) {
+   public static String formLabel(SpeciesInfo species, String formKey, String formLabel) {
+      String speciesKey = species == null ? "" : SpeciesInfo.normalize(species.key());
+      String normalizedKey = SpeciesInfo.normalize(formKey);
+      String normalizedLabel = SpeciesInfo.normalize(formLabel);
+      String formText = normalizedKey + normalizedLabel;
+      if ("pikachu".equals(speciesKey) && formText.contains("cosplay")) {
+         if (formText.contains("rockstar")) {
             return "Rock Star";
-         } else if (value2.contains("popstar")) {
+         } else if (formText.contains("popstar")) {
             return "Pop Star";
-         } else if (value2.contains("phd")) {
+         } else if (formText.contains("phd")) {
             return "PhD";
-         } else if (value2.contains("libre")) {
+         } else if (formText.contains("libre")) {
             return "Libre";
          } else {
-            return value2.contains("belle") ? "Belle" : "Cosplay";
+            return formText.contains("belle") ? "Belle" : "Cosplay";
          }
       } else {
-         if ("indeedee".equals(text2)) {
-            if (value2.contains("female")) {
+         if ("indeedee".equals(speciesKey)) {
+            if (formText.contains("female")) {
                return "Female";
             }
 
-            if (value2.contains("male")) {
+            if (formText.contains("male")) {
                return "Male";
             }
          }
 
-         if ("maushold".equals(text2)) {
-            if (value2.contains("three")) {
+         if ("maushold".equals(speciesKey)) {
+            if (formText.contains("three")) {
                return "Family of Three";
             }
 
-            if (value2.contains("four")) {
+            if (formText.contains("four")) {
                return "Family of Four";
             }
          }
 
-         if ("tympole".equals(text2) && value2.contains("paldea")) {
+         if ("tympole".equals(speciesKey) && formText.contains("paldea")) {
             return "Paldean";
          }
 
-         if ("whiscash".equals(text2) && value2.contains("nero")) {
+         if ("whiscash".equals(speciesKey) && formText.contains("nero")) {
             return "Nero";
          }
 
-         if ("wooper".equals(text2) && value2.contains("heart")) {
+         if ("wooper".equals(speciesKey) && formText.contains("heart")) {
             return "Heart";
          }
 
-         if ("basculin".equals(text2)) {
-            if (value2.contains("red")) {
+         if ("basculin".equals(speciesKey)) {
+            if (formText.contains("red")) {
                return "Red-Striped Form";
             }
 
-            if (value2.contains("blue")) {
+            if (formText.contains("blue")) {
                return "Blue-Striped Form";
             }
 
-            if (value2.contains("white")) {
+            if (formText.contains("white")) {
                return "White-Striped Form";
             }
          }
 
-         if ("burmy".equals(text2) || "wormadam".equals(text2)) {
-            if (value2.contains("plant")) {
+         if ("burmy".equals(speciesKey) || "wormadam".equals(speciesKey)) {
+            if (formText.contains("plant")) {
                return "Plant Cloak";
             }
 
-            if (value2.contains("sandy")) {
+            if (formText.contains("sandy")) {
                return "Sandy Cloak";
             }
 
-            if (value2.contains("trash")) {
+            if (formText.contains("trash")) {
                return "Trash Cloak";
             }
          }
 
-         if ("cherrim".equals(text2)) {
-            if (value2.contains("overcast")) {
+         if ("cherrim".equals(speciesKey)) {
+            if (formText.contains("overcast")) {
                return "Overcast Form";
             }
 
-            if (value2.contains("sunshine")) {
+            if (formText.contains("sunshine")) {
                return "Sunshine Form";
             }
          }
 
-         if ("castform".equals(text2)) {
-            if (value2.contains("rainy")) {
+         if ("castform".equals(speciesKey)) {
+            if (formText.contains("rainy")) {
                return "Rainy Form";
             }
 
-            if (value2.contains("snowy")) {
+            if (formText.contains("snowy")) {
                return "Snowy Form";
             }
 
-            if (value2.contains("sunny")) {
+            if (formText.contains("sunny")) {
                return "Sunny Form";
             }
          }
 
-         if ("dudunsparce".equals(text2)) {
-            if (value2.contains("three")) {
+         if ("dudunsparce".equals(speciesKey)) {
+            if (formText.contains("three")) {
                return "Three-Segment Form";
             }
 
-            if (value2.contains("two")) {
+            if (formText.contains("two")) {
                return "Two-Segment Form";
             }
          }
 
-         if ("flabebe".equals(text2) || "floette".equals(text2) || "florges".equals(text2)) {
-            if (value2.contains("eternal")) {
+         if ("flabebe".equals(speciesKey) || "floette".equals(speciesKey) || "florges".equals(speciesKey)) {
+            if (formText.contains("eternal")) {
                return "Eternal Flower";
             }
 
-            for (String text3 : new String[]{"red", "orange", "yellow", "blue", "white"}) {
-               if (value2.contains(text3)) {
-                  return Character.toUpperCase(text3.charAt(0)) + text3.substring(1) + " Flower";
+            for (String color : new String[]{"red", "orange", "yellow", "blue", "white"}) {
+               if (formText.contains(color)) {
+                  return Character.toUpperCase(color.charAt(0)) + color.substring(1) + " Flower";
                }
             }
          }
 
-         if ("shellos".equals(text2) || "gastrodon".equals(text2)) {
-            if (value2.contains("east")) {
+         if ("shellos".equals(speciesKey) || "gastrodon".equals(speciesKey)) {
+            if (formText.contains("east")) {
                return "East Sea";
             }
 
-            if (value2.contains("west")) {
+            if (formText.contains("west")) {
                return "West Sea";
             }
          }
 
-         if ("gimmighoul".equals(text2)) {
-            if (value2.contains("chest")) {
+         if ("gimmighoul".equals(speciesKey)) {
+            if (formText.contains("chest")) {
                return "Chest Form";
             }
 
-            if (value2.contains("roaming")) {
+            if (formText.contains("roaming")) {
                return "Roaming Form";
             }
          }
 
-         if ("keldeo".equals(text2)) {
-            if (value2.contains("ordinary")) {
+         if ("keldeo".equals(speciesKey)) {
+            if (formText.contains("ordinary")) {
                return "Ordinary Form";
             }
 
-            if (value2.contains("resolute")) {
+            if (formText.contains("resolute")) {
                return "Resolute Form";
             }
          }
 
-         if ("lycanroc".equals(text2)) {
-            if (value2.contains("midday")) {
+         if ("lycanroc".equals(speciesKey)) {
+            if (formText.contains("midday")) {
                return "Midday Form";
             }
 
-            if (value2.contains("midnight")) {
+            if (formText.contains("midnight")) {
                return "Midnight Form";
             }
 
-            if (value2.contains("dusk")) {
+            if (formText.contains("dusk")) {
                return "Dusk Form";
             }
          }
 
-         if ("magearna".equals(text2) && value2.contains("original")) {
+         if ("magearna".equals(speciesKey) && formText.contains("original")) {
             return "Original Color";
          }
 
-         if ("minior".equals(text2)) {
-            if (value2.contains("meteor") && !value2.contains("core")) {
+         if ("minior".equals(speciesKey)) {
+            if (formText.contains("meteor") && !formText.contains("core")) {
                return "Meteor Form";
             }
 
-            for (String text3 : new String[]{"red", "orange", "yellow", "green", "blue", "indigo", "violet"}) {
-               if (value2.contains(text3)) {
-                  return Character.toUpperCase(text3.charAt(0)) + text3.substring(1) + " Core";
+            for (String color : new String[]{"red", "orange", "yellow", "green", "blue", "indigo", "violet"}) {
+               if (formText.contains(color)) {
+                  return Character.toUpperCase(color.charAt(0)) + color.substring(1) + " Core";
                }
             }
          }
 
-         if ("oricorio".equals(text2)) {
-            if (value2.contains("baile")) {
+         if ("oricorio".equals(speciesKey)) {
+            if (formText.contains("baile")) {
                return "Baile Style";
             }
 
-            if (value2.contains("pompom")) {
+            if (formText.contains("pompom")) {
                return "Pom-Pom Style";
             }
 
-            if (value2.contains("pau")) {
+            if (formText.contains("pau")) {
                return "Pa'u Style";
             }
 
-            if (value2.contains("sensu")) {
+            if (formText.contains("sensu")) {
                return "Sensu Style";
             }
          }
 
-         if ("sinistea".equals(text2) || "polteageist".equals(text2)) {
-            if (value2.contains("phony")) {
+         if ("sinistea".equals(speciesKey) || "polteageist".equals(speciesKey)) {
+            if (formText.contains("phony")) {
                return "Phony Form";
             }
 
-            if (value2.contains("antique")) {
+            if (formText.contains("antique")) {
                return "Antique Form";
             }
          }
 
-         if ("poltchageist".equals(text2)) {
-            if (value2.contains("counterfeit")) {
+         if ("poltchageist".equals(speciesKey)) {
+            if (formText.contains("counterfeit")) {
                return "Counterfeit Form";
             }
 
-            if (value2.contains("artisan")) {
+            if (formText.contains("artisan")) {
                return "Artisan Form";
             }
          }
 
-         if ("sinistcha".equals(text2)) {
-            if (value2.contains("unremarkable")) {
+         if ("sinistcha".equals(speciesKey)) {
+            if (formText.contains("unremarkable")) {
                return "Unremarkable Form";
             }
 
-            if (value2.contains("masterpiece")) {
+            if (formText.contains("masterpiece")) {
                return "Masterpiece Form";
             }
          }
 
-         if ("tauros".equals(text2) && value2.contains("paldea")) {
-            if (value2.contains("combat")) {
+         if ("tauros".equals(speciesKey) && formText.contains("paldea")) {
+            if (formText.contains("combat")) {
                return "Paldean Combat Breed";
             }
 
-            if (value2.contains("blaze")) {
+            if (formText.contains("blaze")) {
                return "Paldean Blaze Breed";
             }
 
-            if (value2.contains("aqua")) {
+            if (formText.contains("aqua")) {
                return "Paldean Aqua Breed";
             }
          }
 
-         if ("ursaluna".equals(text2) && value2.contains("bloodmoon")) {
+         if ("ursaluna".equals(speciesKey) && formText.contains("bloodmoon")) {
             return "Bloodmoon Form";
-         } else if ("vivillon".equals(text2) && !normalize2.isBlank()) {
-            return value.endsWith(" Pattern") ? value : value + " Pattern";
+         } else if ("vivillon".equals(speciesKey) && !normalizedLabel.isBlank()) {
+            return formLabel.endsWith(" Pattern") ? formLabel : formLabel + " Pattern";
          } else {
-            return formLabel(value);
+            return formLabel(formLabel);
          }
       }
    }

@@ -47,7 +47,6 @@ public final class DiskCacheStore {
    }
 
    public static DataIndex currentIndex() {
-      Class<DataIndex> type = DataIndex.class;
       synchronized (DataIndex.class) {
          DataIndex reflectedInstance = reflectedInstance();
          if (reflectedInstance != null) {
@@ -56,27 +55,26 @@ public final class DiskCacheStore {
          }
 
          long startNanos = System.nanoTime();
-         DataIndex tryLoad = tryLoad();
-         String text = "disk";
-         if (tryLoad == null) {
-            text = "source-scan";
-            tryLoad = scanSources();
-            save(tryLoad);
+         DataIndex index = tryLoad();
+         String source = "disk";
+         if (index == null) {
+            source = "source-scan";
+            index = scanSources();
+            save(index);
          }
 
-         setReflectedInstance(tryLoad);
-         SessionDiagnostics.indexReady(text, tryLoad, System.nanoTime() - startNanos);
-         return tryLoad;
+         setReflectedInstance(index);
+         SessionDiagnostics.indexReady(source, index, System.nanoTime() - startNanos);
+         return index;
       }
    }
 
    public static void reloadIndex() {
-      Class<DataIndex> type = DataIndex.class;
       synchronized (DataIndex.class) {
          long startNanos = System.nanoTime();
-         DataIndex scanSources = scanSources();
-         setReflectedInstance(scanSources);
-         save(scanSources);
+         DataIndex index = scanSources();
+         setReflectedInstance(index);
+         save(index);
          invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BiomeCatalog", "clearCache");
          invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "clearCache");
          invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "clearPreparedIndex");
@@ -85,7 +83,7 @@ public final class DiskCacheStore {
          dev.hayshin.pokesnackcalc.data.SnackConfig.install(null);
          invokeStaticNoArgs("dev.hayshin.pokesnackcalc.client.MinimapSpriteResolver", "invalidate");
          clearStaticMap("dev.hayshin.pokesnackcalc.client.PokemonIconFactory", "CACHE");
-         SessionDiagnostics.reload(scanSources, System.nanoTime() - startNanos);
+         SessionDiagnostics.reload(index, System.nanoTime() - startNanos);
       }
    }
 
@@ -157,18 +155,18 @@ public final class DiskCacheStore {
                Files.createDirectories(cacheDirectory);
                Map speciesDocument = speciesDocument(index);
                Map spawnsDocument = spawnsDocument(index);
-               LinkedHashMap map = new LinkedHashMap();
-               map.put("schema", SCHEMA);
-               map.put("pokesnackCalculatorVersion", CACHE_VERSION);
-               map.put("createdUtc", Instant.now().toString());
-               map.put("sourceFingerprint", sourceFingerprint());
-               map.put("speciesCount", index.uniqueSpecies().size());
-               map.put("spawnEntryCount", index.spawns().size());
-               map.put("spawnRuleFileCount", index.spawnRuleFileCount());
-               map.put("scope", "global client cache shared by all worlds and servers");
+               LinkedHashMap metadata = new LinkedHashMap();
+               metadata.put("schema", SCHEMA);
+               metadata.put("pokesnackCalculatorVersion", CACHE_VERSION);
+               metadata.put("createdUtc", Instant.now().toString());
+               metadata.put("sourceFingerprint", sourceFingerprint());
+               metadata.put("speciesCount", index.uniqueSpecies().size());
+               metadata.put("spawnEntryCount", index.spawns().size());
+               metadata.put("spawnRuleFileCount", index.spawnRuleFileCount());
+               metadata.put("scope", "global client cache shared by all worlds and servers");
                atomicWrite(cacheDirectory.resolve("species.json"), prettyJson(speciesDocument));
                atomicWrite(cacheDirectory.resolve("spawns.json"), prettyJson(spawnsDocument));
-               atomicWrite(cacheDirectory.resolve("metadata.json"), prettyJson(map));
+               atomicWrite(cacheDirectory.resolve("metadata.json"), prettyJson(metadata));
                atomicWrite(cacheDirectory.resolve("warnings.txt"), String.join(System.lineSeparator(), index.warnings()) + System.lineSeparator());
                atomicWrite(cacheDirectory.resolve("README.txt"), readmeText());
                Files.deleteIfExists(cacheDirectory.resolve("cache-load-error.txt"));
@@ -229,116 +227,116 @@ public final class DiskCacheStore {
 
    private static DataIndex readIndex() throws Exception {
       Path cacheDirectory = cacheDirectory();
-      Object json = parseJson(Files.readString(cacheDirectory.resolve("species.json"), StandardCharsets.UTF_8), Map.class);
-      Object value = parseJson(Files.readString(cacheDirectory.resolve("spawns.json"), StandardCharsets.UTF_8), Map.class);
-      Object json2 = parseJson(Files.readString(cacheDirectory.resolve("metadata.json"), StandardCharsets.UTF_8), Map.class);
-      if (json instanceof Map map && value instanceof Map map2) {
+      Object speciesJson = parseJson(Files.readString(cacheDirectory.resolve("species.json"), StandardCharsets.UTF_8), Map.class);
+      Object spawnsJson = parseJson(Files.readString(cacheDirectory.resolve("spawns.json"), StandardCharsets.UTF_8), Map.class);
+      Object metadataJson = parseJson(Files.readString(cacheDirectory.resolve("metadata.json"), StandardCharsets.UTF_8), Map.class);
+      if (speciesJson instanceof Map speciesRoot && spawnsJson instanceof Map spawnsRoot) {
          DataIndex index = new DataIndex();
-         Field field = DataIndex.class.getDeclaredField("species");
-         Field field2 = DataIndex.class.getDeclaredField("spawns");
-         Field value2 = DataIndex.class.getDeclaredField("warnings");
-         Field field3 = DataIndex.class.getDeclaredField("spawnRuleFileCount");
-         field.setAccessible(true);
-         field2.setAccessible(true);
-         value2.setAccessible(true);
-         field3.setAccessible(true);
-         Map map3 = (Map)field.get(index);
-         List list = (List)field2.get(index);
-         List list2 = (List)value2.get(index);
-         if (!(map.get("species") instanceof List list3)) {
+         Field speciesField = DataIndex.class.getDeclaredField("species");
+         Field spawnsField = DataIndex.class.getDeclaredField("spawns");
+         Field warningsField = DataIndex.class.getDeclaredField("warnings");
+         Field ruleFileCountField = DataIndex.class.getDeclaredField("spawnRuleFileCount");
+         speciesField.setAccessible(true);
+         spawnsField.setAccessible(true);
+         warningsField.setAccessible(true);
+         ruleFileCountField.setAccessible(true);
+         Map speciesByKey = (Map)speciesField.get(index);
+         List spawns = (List)spawnsField.get(index);
+         List warnings = (List)warningsField.get(index);
+         if (!(speciesRoot.get("species") instanceof List speciesArray)) {
             throw new IOException("species.json has no species array");
          } else {
-            for (Object value4 : list3) {
-               if (value4 instanceof Map map4) {
-                  String stringValue = stringValue(map4.get("key"));
-                  if (!stringValue.isBlank()) {
-                     SpeciesInfo species = new SpeciesInfo(stringValue, stringValue(map4.get("displayName")));
-                     species.setNationalPokedexNumber(intValue(map4.get("nationalPokedexNumber"), Integer.MAX_VALUE));
-                     species.setResourceId(nullableString(map4.get("resourceId")));
-                     species.setPrimaryType(nullableString(map4.get("primaryType")));
-                     species.setSecondaryType(nullableString(map4.get("secondaryType")));
-                     species.setEggGroups(stringList(map4.get("eggGroups")));
-                     species.setEvYield(intMap(map4.get("evYield")));
-                     species.setBaseAspects(stringList(map4.get("baseAspects")));
-                     species.setHitbox(doubleValue(map4.get("hitboxWidth"), 1.0), doubleValue(map4.get("hitboxHeight"), 1.0));
-                     species.setBaseScale(doubleValue(map4.get("baseScale"), 1.0));
-                     Object value5 = map4.get("forms");
-                     if (value5 instanceof List) {
-                        for (Object value6 : (List)value5) {
-                           if (value6 instanceof Map map5) {
+            for (Object speciesElement : speciesArray) {
+               if (speciesElement instanceof Map speciesObject) {
+                  String key = stringValue(speciesObject.get("key"));
+                  if (!key.isBlank()) {
+                     SpeciesInfo species = new SpeciesInfo(key, stringValue(speciesObject.get("displayName")));
+                     species.setNationalPokedexNumber(intValue(speciesObject.get("nationalPokedexNumber"), Integer.MAX_VALUE));
+                     species.setResourceId(nullableString(speciesObject.get("resourceId")));
+                     species.setPrimaryType(nullableString(speciesObject.get("primaryType")));
+                     species.setSecondaryType(nullableString(speciesObject.get("secondaryType")));
+                     species.setEggGroups(stringList(speciesObject.get("eggGroups")));
+                     species.setEvYield(intMap(speciesObject.get("evYield")));
+                     species.setBaseAspects(stringList(speciesObject.get("baseAspects")));
+                     species.setHitbox(doubleValue(speciesObject.get("hitboxWidth"), 1.0), doubleValue(speciesObject.get("hitboxHeight"), 1.0));
+                     species.setBaseScale(doubleValue(speciesObject.get("baseScale"), 1.0));
+                     Object forms = speciesObject.get("forms");
+                     if (forms instanceof List) {
+                        for (Object formElement : (List)forms) {
+                           if (formElement instanceof Map formObject) {
                               species.addForm(
                                  new SpeciesInfo.FormInfo(
-                                    stringValue(map5.get("name")),
-                                    stringList(map5.get("aspects")),
-                                    nullableString(map5.get("primaryType")),
-                                    nullableString(map5.get("secondaryType")),
-                                    stringList(map5.get("eggGroups")),
-                                    intMap(map5.get("evYield"))
+                                    stringValue(formObject.get("name")),
+                                    stringList(formObject.get("aspects")),
+                                    nullableString(formObject.get("primaryType")),
+                                    nullableString(formObject.get("secondaryType")),
+                                    stringList(formObject.get("eggGroups")),
+                                    intMap(formObject.get("evYield"))
                                  )
                               );
                            }
                         }
                      }
 
-                     map3.put(stringValue, species);
+                     speciesByKey.put(key, species);
 
-                     for (String text : stringList(map4.get("aliases"))) {
-                        if (!text.isBlank()) {
-                           map3.put(text, species);
+                     for (String alias : stringList(speciesObject.get("aliases"))) {
+                        if (!alias.isBlank()) {
+                           speciesByKey.put(alias, species);
                         }
                      }
                   }
                }
             }
 
-            if (!(map2.get("spawns") instanceof List value3)) {
+            if (!(spawnsRoot.get("spawns") instanceof List spawnArray)) {
                throw new IOException("spawns.json has no spawns array");
             } else {
-               for (Object value4 : value3) {
-                  if (value4 instanceof Map map5) {
-                     ArrayList arrayList = new ArrayList();
-                     Object value5 = map5.get("weightMultipliers");
-                     if (value5 instanceof List) {
-                        for (Object value6 : (List)value5) {
-                           if (value6 instanceof Map map6) {
-                              arrayList.add(
+               for (Object spawnElement : spawnArray) {
+                  if (spawnElement instanceof Map spawnObject) {
+                     ArrayList multipliers = new ArrayList();
+                     Object multiplierArray = spawnObject.get("weightMultipliers");
+                     if (multiplierArray instanceof List) {
+                        for (Object multiplierElement : (List)multiplierArray) {
+                           if (multiplierElement instanceof Map multiplierObject) {
+                              multipliers.add(
                                  new SpawnEntry.WeightMultiplier(
-                                    doubleValue(map6.get("multiplier"), 1.0),
-                                    conditionsFrom(map6.get("conditions")),
-                                    conditionsFrom(map6.get("antiConditions"))
+                                    doubleValue(multiplierObject.get("multiplier"), 1.0),
+                                    conditionsFrom(multiplierObject.get("conditions")),
+                                    conditionsFrom(multiplierObject.get("antiConditions"))
                                  )
                               );
                            }
                         }
                      }
 
-                     list.add(
+                     spawns.add(
                         new SpawnEntry(
-                           stringValue(map5.get("id")),
-                           stringValue(map5.get("pokemon")),
-                           stringValue(map5.get("speciesKey")),
-                           nullableString(map5.get("context")),
-                           stringValue(map5.get("bucket")),
-                           doubleValue(map5.get("weight"), 1.0),
-                           conditionsFrom(map5.get("conditions")),
-                           conditionsFrom(map5.get("antiConditions")),
-                           arrayList
+                           stringValue(spawnObject.get("id")),
+                           stringValue(spawnObject.get("pokemon")),
+                           stringValue(spawnObject.get("speciesKey")),
+                           nullableString(spawnObject.get("context")),
+                           stringValue(spawnObject.get("bucket")),
+                           doubleValue(spawnObject.get("weight"), 1.0),
+                           conditionsFrom(spawnObject.get("conditions")),
+                           conditionsFrom(spawnObject.get("antiConditions")),
+                           multipliers
                         )
                      );
                   }
                }
 
-               Path path = cacheDirectory.resolve("warnings.txt");
-               if (Files.isRegularFile(path)) {
-                  for (String text : Files.readAllLines(path, StandardCharsets.UTF_8)) {
-                     if (!text.isBlank()) {
-                        list2.add(text);
+               Path warningsPath = cacheDirectory.resolve("warnings.txt");
+               if (Files.isRegularFile(warningsPath)) {
+                  for (String warning : Files.readAllLines(warningsPath, StandardCharsets.UTF_8)) {
+                     if (!warning.isBlank()) {
+                        warnings.add(warning);
                      }
                   }
                }
 
-               if (json2 instanceof Map map4) {
-                  field3.setInt(index, intValue(map4.get("spawnRuleFileCount"), 0));
+               if (metadataJson instanceof Map metadata) {
+                  ruleFileCountField.setInt(index, intValue(metadata.get("spawnRuleFileCount"), 0));
                }
 
                return index;
@@ -350,96 +348,96 @@ public final class DiskCacheStore {
    }
 
    private static Map<String, Object> speciesDocument(DataIndex index) throws Exception {
-      IdentityHashMap<SpeciesInfo, List<String>> identityHashMap = new IdentityHashMap<>();
+      IdentityHashMap<SpeciesInfo, List<String>> aliasesBySpecies = new IdentityHashMap<>();
 
       for (Entry<String, SpeciesInfo> entry : index.species().entrySet()) {
-         identityHashMap.computeIfAbsent(entry.getValue(), item -> new ArrayList<>()).add(entry.getKey());
+         aliasesBySpecies.computeIfAbsent(entry.getValue(), item -> new ArrayList<>()).add(entry.getKey());
       }
 
-      ArrayList arrayList = new ArrayList();
+      ArrayList speciesArray = new ArrayList();
 
       for (SpeciesInfo species : index.uniqueSpecies()) {
-         LinkedHashMap value = new LinkedHashMap();
-         value.put("key", species.key());
-         value.put("displayName", species.displayName());
-         value.put("nationalPokedexNumber", species.nationalPokedexNumber());
-         value.put("resourceId", species.resourceId());
-         value.put("primaryType", species.primaryType());
-         value.put("secondaryType", species.secondaryType());
-         value.put("eggGroups", species.eggGroups());
-         value.put("evYield", species.evYield());
-         value.put("baseAspects", species.baseAspects());
-         value.put("hitboxWidth", species.hitboxWidth());
-         value.put("hitboxHeight", species.hitboxHeight());
-         value.put("baseScale", species.baseScale());
-         ArrayList<String> texts = new ArrayList<>(identityHashMap.getOrDefault(species, List.of()));
-         texts.remove(species.key());
-         texts.sort(String.CASE_INSENSITIVE_ORDER);
-         value.put("aliases", texts);
-         ArrayList arrayList2 = new ArrayList();
+         LinkedHashMap speciesObject = new LinkedHashMap();
+         speciesObject.put("key", species.key());
+         speciesObject.put("displayName", species.displayName());
+         speciesObject.put("nationalPokedexNumber", species.nationalPokedexNumber());
+         speciesObject.put("resourceId", species.resourceId());
+         speciesObject.put("primaryType", species.primaryType());
+         speciesObject.put("secondaryType", species.secondaryType());
+         speciesObject.put("eggGroups", species.eggGroups());
+         speciesObject.put("evYield", species.evYield());
+         speciesObject.put("baseAspects", species.baseAspects());
+         speciesObject.put("hitboxWidth", species.hitboxWidth());
+         speciesObject.put("hitboxHeight", species.hitboxHeight());
+         speciesObject.put("baseScale", species.baseScale());
+         ArrayList<String> aliases = new ArrayList<>(aliasesBySpecies.getOrDefault(species, List.of()));
+         aliases.remove(species.key());
+         aliases.sort(String.CASE_INSENSITIVE_ORDER);
+         speciesObject.put("aliases", aliases);
+         ArrayList formArray = new ArrayList();
 
          for (SpeciesInfo.FormInfo formInfo : species.forms()) {
-            LinkedHashMap map2 = new LinkedHashMap();
-            map2.put("name", formInfo.name());
-            map2.put("aspects", formInfo.aspects());
-            map2.put("primaryType", privateField(formInfo, "primaryType"));
-            map2.put("secondaryType", privateField(formInfo, "secondaryType"));
-            map2.put("eggGroups", privateField(formInfo, "eggGroups"));
-            map2.put("evYield", privateField(formInfo, "evYield"));
-            arrayList2.add(map2);
+            LinkedHashMap formObject = new LinkedHashMap();
+            formObject.put("name", formInfo.name());
+            formObject.put("aspects", formInfo.aspects());
+            formObject.put("primaryType", privateField(formInfo, "primaryType"));
+            formObject.put("secondaryType", privateField(formInfo, "secondaryType"));
+            formObject.put("eggGroups", privateField(formInfo, "eggGroups"));
+            formObject.put("evYield", privateField(formInfo, "evYield"));
+            formArray.add(formObject);
          }
 
-         value.put("forms", arrayList2);
-         arrayList.add(value);
+         speciesObject.put("forms", formArray);
+         speciesArray.add(speciesObject);
       }
 
-      LinkedHashMap map = new LinkedHashMap();
-      map.put("description", "Global PokeSnack Calculator species/form cache. Shared by every world/server.");
-      map.put("species", arrayList);
-      return map;
+      LinkedHashMap document = new LinkedHashMap();
+      document.put("description", "Global PokeSnack Calculator species/form cache. Shared by every world/server.");
+      document.put("species", speciesArray);
+      return document;
    }
 
    private static Map<String, Object> spawnsDocument(DataIndex index) {
-      ArrayList arrayList = new ArrayList(index.spawns().size());
+      ArrayList spawnArray = new ArrayList(index.spawns().size());
 
       for (SpawnEntry entry : index.spawns()) {
-         LinkedHashMap value = new LinkedHashMap();
-         value.put("id", entry.id);
-         value.put("pokemon", entry.pokemonExpression);
-         value.put("speciesKey", entry.speciesKey);
-         value.put("context", entry.context);
-         value.put("bucket", entry.bucket);
-         value.put("weight", entry.weight);
-         value.put("conditions", conditionListDocument(entry.conditions));
-         value.put("antiConditions", conditionListDocument(entry.antiConditions));
-         ArrayList arrayList2 = new ArrayList();
+         LinkedHashMap spawnObject = new LinkedHashMap();
+         spawnObject.put("id", entry.id);
+         spawnObject.put("pokemon", entry.pokemonExpression);
+         spawnObject.put("speciesKey", entry.speciesKey);
+         spawnObject.put("context", entry.context);
+         spawnObject.put("bucket", entry.bucket);
+         spawnObject.put("weight", entry.weight);
+         spawnObject.put("conditions", conditionListDocument(entry.conditions));
+         spawnObject.put("antiConditions", conditionListDocument(entry.antiConditions));
+         ArrayList multiplierArray = new ArrayList();
 
          for (SpawnEntry.WeightMultiplier multiplier : entry.weightMultipliers) {
-            LinkedHashMap map2 = new LinkedHashMap();
-            map2.put("multiplier", multiplier.multiplier());
-            map2.put("conditions", conditionListDocument(multiplier.conditions()));
-            map2.put("antiConditions", conditionListDocument(multiplier.antiConditions()));
-            arrayList2.add(map2);
+            LinkedHashMap multiplierObject = new LinkedHashMap();
+            multiplierObject.put("multiplier", multiplier.multiplier());
+            multiplierObject.put("conditions", conditionListDocument(multiplier.conditions()));
+            multiplierObject.put("antiConditions", conditionListDocument(multiplier.antiConditions()));
+            multiplierArray.add(multiplierObject);
          }
 
-         value.put("weightMultipliers", arrayList2);
-         arrayList.add(value);
+         spawnObject.put("weightMultipliers", multiplierArray);
+         spawnArray.add(spawnObject);
       }
 
-      LinkedHashMap map = new LinkedHashMap();
-      map.put("description", "Global PokeSnack Calculator world-spawn cache. Shared by every world/server.");
-      map.put("spawns", arrayList);
-      return map;
+      LinkedHashMap document = new LinkedHashMap();
+      document.put("description", "Global PokeSnack Calculator world-spawn cache. Shared by every world/server.");
+      document.put("spawns", spawnArray);
+      return document;
    }
 
    private static List<Object> conditionListDocument(List<SpawnCondition> conditions) {
-      ArrayList arrayList = new ArrayList();
+      ArrayList documents = new ArrayList();
 
       for (SpawnCondition condition : conditions) {
-         arrayList.add(conditionDocument(condition));
+         documents.add(conditionDocument(condition));
       }
 
-      return arrayList;
+      return documents;
    }
 
    /** The condition's source JSON, so every field it was read with survives the cache. */
@@ -453,47 +451,47 @@ public final class DiskCacheStore {
    }
 
    private static List<SpawnCondition> conditionsFrom(Object value) throws Exception {
-      if (!(value instanceof List list)) {
+      if (!(value instanceof List array)) {
          return List.of();
       } else {
-         ArrayList arrayList = new ArrayList();
+         ArrayList conditions = new ArrayList();
 
-         for (Object value2 : list) {
-            if (value2 instanceof Map<?, ?> valueByValue) {
-               LinkedHashMap<String, Object> valueByKey = new LinkedHashMap<>();
+         for (Object element : array) {
+            if (element instanceof Map<?, ?> source) {
+               LinkedHashMap<String, Object> fields = new LinkedHashMap<>();
 
-               for (Entry<?, ?> entry : valueByValue.entrySet()) {
-                  String text = String.valueOf(entry.getKey());
-                  if (!text.startsWith("_")) {
-                     valueByKey.put(text, entry.getValue());
+               for (Entry<?, ?> entry : source.entrySet()) {
+                  String key = String.valueOf(entry.getKey());
+                  if (!key.startsWith("_")) {
+                     fields.put(key, entry.getValue());
                   }
                }
 
-               Object value3 = valueByValue.get("_unknownKeys");
-               if (value3 instanceof Iterable<?> values) {
-                  for (Object value4 : values) {
-                     if (value4 != null) {
-                        valueByKey.put(String.valueOf(value4), Boolean.TRUE);
+               Object unknownKeys = source.get("_unknownKeys");
+               if (unknownKeys instanceof Iterable<?> unknownKeyList) {
+                  for (Object unknownKey : unknownKeyList) {
+                     if (unknownKey != null) {
+                        fields.put(String.valueOf(unknownKey), Boolean.TRUE);
                      }
                   }
                }
 
-               Class type = Class.forName("com.google.gson.JsonObject");
-               Object json = parseJson(compactJson(valueByKey), type);
-               if (SpawnCondition.class.getMethod("from", type).invoke(null, json) instanceof SpawnCondition condition) {
-                  arrayList.add(condition);
+               Class jsonObjectClass = Class.forName("com.google.gson.JsonObject");
+               Object json = parseJson(compactJson(fields), jsonObjectClass);
+               if (SpawnCondition.class.getMethod("from", jsonObjectClass).invoke(null, json) instanceof SpawnCondition condition) {
+                  conditions.add(condition);
                }
             }
          }
 
-         return List.copyOf(arrayList);
+         return List.copyOf(conditions);
       }
    }
 
-   private static Object privateField(Object value, String text) throws Exception {
-      Field field = value.getClass().getDeclaredField(text);
+   private static Object privateField(Object target, String name) throws Exception {
+      Field field = target.getClass().getDeclaredField(name);
       field.setAccessible(true);
-      return field.get(value);
+      return field.get(target);
    }
 
    static Path gameDirectoryForDiagnostics() {
@@ -502,9 +500,9 @@ public final class DiskCacheStore {
 
    private static Path gameDir() {
       try {
-         Class type = Class.forName("net.fabricmc.loader.api.FabricLoader");
-         Object value = type.getMethod("getInstance").invoke(null);
-         if (type.getMethod("getGameDir").invoke(value) instanceof Path path) {
+         Class loaderClass = Class.forName("net.fabricmc.loader.api.FabricLoader");
+         Object loader = loaderClass.getMethod("getInstance").invoke(null);
+         if (loaderClass.getMethod("getGameDir").invoke(loader) instanceof Path path) {
             return path;
          }
       } catch (Throwable error) {
@@ -515,92 +513,92 @@ public final class DiskCacheStore {
 
    private static String sourceFingerprint() {
       try {
-         MessageDigest instance = MessageDigest.getInstance("SHA-256");
-         List<String> texts = new ArrayList<>();
-         texts.add("schema=" + SCHEMA);
-         texts.addAll(installedModFingerprints());
+         MessageDigest digest = MessageDigest.getInstance("SHA-256");
+         List<String> parts = new ArrayList<>();
+         parts.add("schema=" + SCHEMA);
+         parts.addAll(installedModFingerprints());
          Path gameDir = gameDir();
-         addContentFingerprint(texts, gameDir, gameDir.resolve("options.txt"));
-         addContentFingerprint(texts, gameDir, gameDir.resolve("config").resolve("global_packs.toml"));
-         addTreeFingerprint(texts, gameDir, gameDir.resolve("resourcepacks"));
-         addTreeFingerprint(texts, gameDir, gameDir.resolve("datapacks"));
-         addTreeFingerprint(texts, gameDir, gameDir.resolve("global_packs"));
-         Collections.sort(texts);
+         addContentFingerprint(parts, gameDir, gameDir.resolve("options.txt"));
+         addContentFingerprint(parts, gameDir, gameDir.resolve("config").resolve("global_packs.toml"));
+         addTreeFingerprint(parts, gameDir, gameDir.resolve("resourcepacks"));
+         addTreeFingerprint(parts, gameDir, gameDir.resolve("datapacks"));
+         addTreeFingerprint(parts, gameDir, gameDir.resolve("global_packs"));
+         Collections.sort(parts);
 
-         for (String text : texts) {
-            instance.update(text.getBytes(StandardCharsets.UTF_8));
-            instance.update((byte)10);
+         for (String part : parts) {
+            digest.update(part.getBytes(StandardCharsets.UTF_8));
+            digest.update((byte)10);
          }
 
-         return HexFormat.of().formatHex(instance.digest());
+         return HexFormat.of().formatHex(digest.digest());
       } catch (Throwable error) {
          return "fallback-" + CACHE_VERSION + "-schema-" + SCHEMA;
       }
    }
 
    private static List<String> installedModFingerprints() {
-      ArrayList arrayList = new ArrayList();
+      ArrayList fingerprints = new ArrayList();
 
       try {
-         Class type = Class.forName("net.fabricmc.loader.api.FabricLoader");
-         Object value = type.getMethod("getInstance").invoke(null);
-         Object value2 = type.getMethod("getAllMods").invoke(value);
-         if (value2 instanceof Iterable) {
-            for (Object value3 : (Iterable)value2) {
-               Object value4 = value3.getClass().getMethod("getMetadata").invoke(value3);
-               String text = String.valueOf(value4.getClass().getMethod("getId").invoke(value4));
-               Object value5 = value4.getClass().getMethod("getVersion").invoke(value4);
-               arrayList.add("mod:" + text + "=" + value5);
+         Class loaderClass = Class.forName("net.fabricmc.loader.api.FabricLoader");
+         Object loader = loaderClass.getMethod("getInstance").invoke(null);
+         Object mods = loaderClass.getMethod("getAllMods").invoke(loader);
+         if (mods instanceof Iterable) {
+            for (Object mod : (Iterable)mods) {
+               Object metadata = mod.getClass().getMethod("getMetadata").invoke(mod);
+               String id = String.valueOf(metadata.getClass().getMethod("getId").invoke(metadata));
+               Object version = metadata.getClass().getMethod("getVersion").invoke(metadata);
+               fingerprints.add("mod:" + id + "=" + version);
             }
          }
       } catch (Throwable error) {
       }
 
-      return arrayList;
+      return fingerprints;
    }
 
-   private static void addFileFingerprint(List<String> texts, Path path, Path value) {
+   private static void addFileFingerprint(List<String> parts, Path root, Path file) {
       try {
-         if (!Files.exists(value)) {
+         if (!Files.exists(file)) {
             return;
          }
 
-         texts.add("file:" + safeRelative(path, value) + ":" + Files.size(value) + ":" + Files.getLastModifiedTime(value).toMillis());
+         parts.add("file:" + safeRelative(root, file) + ":" + Files.size(file) + ":" + Files.getLastModifiedTime(file).toMillis());
       } catch (Throwable error) {
       }
    }
 
-   private static void addContentFingerprint(List<String> texts, Path path, Path value) {
+   private static void addContentFingerprint(List<String> parts, Path root, Path file) {
       try {
-         if (!Files.isRegularFile(value)) {
+         if (!Files.isRegularFile(file)) {
             return;
          }
 
-         MessageDigest instance = MessageDigest.getInstance("SHA-256");
+         MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
-         try (InputStream newInputStream = Files.newInputStream(value)) {
-            byte[] numbers = new byte[8192];
+         try (InputStream input = Files.newInputStream(file)) {
+            byte[] buffer = new byte[8192];
 
-            int number;
-            while ((number = newInputStream.read(numbers)) >= 0) {
-               if (number > 0) {
-                  instance.update(numbers, 0, number);
+            int read;
+            while ((read = input.read(buffer)) >= 0) {
+               if (read > 0) {
+                  digest.update(buffer, 0, read);
                }
             }
          }
 
-         texts.add("content:" + safeRelative(path, value) + ":" + HexFormat.of().formatHex(instance.digest()));
+         parts.add("content:" + safeRelative(root, file) + ":" + HexFormat.of().formatHex(digest.digest()));
       } catch (Throwable error) {
       }
    }
 
-   private static void addTreeFingerprint(List<String> texts, Path path, Path value) {
-      if (Files.isDirectory(value)) {
-         try (Stream<Path> walk = Files.walk(value, 10)) {
-            for (Path path2 : walk.filter(item -> Files.isRegularFile(item)).toList()) {
-               String lower = path2.getFileName().toString().toLowerCase(Locale.ROOT);
-               if (lower.endsWith(".json") || lower.endsWith(".zip") || lower.endsWith(".toml") || lower.equals("pack.mcmeta")) {
-                  addFileFingerprint(texts, path, path2);
+   private static void addTreeFingerprint(List<String> parts, Path root, Path directory) {
+      if (Files.isDirectory(directory)) {
+         try (Stream<Path> walk = Files.walk(directory, 10)) {
+            for (Path file : walk.filter(item -> Files.isRegularFile(item)).toList()) {
+               String fileName = file.getFileName().toString().toLowerCase(Locale.ROOT);
+               if (fileName.endsWith(".json") || fileName.endsWith(".zip") || fileName.endsWith(".toml") || fileName.equals("pack.mcmeta")) {
+                  addFileFingerprint(parts, root, file);
                }
             }
          } catch (Throwable error) {
@@ -608,11 +606,11 @@ public final class DiskCacheStore {
       }
    }
 
-   private static String safeRelative(Path path, Path value) {
+   private static String safeRelative(Path root, Path file) {
       try {
-         return path.toAbsolutePath().normalize().relativize(value.toAbsolutePath().normalize()).toString().replace('\\', '/');
+         return root.toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
       } catch (Throwable error) {
-         return value.toString().replace('\\', '/');
+         return file.toString().replace('\\', '/');
       }
    }
 
@@ -621,23 +619,23 @@ public final class DiskCacheStore {
    }
 
    private static String prettyJson(Object value) throws Exception {
-      Class type = Class.forName("com.google.gson.GsonBuilder");
-      Object value2 = type.getConstructor().newInstance();
-      type.getMethod("setPrettyPrinting").invoke(value2);
-      Object value3 = type.getMethod("create").invoke(value2);
-      return (String)value3.getClass().getMethod("toJson", Object.class).invoke(value3, value);
+      Class builderClass = Class.forName("com.google.gson.GsonBuilder");
+      Object builder = builderClass.getConstructor().newInstance();
+      builderClass.getMethod("setPrettyPrinting").invoke(builder);
+      Object gson = builderClass.getMethod("create").invoke(builder);
+      return (String)gson.getClass().getMethod("toJson", Object.class).invoke(gson, value);
    }
 
    private static String compactJson(Object value) throws Exception {
-      Class type = Class.forName("com.google.gson.Gson");
-      Object value2 = type.getConstructor().newInstance();
-      return (String)type.getMethod("toJson", Object.class).invoke(value2, value);
+      Class gsonClass = Class.forName("com.google.gson.Gson");
+      Object gson = gsonClass.getConstructor().newInstance();
+      return (String)gsonClass.getMethod("toJson", Object.class).invoke(gson, value);
    }
 
-   private static Object parseJson(String text, Class<?> type) throws Exception {
-      Class value = Class.forName("com.google.gson.Gson");
-      Object value2 = value.getConstructor().newInstance();
-      return value.getMethod("fromJson", String.class, Class.class).invoke(value2, text, type);
+   private static Object parseJson(String json, Class<?> type) throws Exception {
+      Class gsonClass = Class.forName("com.google.gson.Gson");
+      Object gson = gsonClass.getConstructor().newInstance();
+      return gsonClass.getMethod("fromJson", String.class, Class.class).invoke(gson, json, type);
    }
 
    private static void atomicWrite(Path path, String text) throws IOException {
@@ -654,23 +652,23 @@ public final class DiskCacheStore {
       }
    }
 
-   private static void writeDiagnostic(String text, String value) {
+   private static void writeDiagnostic(String fileName, String message) {
       try {
-         atomicWrite(cacheDirectory().resolve(text), value + System.lineSeparator());
+         atomicWrite(cacheDirectory().resolve(fileName), message + System.lineSeparator());
       } catch (Throwable error) {
       }
    }
 
-   private static void invokeStaticNoArgs(String text, String value) {
+   private static void invokeStaticNoArgs(String className, String methodName) {
       try {
-         Class.forName(text).getMethod(value).invoke(null);
+         Class.forName(className).getMethod(methodName).invoke(null);
       } catch (Throwable error) {
       }
    }
 
-   private static void clearStaticMap(String text, String value) {
+   private static void clearStaticMap(String className, String fieldName) {
       try {
-         Field field = Class.forName(text).getDeclaredField(value);
+         Field field = Class.forName(className).getDeclaredField(fieldName);
          field.setAccessible(true);
          if (field.get(null) instanceof Map map) {
             map.clear();
@@ -684,30 +682,30 @@ public final class DiskCacheStore {
    }
 
    private static String nullableString(Object value) {
-      String stringValue = stringValue(value);
-      return !stringValue.isBlank() && !"null".equalsIgnoreCase(stringValue) ? stringValue : null;
+      String text = stringValue(value);
+      return !text.isBlank() && !"null".equalsIgnoreCase(text) ? text : null;
    }
 
-   private static int intValue(Object value, int number) {
-      if (value instanceof Number number2) {
-         return number2.intValue();
+   private static int intValue(Object value, int fallback) {
+      if (value instanceof Number number) {
+         return number.intValue();
       } else {
          try {
             return Integer.parseInt(stringValue(value));
          } catch (Exception error) {
-            return number;
+            return fallback;
          }
       }
    }
 
-   private static double doubleValue(Object value, double amount) {
+   private static double doubleValue(Object value, double fallback) {
       if (value instanceof Number number) {
          return number.doubleValue();
       } else {
          try {
             return Double.parseDouble(stringValue(value));
          } catch (Exception error) {
-            return amount;
+            return fallback;
          }
       }
    }
@@ -718,9 +716,9 @@ public final class DiskCacheStore {
       } else if (value instanceof Iterable<?> values) {
          List<String> texts = new ArrayList<>();
 
-         for (Object value2 : values) {
-            if (value2 != null) {
-               texts.add(String.valueOf(value2));
+         for (Object element : values) {
+            if (element != null) {
+               texts.add(String.valueOf(element));
             }
          }
 
@@ -731,16 +729,16 @@ public final class DiskCacheStore {
    }
 
    private static Map<String, Integer> intMap(Object value) {
-      if (!(value instanceof Map<?, ?> valueByValue)) {
+      if (!(value instanceof Map<?, ?> source)) {
          return Map.of();
       } else {
-         Map<String, Integer> numberByKey = new LinkedHashMap<>();
+         Map<String, Integer> result = new LinkedHashMap<>();
 
-         for (Entry<?, ?> entry : valueByValue.entrySet()) {
-            numberByKey.put(String.valueOf(entry.getKey()), intValue(entry.getValue(), 0));
+         for (Entry<?, ?> entry : source.entrySet()) {
+            result.put(String.valueOf(entry.getKey()), intValue(entry.getValue(), 0));
          }
 
-         return numberByKey;
+         return result;
       }
    }
 }

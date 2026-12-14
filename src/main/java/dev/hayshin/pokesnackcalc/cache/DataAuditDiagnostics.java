@@ -22,27 +22,27 @@ public final class DataAuditDiagnostics {
    }
 
    public static void emit(DataIndex index) {
-      List<String> texts = new ArrayList<>();
+      List<String> lines = new ArrayList<>();
       List<SpeciesInfo> species = index.uniqueSpecies()
          .stream()
          .sorted(Comparator.comparingInt(SpeciesInfo::nationalPokedexNumber).thenComparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER))
          .toList();
-      Set<String> value = index.browserSpecies().stream().map(SpeciesInfo::key).collect(Collectors.toCollection(LinkedHashSet::new));
+      Set<String> browserKeys = index.browserSpecies().stream().map(SpeciesInfo::key).collect(Collectors.toCollection(LinkedHashSet::new));
       Map<String, List<SpawnEntry>> entriesByKey = new LinkedHashMap<>();
-      int number = 0;
-      int number2 = 0;
+      int unknownConditionRoutes = 0;
+      int routesMissingSpecies = 0;
       DataAuditDiagnostics.MetadataCoverage metadataCoverage = new DataAuditDiagnostics.MetadataCoverage();
 
       for (SpawnEntry entry : index.spawns()) {
-         SpeciesInfo species2 = index.findSpecies(entry.speciesKey);
-         String text = species2 == null ? entry.speciesKey : species2.key();
-         entriesByKey.computeIfAbsent(text, item -> new ArrayList<>()).add(entry);
+         SpeciesInfo routeSpecies = index.findSpecies(entry.speciesKey);
+         String speciesKey = routeSpecies == null ? entry.speciesKey : routeSpecies.key();
+         entriesByKey.computeIfAbsent(speciesKey, item -> new ArrayList<>()).add(entry);
          if (entry.hasUnknownConditions) {
-            number++;
+            unknownConditionRoutes++;
          }
 
-         if (species2 == null) {
-            number2++;
+         if (routeSpecies == null) {
+            routesMissingSpecies++;
          }
 
          metadataCoverage.accept(entry.conditions);
@@ -58,12 +58,12 @@ public final class DataAuditDiagnostics {
          }
       }
 
-      texts.add("BEGIN schema=4 meaning=installed-Pokemon-forms-and-world-spawn-routes");
-      texts.add(
+      lines.add("BEGIN schema=4 meaning=installed-Pokemon-forms-and-world-spawn-routes");
+      lines.add(
          "SUMMARY species="
             + species.size()
             + " browserSpecies="
-            + value.size()
+            + browserKeys.size()
             + " activeRoutes="
             + index.spawns().size()
             + " excludedRoutes="
@@ -73,11 +73,11 @@ public final class DataAuditDiagnostics {
             + " inactiveSpawnRules="
             + index.inactiveSpawnRuleFileCount()
             + " unknownConditionRoutes="
-            + number
+            + unknownConditionRoutes
             + " routesMissingSpecies="
-            + number2
+            + routesMissingSpecies
       );
-      texts.add(
+      lines.add(
          "FIELD-COVERAGE conditionObjects="
             + metadataCoverage.conditionObjects
             + " routesWithMultipliers="
@@ -95,63 +95,63 @@ public final class DataAuditDiagnostics {
             + " fishingMetadata="
             + metadataCoverage.fishingMetadata
       );
-      texts.add(
+      lines.add(
          "FIELD-STATUS parsed=all listed route requirements; cautious=labels/dimensions/structures/blocks require a real location; unsupported means only unknown field names, not recognized fields."
       );
-      texts.add(
+      lines.add(
          "CHANCE-MODEL route weights below are source data; the percentage shown in results is conditional on the chosen biome, conditions, rarity bucket and seasonings. It is not a guarantee that any Pokemon spawns."
       );
-      texts.add(
+      lines.add(
          "BUCKET-ODDS tier0={common=86.20%,uncommon=10.28%,rare=2.51%,ultra-rare=1.01%} tier1={77.10%,15.01%,5.38%,2.51%} tier2={67.84%,18.73%,8.84%,4.59%} tier3={59.37%,21.31%,12.35%,6.97%} tier10={28.48%,24.08%,27.32%,20.13%} tier11={26.51%,23.83%,28.36%,21.30%} tier12={24.30%,23.56%,29.26%,22.35%} tier20={17.29%,21.62%,33.34%,27.76%} tier21={16.75%,21.42%,33.63%,28.20%} tier30={13.58%,20.09%,35.33%,31.00%}"
       );
 
-      for (String text : index.excludedSpawnRoutes()) {
-         texts.add("EXCLUDED " + clean(text));
+      for (String excluded : index.excludedSpawnRoutes()) {
+         lines.add("EXCLUDED " + clean(excluded));
       }
 
-      for (SpeciesInfo species2 : species) {
-         List<SpawnEntry> entries = entriesByKey.getOrDefault(species2.key(), List.of());
-         List<DataIndex.FormSpawnOption> spawnFormOptions = index.spawnFormOptions(species2.key());
-         String text = entries.stream().map(entry -> entry.bucket).distinct().sorted().collect(Collectors.joining(","));
-         String text2 = entries.stream().map(entry -> entry.context).distinct().sorted().collect(Collectors.joining(","));
-         String value2 = species2.sources().isEmpty() ? "unknown" : String.join(",", species2.sources());
-         texts.add(
+      for (SpeciesInfo info : species) {
+         List<SpawnEntry> entries = entriesByKey.getOrDefault(info.key(), List.of());
+         List<DataIndex.FormSpawnOption> spawnFormOptions = index.spawnFormOptions(info.key());
+         String buckets = entries.stream().map(entry -> entry.bucket).distinct().sorted().collect(Collectors.joining(","));
+         String contexts = entries.stream().map(entry -> entry.context).distinct().sorted().collect(Collectors.joining(","));
+         String sources = info.sources().isEmpty() ? "unknown" : String.join(",", info.sources());
+         lines.add(
             "SPECIES key="
-               + species2.key()
+               + info.key()
                + " dex="
-               + dex(species2.nationalPokedexNumber())
+               + dex(info.nationalPokedexNumber())
                + " name="
-               + clean(species2.displayName())
+               + clean(info.displayName())
                + " resource="
-               + clean(species2.resourceId())
+               + clean(info.resourceId())
                + " browser="
-               + value.contains(species2.key())
+               + browserKeys.contains(info.key())
                + " routes="
                + entries.size()
                + " declaredForms="
-               + species2.forms().size()
+               + info.forms().size()
                + " selectableForms="
                + formOptions(spawnFormOptions)
                + " types="
-               + clean(species2.primaryType())
+               + clean(info.primaryType())
                + "/"
-               + clean(species2.secondaryType())
+               + clean(info.secondaryType())
                + " eggGroups="
-               + clean(species2.eggGroups())
+               + clean(info.eggGroups())
                + " evYield="
-               + clean(species2.evYield())
+               + clean(info.evYield())
                + " contexts="
-               + clean(text2)
+               + clean(contexts)
                + " buckets="
-               + clean(text)
+               + clean(buckets)
                + " sources="
-               + clean(value2)
+               + clean(sources)
          );
 
-         for (SpeciesInfo.FormInfo formInfo : species2.forms()) {
-            texts.add(
+         for (SpeciesInfo.FormInfo formInfo : info.forms()) {
+            lines.add(
                "FORM species="
-                  + species2.key()
+                  + info.key()
                   + " name="
                   + clean(formInfo.name())
                   + " aspects="
@@ -169,7 +169,7 @@ public final class DataAuditDiagnostics {
       }
 
       for (SpawnEntry entry : index.spawns()) {
-         texts.add(
+         lines.add(
             "ROUTE species="
                + clean(entry.speciesKey)
                + " id="
@@ -195,12 +195,12 @@ public final class DataAuditDiagnostics {
          );
       }
 
-      texts.add("END species=" + species.size() + " activeRoutes=" + index.spawns().size());
-      SessionDiagnostics.auditLines(texts);
+      lines.add("END species=" + species.size() + " activeRoutes=" + index.spawns().size());
+      SessionDiagnostics.auditLines(lines);
    }
 
-   private static String formOptions(List<DataIndex.FormSpawnOption> formSpawnOptions) {
-      return formSpawnOptions.stream().map(item -> clean(item.key()) + ":" + clean(item.label())).collect(Collectors.joining(",", "[", "]"));
+   private static String formOptions(List<DataIndex.FormSpawnOption> options) {
+      return options.stream().map(item -> clean(item.key()) + ":" + clean(item.label())).collect(Collectors.joining(",", "[", "]"));
    }
 
    private static String conditionList(List<SpawnCondition> conditions) {
@@ -220,23 +220,23 @@ public final class DataAuditDiagnostics {
          return "{}";
       }
 
-      List<String> texts = new ArrayList<>();
+      List<String> fields = new ArrayList<>();
 
       for (Field field : SpawnCondition.class.getFields()) {
          if (!Modifier.isStatic(field.getModifiers())) {
             try {
                Object value = field.get(condition);
                if (value != null && !(value instanceof Collection collection && collection.isEmpty())) {
-                  texts.add(field.getName() + "=" + clean(value));
+                  fields.add(field.getName() + "=" + clean(value));
                }
             } catch (IllegalAccessException error) {
-               texts.add(field.getName() + "=<unreadable>");
+               fields.add(field.getName() + "=<unreadable>");
             }
          }
       }
 
-      texts.sort(String.CASE_INSENSITIVE_ORDER);
-      return texts.stream().collect(Collectors.joining(",", "{", "}"));
+      fields.sort(String.CASE_INSENSITIVE_ORDER);
+      return fields.stream().collect(Collectors.joining(",", "{", "}"));
    }
 
    private static String dex(int number) {

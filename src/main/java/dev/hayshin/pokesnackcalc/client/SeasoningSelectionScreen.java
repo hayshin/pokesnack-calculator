@@ -75,8 +75,8 @@ public final class SeasoningSelectionScreen extends Screen {
 
    @Override
    protected void init() {
-      int number = Arrays.stream(Seasoning.values()).map(item -> item.displayName).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(160);
-      this.rowButtonWidth = Math.min(this.width - 76, Math.max(190, number + 22));
+      int widestName = Arrays.stream(Seasoning.values()).map(item -> item.displayName).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(160);
+      this.rowButtonWidth = Math.min(this.width - 76, Math.max(190, widestName + 22));
       this.boxWidth = Math.min(this.width - 20, this.rowButtonWidth + 16 + 18);
       this.left = (this.width - this.boxWidth) / 2;
       this.searchField = new TextFieldWidget(this.textRenderer, this.left, 32, this.boxWidth, 18, Text.literal("Search seasonings"));
@@ -89,20 +89,20 @@ public final class SeasoningSelectionScreen extends Screen {
       this.addDrawableChild(this.searchField);
       this.searchClearX = this.left + this.boxWidth - 14 - 2;
       this.searchClearY = 34;
-      Seasoning.PickerGroup[] values = Seasoning.PickerGroup.values();
-      byte value = 3;
-      int max = Math.max(44, (this.boxWidth - value * (values.length - 1)) / values.length);
+      Seasoning.PickerGroup[] groups = Seasoning.PickerGroup.values();
+      byte gap = 3;
+      int tabWidth = Math.max(44, (this.boxWidth - gap * (groups.length - 1)) / groups.length);
       this.tabButtons.clear();
 
-      for (int i = 0; i < values.length; i++) {
-         Seasoning.PickerGroup pickerGroup = values[i];
-         int number2 = this.left + i * (max + value);
-         ButtonWidget addDrawableChild = this.addDrawableChild(ButtonWidget.builder(Text.literal(tabLabel(pickerGroup)), item -> {
+      for (int i = 0; i < groups.length; i++) {
+         Seasoning.PickerGroup pickerGroup = groups[i];
+         int tabX = this.left + i * (tabWidth + gap);
+         ButtonWidget tab = this.addDrawableChild(ButtonWidget.builder(Text.literal(tabLabel(pickerGroup)), item -> {
             lastGroup = pickerGroup;
             this.scrollOffset = 0;
             this.rebuildFilter();
-         }).dimensions(number2, 56, max, 17).build());
-         this.tabButtons.add(addDrawableChild);
+         }).dimensions(tabX, 56, tabWidth, 17).build());
+         this.tabButtons.add(tab);
       }
 
       this.listTop = 79;
@@ -111,8 +111,8 @@ public final class SeasoningSelectionScreen extends Screen {
       this.rowButtons.clear();
 
       for (int i = 0; i < this.visibleRows; i++) {
-         int number2 = i;
-         ButtonWidget button = ButtonWidget.builder(Text.empty(), item -> this.selectRow(number2))
+         int row = i;
+         ButtonWidget button = ButtonWidget.builder(Text.empty(), item -> this.selectRow(row))
             .dimensions(this.left + 16 + 4, this.listTop + i * 18, this.rowButtonWidth, 16)
             .build();
          this.rowButtons.add(button);
@@ -137,11 +137,11 @@ public final class SeasoningSelectionScreen extends Screen {
    }
 
    private void rebuildFilter() {
-      String text = this.searchField == null ? "" : this.searchField.getText().trim().toLowerCase(Locale.ROOT).replace('_', ' ');
+      String query = this.searchField == null ? "" : this.searchField.getText().trim().toLowerCase(Locale.ROOT).replace('_', ' ');
       this.filtered = Arrays.stream(Seasoning.values())
          .filter(item -> item != Seasoning.NONE || !this.exclusionMode())
          .filter(item -> item == Seasoning.NONE || lastGroup == Seasoning.PickerGroup.ALL || item.pickerGroup() == lastGroup)
-         .filter(item -> text.isBlank() || item.searchText().contains(text))
+         .filter(item -> query.isBlank() || item.searchText().contains(query))
          .toList();
       this.scrollOffset = Math.max(0, Math.min(this.maxScrollOffset(), this.scrollOffset));
       this.updateTabs();
@@ -149,11 +149,11 @@ public final class SeasoningSelectionScreen extends Screen {
    }
 
    private void updateTabs() {
-      Seasoning.PickerGroup[] values = Seasoning.PickerGroup.values();
+      Seasoning.PickerGroup[] groups = Seasoning.PickerGroup.values();
 
-      for (int i = 0; i < this.tabButtons.size() && i < values.length; i++) {
+      for (int i = 0; i < this.tabButtons.size() && i < groups.length; i++) {
          ButtonWidget button = this.tabButtons.get(i);
-         Seasoning.PickerGroup pickerGroup = values[i];
+         Seasoning.PickerGroup pickerGroup = groups[i];
          button.setMessage(Text.literal((pickerGroup == lastGroup ? "• " : "") + tabLabel(pickerGroup)));
       }
    }
@@ -161,17 +161,17 @@ public final class SeasoningSelectionScreen extends Screen {
    private void updateRows() {
       for (int i = 0; i < this.rowButtons.size(); i++) {
          ButtonWidget button = this.rowButtons.get(i);
-         int number = this.scrollOffset + i;
-         if (number < this.filtered.size()) {
-            Seasoning seasoning = this.filtered.get(number);
-            String text;
+         int index = this.scrollOffset + i;
+         if (index < this.filtered.size()) {
+            Seasoning seasoning = this.filtered.get(index);
+            String mark;
             if (this.exclusionMode()) {
-               text = this.excluded.contains(seasoning.itemId()) ? "✗ " : "✓ ";
+               mark = this.excluded.contains(seasoning.itemId()) ? "✗ " : "✓ ";
             } else {
-               text = seasoning == this.selected ? "✓ " : "";
+               mark = seasoning == this.selected ? "✓ " : "";
             }
 
-            button.setMessage(Text.literal(text + seasoning.displayName));
+            button.setMessage(Text.literal(mark + seasoning.displayName));
             button.visible = true;
             button.active = true;
          } else {
@@ -185,10 +185,10 @@ public final class SeasoningSelectionScreen extends Screen {
       return Math.max(0, this.filtered.size() - this.visibleRows);
    }
 
-   private void selectRow(int number) {
-      int value = this.scrollOffset + number;
-      if (value >= 0 && value < this.filtered.size() && this.exclusionMode()) {
-         String itemId = this.filtered.get(value).itemId();
+   private void selectRow(int row) {
+      int index = this.scrollOffset + row;
+      if (index >= 0 && index < this.filtered.size() && this.exclusionMode()) {
+         String itemId = this.filtered.get(index).itemId();
          if (!this.excluded.remove(itemId)) {
             this.excluded.add(itemId);
          }
@@ -198,9 +198,9 @@ public final class SeasoningSelectionScreen extends Screen {
          }
 
          this.updateRows();
-      } else if (value >= 0 && value < this.filtered.size()) {
+      } else if (index >= 0 && index < this.filtered.size()) {
          if (this.onSelected != null) {
-            this.onSelected.accept(this.filtered.get(value));
+            this.onSelected.accept(this.filtered.get(index));
          }
 
          MinecraftClient.getInstance().setScreen(this.parent);
@@ -252,26 +252,26 @@ public final class SeasoningSelectionScreen extends Screen {
       }
    }
 
-   private boolean isOnScrollbar(double amount, double value) {
-      int number = this.left + this.boxWidth - 5;
-      return amount >= number && amount <= number + 4 && value >= this.listTop && value <= this.listBottom;
+   private boolean isOnScrollbar(double mouseX, double mouseY) {
+      int barX = this.left + this.boxWidth - 5;
+      return mouseX >= barX && mouseX <= barX + 4 && mouseY >= this.listTop && mouseY <= this.listBottom;
    }
 
-   private void setScrollFromMouse(double amount) {
+   private void setScrollFromMouse(double mouseY) {
       int maxScrollOffset = this.maxScrollOffset();
       if (maxScrollOffset > 0) {
-         int max = Math.max(1, this.listBottom - this.listTop);
-         int scrollbarThumbHeight = this.scrollbarThumbHeight(max);
-         double value = Math.max(1, max - scrollbarThumbHeight);
-         double amount2 = (amount - this.listTop - scrollbarThumbHeight / 2.0) / value;
-         this.scrollOffset = (int)Math.round(Math.max(0.0, Math.min(1.0, amount2)) * maxScrollOffset);
+         int trackHeight = Math.max(1, this.listBottom - this.listTop);
+         int scrollbarThumbHeight = this.scrollbarThumbHeight(trackHeight);
+         double travel = Math.max(1, trackHeight - scrollbarThumbHeight);
+         double fraction = (mouseY - this.listTop - scrollbarThumbHeight / 2.0) / travel;
+         this.scrollOffset = (int)Math.round(Math.max(0.0, Math.min(1.0, fraction)) * maxScrollOffset);
          this.updateRows();
       }
    }
 
-   private int scrollbarThumbHeight(int number) {
-      int max = Math.max(1, this.filtered.size());
-      return Math.max(18, Math.min(number, (int)Math.round(number * ((double)this.visibleRows / max))));
+   private int scrollbarThumbHeight(int trackHeight) {
+      int rows = Math.max(1, this.filtered.size());
+      return Math.max(18, Math.min(trackHeight, (int)Math.round(trackHeight * ((double)this.visibleRows / rows))));
    }
 
    @Override
@@ -291,28 +291,28 @@ public final class SeasoningSelectionScreen extends Screen {
          );
       }
 
-      String text = this.filtered.size() + " seasoning" + (this.filtered.size() == 1 ? "" : "s") + " • " + tabLabel(lastGroup)
+      String footer = this.filtered.size() + " seasoning" + (this.filtered.size() == 1 ? "" : "s") + " • " + tabLabel(lastGroup)
          + (this.exclusionMode() ? " • " + this.excluded.size() + " excluded" : "");
-      context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(text), this.width / 2, this.height - 42, 10526880);
+      context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(footer), this.width / 2, this.height - 42, 10526880);
       SeasoningUiHelper.afterPickerRender(this, context, mouseX, mouseY);
    }
 
    private void renderRowIcons(DrawContext context) {
       for (int i = 0; i < this.rowButtons.size(); i++) {
          ButtonWidget button = this.rowButtons.get(i);
-         int number;
-         if (button.visible && (number = this.scrollOffset + i) >= 0 && number < this.filtered.size()) {
-            Seasoning seasoning = this.filtered.get(number);
-            int value = button.getX() - 16 - 4;
+         int index;
+         if (button.visible && (index = this.scrollOffset + i) >= 0 && index < this.filtered.size()) {
+            Seasoning seasoning = this.filtered.get(index);
+            int iconX = button.getX() - 16 - 4;
             int y = button.getY();
-            context.fill(value, y, value + 16, y + 16, -1067491489);
-            context.fill(value, y, value + 16, y + 1, -4737097);
-            context.fill(value, y + 16 - 1, value + 16, y + 16, -4737097);
-            context.fill(value, y, value + 1, y + 16, -4737097);
-            context.fill(value + 16 - 1, y, value + 16, y + 16, -4737097);
+            context.fill(iconX, y, iconX + 16, y + 16, -1067491489);
+            context.fill(iconX, y, iconX + 16, y + 1, -4737097);
+            context.fill(iconX, y + 16 - 1, iconX + 16, y + 16, -4737097);
+            context.fill(iconX, y, iconX + 1, y + 16, -4737097);
+            context.fill(iconX + 16 - 1, y, iconX + 16, y + 16, -4737097);
             ItemStack seasoningStack = this.seasoningStack(seasoning);
             if (!seasoningStack.isEmpty()) {
-               context.drawItem(seasoningStack, value, y);
+               context.drawItem(seasoningStack, iconX, y);
             }
          }
       }
@@ -333,13 +333,13 @@ public final class SeasoningSelectionScreen extends Screen {
    }
 
    private void renderScrollbar(DrawContext context) {
-      int number = this.left + this.boxWidth - 5;
-      int max = Math.max(1, this.listBottom - this.listTop);
-      context.fill(number, this.listTop, number + 4, this.listBottom, 1345664309);
+      int barX = this.left + this.boxWidth - 5;
+      int trackHeight = Math.max(1, this.listBottom - this.listTop);
+      context.fill(barX, this.listTop, barX + 4, this.listBottom, 1345664309);
       if (this.maxScrollOffset() > 0) {
-         int scrollbarThumbHeight = this.scrollbarThumbHeight(max);
-         int value = this.listTop + (int)Math.round((max - scrollbarThumbHeight) * ((double)this.scrollOffset / this.maxScrollOffset()));
-         context.fill(number, value, number + 4, value + scrollbarThumbHeight, this.draggingScrollbar ? -2039584 : -5592406);
+         int scrollbarThumbHeight = this.scrollbarThumbHeight(trackHeight);
+         int thumbY = this.listTop + (int)Math.round((trackHeight - scrollbarThumbHeight) * ((double)this.scrollOffset / this.maxScrollOffset()));
+         context.fill(barX, thumbY, barX + 4, thumbY + scrollbarThumbHeight, this.draggingScrollbar ? -2039584 : -5592406);
       }
    }
 
@@ -347,14 +347,14 @@ public final class SeasoningSelectionScreen extends Screen {
       return this.searchField != null && !this.searchField.getText().isBlank();
    }
 
-   private boolean insideSearchClear(double amount, double value) {
-      return amount >= this.searchClearX && amount < this.searchClearX + 14 && value >= this.searchClearY && value < this.searchClearY + 14;
+   private boolean insideSearchClear(double mouseX, double mouseY) {
+      return mouseX >= this.searchClearX && mouseX < this.searchClearX + 14 && mouseY >= this.searchClearY && mouseY < this.searchClearY + 14;
    }
 
-   private void renderSearchClear(DrawContext context, int number, int value) {
+   private void renderSearchClear(DrawContext context, int mouseX, int mouseY) {
       if (this.searchClearVisible()) {
-         boolean insideSearchClear = this.insideSearchClear(number, value);
-         context.fill(this.searchClearX, this.searchClearY, this.searchClearX + 14, this.searchClearY + 14, insideSearchClear ? -8947849 : -11250604);
+         boolean hovered = this.insideSearchClear(mouseX, mouseY);
+         context.fill(this.searchClearX, this.searchClearY, this.searchClearX + 14, this.searchClearY + 14, hovered ? -8947849 : -11250604);
          context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("×"), this.searchClearX + 7, this.searchClearY + 3, 16777215);
       }
    }

@@ -5,7 +5,6 @@ import dev.hayshin.pokesnackcalc.data.DataIndex;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -54,7 +53,7 @@ public final class MinimapSpriteResolver {
       return spriteFor(species, false);
    }
 
-   public static MinimapSpriteResolver.SpriteRef spriteFor(SpeciesInfo species, boolean flag) {
+   public static MinimapSpriteResolver.SpriteRef spriteFor(SpeciesInfo species, boolean cycleForms) {
       if (species == null) {
          return null;
       }
@@ -68,25 +67,25 @@ public final class MinimapSpriteResolver {
          RESOLVED.put(resourceId, spriteRefs);
       }
 
-      if (flag && !FORM_OPTIONS.containsKey(resourceId)) {
+      if (cycleForms && !FORM_OPTIONS.containsKey(resourceId)) {
          scheduleForms(species);
       }
 
       if (spriteRefs.isEmpty()) {
          return null;
-      } else if (flag && spriteRefs.size() != 1) {
-         int number = (int)(System.currentTimeMillis() / 2500L % spriteRefs.size());
-         return (MinimapSpriteResolver.SpriteRef)spriteRefs.get(number);
+      } else if (cycleForms && spriteRefs.size() != 1) {
+         int frame = (int)(System.currentTimeMillis() / 2500L % spriteRefs.size());
+         return (MinimapSpriteResolver.SpriteRef)spriteRefs.get(frame);
       } else {
          return (MinimapSpriteResolver.SpriteRef)spriteRefs.get(0);
       }
    }
 
-   public static MinimapSpriteResolver.SpriteRef spriteFor(SpeciesInfo species, String text) {
-      return spriteForSpawnForm(species, text, text);
+   public static MinimapSpriteResolver.SpriteRef spriteFor(SpeciesInfo species, String form) {
+      return spriteForSpawnForm(species, form, form);
    }
 
-   public static MinimapSpriteResolver.SpriteRef spriteForSpawnForm(SpeciesInfo species, String text, String value) {
+   public static MinimapSpriteResolver.SpriteRef spriteForSpawnForm(SpeciesInfo species, String formKey, String formLabel) {
       if (species == null) {
          return null;
       }
@@ -97,17 +96,17 @@ public final class MinimapSpriteResolver {
          scheduleForms(species);
       }
 
-      Map map = FORM_SPRITES.getOrDefault(resourceId, Map.of());
+      Map byForm = FORM_SPRITES.getOrDefault(resourceId, Map.of());
 
-      for (String text2 : FormSpriteKeyResolver.spriteKeys(species, text, value)) {
-         MinimapSpriteResolver.SpriteRef spriteRef2 = (MinimapSpriteResolver.SpriteRef)map.get("__base__".equals(text2) ? text2 : SpeciesInfo.normalize(text2));
-         if (spriteRef2 != null) {
-            return spriteRef2;
+      for (String spriteKey : FormSpriteKeyResolver.spriteKeys(species, formKey, formLabel)) {
+         MinimapSpriteResolver.SpriteRef match = (MinimapSpriteResolver.SpriteRef)byForm.get("__base__".equals(spriteKey) ? spriteKey : SpeciesInfo.normalize(spriteKey));
+         if (match != null) {
+            return match;
          }
       }
 
-      MinimapSpriteResolver.SpriteRef spriteRef = (MinimapSpriteResolver.SpriteRef)map.get("__base__");
-      return spriteRef != null ? spriteRef : resolveBase(species);
+      MinimapSpriteResolver.SpriteRef base = (MinimapSpriteResolver.SpriteRef)byForm.get("__base__");
+      return base != null ? base : resolveBase(species);
    }
 
    public static List<MinimapSpriteResolver.FormSpriteOption> formOptions(SpeciesInfo species) {
@@ -135,95 +134,95 @@ public final class MinimapSpriteResolver {
 
    public static void auditInstalledMappings() {
       ensureIndex();
-      long number = generation;
-      if (indexReady && !candidates.isEmpty() && lastAuditGeneration != number) {
-         lastAuditGeneration = number;
+      long auditGeneration = generation;
+      if (indexReady && !candidates.isEmpty() && lastAuditGeneration != auditGeneration) {
+         lastAuditGeneration = auditGeneration;
          FORM_WORKER.execute(
             () -> {
                try {
                   DataIndex index = DataIndex.get();
-                  List<String> texts = new ArrayList<>();
-                  int value = 0;
-                  int number2 = 0;
-                  int value2 = 0;
+                  List<String> lines = new ArrayList<>();
+                  int missingBase = 0;
+                  int missingForms = 0;
+                  int mappedForms = 0;
 
                   for (SpeciesInfo species : index.browserSpecies()) {
-                     if (number != generation) {
+                     if (auditGeneration != generation) {
                         return;
                      }
 
                      List<MinimapSpriteResolver.Candidate> matchingCandidates = matchingCandidates(species);
-                     String text = matchingCandidates.isEmpty() ? "missing" : matchingCandidates.get(0).id.toString();
+                     String baseSprite = matchingCandidates.isEmpty() ? "missing" : matchingCandidates.get(0).id.toString();
                      if (matchingCandidates.isEmpty()) {
-                        value++;
+                        missingBase++;
                      }
 
-                     Map<String, MinimapSpriteResolver.Candidate> candidateByKey = new LinkedHashMap<>();
+                     Map<String, MinimapSpriteResolver.Candidate> candidateByForm = new LinkedHashMap<>();
 
-                     for (MinimapSpriteResolver.Candidate candidate2 : matchingFormCandidates(species)) {
-                        String rawSuffixAfterSpecies = rawSuffixAfterSpecies(candidate2.rawBase, species);
-                        if (rawSuffixAfterSpecies != null) {
-                           String text2 = rawSuffixAfterSpecies.isBlank() ? "__base__" : SpeciesInfo.normalize(rawSuffixAfterSpecies);
-                           if (!text2.isBlank()) {
-                              candidateByKey.putIfAbsent(text2, candidate2);
+                     for (MinimapSpriteResolver.Candidate candidate : matchingFormCandidates(species)) {
+                        String suffix = rawSuffixAfterSpecies(candidate.rawBase, species);
+                        if (suffix != null) {
+                           String formKey = suffix.isBlank() ? "__base__" : SpeciesInfo.normalize(suffix);
+                           if (!formKey.isBlank()) {
+                              candidateByForm.putIfAbsent(formKey, candidate);
                            }
                         }
                      }
 
-                     List<String> texts2 = new ArrayList<>();
+                     List<String> formMappings = new ArrayList<>();
 
                      for (DataIndex.FormSpawnOption formSpawnOption : index.spawnFormOptions(species.key())) {
-                        MinimapSpriteResolver.Candidate candidate2 = null;
+                        MinimapSpriteResolver.Candidate candidate = null;
 
-                        for (String text2 : FormSpriteKeyResolver.spriteKeys(species, formSpawnOption.key(), formSpawnOption.label())) {
-                           candidate2 = (MinimapSpriteResolver.Candidate)candidateByKey.get("__base__".equals(text2) ? text2 : SpeciesInfo.normalize(text2));
-                           if (candidate2 != null) {
+                        for (String spriteKey : FormSpriteKeyResolver.spriteKeys(species, formSpawnOption.key(), formSpawnOption.label())) {
+                           candidate = (MinimapSpriteResolver.Candidate)candidateByForm.get("__base__".equals(spriteKey) ? spriteKey : SpeciesInfo.normalize(spriteKey));
+                           if (candidate != null) {
                               break;
                            }
                         }
 
-                        if (candidate2 == null) {
-                           number2++;
-                           texts2.add(formSpawnOption.key() + "=missing");
+                        if (candidate == null) {
+                           missingForms++;
+                           formMappings.add(formSpawnOption.key() + "=missing");
                         } else {
-                           value2++;
-                           texts2.add(formSpawnOption.key() + "=" + candidate2.id);
+                           mappedForms++;
+                           formMappings.add(formSpawnOption.key() + "=" + candidate.id);
                         }
                      }
 
-                     if (!texts2.isEmpty() || matchingCandidates.isEmpty()) {
-                         List<String> texts3 = matchingCandidates.stream().limit(12L).map(item -> item.id.toString()).toList();
-                        String text2 = matchingCandidates.size() > texts3.size() ? " +" + (matchingCandidates.size() - texts3.size()) + " more" : "";
-                        texts.add(
+                     if (!formMappings.isEmpty() || matchingCandidates.isEmpty()) {
+                         List<String> preview = matchingCandidates.stream().limit(12L).map(item -> item.id.toString()).toList();
+                        String more = matchingCandidates.size() > preview.size() ? " +" + (matchingCandidates.size() - preview.size()) + " more" : "";
+                        lines.add(
                            "SPRITE species="
                               + species.key()
                               + " base="
-                              + text
+                              + baseSprite
                               + " selectableForms="
-                              + texts2
+                              + formMappings
                               + " cycleCount="
                               + matchingCandidates.size()
                               + " cyclePreview="
-                              + texts3
-                              + text2
+                              + preview
+                              + more
                         );
                      }
                   }
 
-                  texts.add(
+                  lines.add(
                      0,
                      "SPRITE-SUMMARY candidates="
                         + candidates.size()
                         + " species="
                         + index.browserSpecies().size()
                         + " missingBase="
-                        + value
+                        + missingBase
                         + " mappedSelectableForms="
-                        + value2
+                        + mappedForms
                         + " missingSelectableForms="
-                        + number2
+                        + missingForms
                   );
-                  SessionDiagnostics.auditLines(texts);
+                  SessionDiagnostics.auditLines(lines);
                } catch (Throwable error) {
                   SessionDiagnostics.error("sprite-audit", error);
                }
@@ -248,9 +247,9 @@ public final class MinimapSpriteResolver {
    }
 
    private static synchronized void ensureIndex() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance != null) {
-         ResourceManager resourceManager = instance.getResourceManager();
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client != null) {
+         ResourceManager resourceManager = client.getResourceManager();
          if (resourceManager != indexedManager || !indexReady) {
             generation++;
             indexedManager = resourceManager;
@@ -274,53 +273,53 @@ public final class MinimapSpriteResolver {
                return;
             }
 
-            List<MinimapSpriteResolver.Candidate> value = new ArrayList<>(resourceById.size());
-            Map<Integer, List<MinimapSpriteResolver.Candidate>> candidatesByNumber = new HashMap<>();
+            List<MinimapSpriteResolver.Candidate> found = new ArrayList<>(resourceById.size());
+            Map<Integer, List<MinimapSpriteResolver.Candidate>> byDex = new HashMap<>();
 
             for (Entry<Identifier, Resource> entry : resourceById.entrySet()) {
-               Identifier key2 = entry.getKey();
-               String lower = key2.getPath().toLowerCase(Locale.ROOT);
-               Resource resource2;
-               String text;
-               if (!isVanillaMobIcon(lower, text = (resource2 = entry.getValue()).getPackId() == null ? "" : resource2.getPackId().toLowerCase(Locale.ROOT))
-                  && !isUnwantedSpriteTree(lower)) {
-                  String part = lower.substring(lower.lastIndexOf(47) + 1, lower.length() - 4);
-                  MinimapSpriteResolver.Candidate candidate2 = new MinimapSpriteResolver.Candidate(
-                     key2, resource2, normalize(part), part.toLowerCase(Locale.ROOT), lower, text
+               Identifier id = entry.getKey();
+               String path = id.getPath().toLowerCase(Locale.ROOT);
+               Resource resource;
+               String packId;
+               if (!isVanillaMobIcon(path, packId = (resource = entry.getValue()).getPackId() == null ? "" : resource.getPackId().toLowerCase(Locale.ROOT))
+                  && !isUnwantedSpriteTree(path)) {
+                  String baseName = path.substring(path.lastIndexOf(47) + 1, path.length() - 4);
+                  MinimapSpriteResolver.Candidate candidate = new MinimapSpriteResolver.Candidate(
+                     id, resource, normalize(baseName), baseName.toLowerCase(Locale.ROOT), path, packId
                   );
-                  value.add(candidate2);
-                  int leadingDex = leadingDex(part);
-                  if (leadingDex > 0) {
-                     candidatesByNumber.computeIfAbsent(leadingDex, item -> new ArrayList<>()).add(candidate2);
+                  found.add(candidate);
+                  int dex = leadingDex(baseName);
+                  if (dex > 0) {
+                     byDex.computeIfAbsent(dex, item -> new ArrayList<>()).add(candidate);
                   }
                }
             }
 
-            candidates = List.copyOf(value);
-            Map<Integer, List<MinimapSpriteResolver.Candidate>> candidatesByNumber2 = new HashMap<>();
-            candidatesByNumber.forEach((item, item2) -> candidatesByNumber2.put(item, List.copyOf(item2)));
-            candidatesByDex = Map.copyOf(candidatesByNumber2);
+            candidates = List.copyOf(found);
+            Map<Integer, List<MinimapSpriteResolver.Candidate>> frozen = new HashMap<>();
+            byDex.forEach((dex, dexCandidates) -> frozen.put(dex, List.copyOf(dexCandidates)));
+            candidatesByDex = Map.copyOf(frozen);
             indexReady = true;
          }
       }
    }
 
-   private static int leadingDex(String text) {
-      if (text != null && !text.isBlank()) {
-         int number = 0;
+   private static int leadingDex(String name) {
+      if (name != null && !name.isBlank()) {
+         int digits = 0;
 
-         while (number < text.length() && Character.isDigit(text.charAt(number))) {
-            number++;
+         while (digits < name.length() && Character.isDigit(name.charAt(digits))) {
+            digits++;
          }
 
-         if (number != 0 && number <= 4) {
-            char character;
-            if (number < text.length() && (character = text.charAt(number)) != '_' && character != '-') {
+         if (digits != 0 && digits <= 4) {
+            char separator;
+            if (digits < name.length() && (separator = name.charAt(digits)) != '_' && separator != '-') {
                return -1;
             }
 
             try {
-               return Integer.parseInt(text.substring(0, number));
+               return Integer.parseInt(name.substring(0, digits));
             } catch (NumberFormatException error) {
                return -1;
             }
@@ -333,49 +332,49 @@ public final class MinimapSpriteResolver {
    }
 
    private static List<MinimapSpriteResolver.Candidate> candidatePool(SpeciesInfo species) {
-      int number = species == null ? Integer.MAX_VALUE : species.nationalPokedexNumber();
-      List list;
-      return number != Integer.MAX_VALUE && (list = candidatesByDex.get(number)) != null && !list.isEmpty() ? list : candidates;
+      int dex = species == null ? Integer.MAX_VALUE : species.nationalPokedexNumber();
+      List pool;
+      return dex != Integer.MAX_VALUE && (pool = candidatesByDex.get(dex)) != null && !pool.isEmpty() ? pool : candidates;
    }
 
    private static MinimapSpriteResolver.SpriteRef resolveBase(SpeciesInfo species) {
-      List matchingCandidates = matchingCandidates(species);
-      if (matchingCandidates.isEmpty()) {
+      List matches = matchingCandidates(species);
+      if (matches.isEmpty()) {
          return null;
       }
 
-      MinimapSpriteResolver.Candidate value = (MinimapSpriteResolver.Candidate)matchingCandidates.get(0);
-      MinimapSpriteResolver.Dimensions dimensions = DIMENSIONS.computeIfAbsent(value.id, item -> readDimensions(value.resource));
-      return new MinimapSpriteResolver.SpriteRef(value.id, dimensions.width, dimensions.height);
+      MinimapSpriteResolver.Candidate best = (MinimapSpriteResolver.Candidate)matches.get(0);
+      MinimapSpriteResolver.Dimensions dimensions = DIMENSIONS.computeIfAbsent(best.id, item -> readDimensions(best.resource));
+      return new MinimapSpriteResolver.SpriteRef(best.id, dimensions.width, dimensions.height);
    }
 
    private static void scheduleForms(SpeciesInfo species) {
       if (species != null && !isCollapsedVisualSpecies(species) && indexReady) {
          String resourceId = species.resourceId();
          if (!FORM_OPTIONS.containsKey(resourceId) && !PENDING_FORMS.contains(resourceId)) {
-            List candidatePool = candidatePool(species);
-            if (candidatePool.size() <= 1) {
+            List pool = candidatePool(species);
+            if (pool.size() <= 1) {
                FORM_OPTIONS.putIfAbsent(resourceId, List.of());
             } else if (PENDING_FORMS.size() < 24 && PENDING_FORMS.add(resourceId)) {
-               long number = generation;
+               long scheduledGeneration = generation;
                FORM_WORKER.execute(
                   () -> {
                      long startNanos = System.nanoTime();
 
                      try {
-                        MinimapSpriteResolver.Resolution all = resolveAll(species);
-                        if (number == generation) {
-                           if (!all.sprites().isEmpty()) {
-                              RESOLVED.put(resourceId, all.sprites());
+                        MinimapSpriteResolver.Resolution resolution = resolveAll(species);
+                        if (scheduledGeneration == generation) {
+                           if (!resolution.sprites().isEmpty()) {
+                              RESOLVED.put(resourceId, resolution.sprites());
                            }
 
-                           FORM_OPTIONS.put(resourceId, all.options());
-                           FORM_SPRITES.put(resourceId, all.byForm());
-                           long value = (System.nanoTime() - startNanos) / 1000000L;
-                           if (value >= 20L || all.options().size() >= 8) {
+                           FORM_OPTIONS.put(resourceId, resolution.options());
+                           FORM_SPRITES.put(resourceId, resolution.byForm());
+                           long elapsedMs = (System.nanoTime() - startNanos) / 1000000L;
+                           if (elapsedMs >= 20L || resolution.options().size() >= 8) {
                               SessionDiagnostics.event(
                                  "sprite-forms-ready",
-                                 "pokemon=" + species.key() + " forms=" + all.options().size() + " sprites=" + all.sprites().size() + " elapsedMs=" + value
+                                 "pokemon=" + species.key() + " forms=" + resolution.options().size() + " sprites=" + resolution.sprites().size() + " elapsedMs=" + elapsedMs
                               );
                            }
 
@@ -395,39 +394,39 @@ public final class MinimapSpriteResolver {
    }
 
    private static MinimapSpriteResolver.Resolution resolveAll(SpeciesInfo species) {
-      List<MinimapSpriteResolver.Candidate> matchingFormCandidates = matchingFormCandidates(species);
-      if (matchingFormCandidates.isEmpty()) {
+      List<MinimapSpriteResolver.Candidate> formCandidates = matchingFormCandidates(species);
+      if (formCandidates.isEmpty()) {
          return new MinimapSpriteResolver.Resolution(List.of(), List.of(), Map.of());
       }
 
-      List<MinimapSpriteResolver.Candidate> matchingCandidates = matchingCandidates(species);
-      List<MinimapSpriteResolver.SpriteRef> spriteRefs = new ArrayList<>(matchingCandidates.size());
+      List<MinimapSpriteResolver.Candidate> cycleCandidates = matchingCandidates(species);
+      List<MinimapSpriteResolver.SpriteRef> spriteRefs = new ArrayList<>(cycleCandidates.size());
 
-      for (MinimapSpriteResolver.Candidate value : matchingCandidates) {
-         MinimapSpriteResolver.Dimensions dimensions = DIMENSIONS.computeIfAbsent(value.id, item -> readDimensions(value.resource));
-         spriteRefs.add(new MinimapSpriteResolver.SpriteRef(value.id, dimensions.width, dimensions.height));
+      for (MinimapSpriteResolver.Candidate candidate : cycleCandidates) {
+         MinimapSpriteResolver.Dimensions dimensions = DIMENSIONS.computeIfAbsent(candidate.id, item -> readDimensions(candidate.resource));
+         spriteRefs.add(new MinimapSpriteResolver.SpriteRef(candidate.id, dimensions.width, dimensions.height));
       }
 
-      Map<String, MinimapSpriteResolver.FormSpriteOption> formSpriteOptionByKey = new LinkedHashMap<>();
-      Map<String, MinimapSpriteResolver.SpriteRef> spriteRefByKey = new LinkedHashMap<>();
+      Map<String, MinimapSpriteResolver.FormSpriteOption> optionByForm = new LinkedHashMap<>();
+      Map<String, MinimapSpriteResolver.SpriteRef> spriteByForm = new LinkedHashMap<>();
 
-      for (MinimapSpriteResolver.Candidate value : matchingFormCandidates) {
-         MinimapSpriteResolver.Dimensions dimensions = DIMENSIONS.computeIfAbsent(value.id, item -> readDimensions(value.resource));
-         MinimapSpriteResolver.SpriteRef spriteRef = new MinimapSpriteResolver.SpriteRef(value.id, dimensions.width, dimensions.height);
-         String rawSuffixAfterSpecies = rawSuffixAfterSpecies(value.rawBase, species);
-         if (rawSuffixAfterSpecies != null && rawSuffixAfterSpecies.isBlank()) {
-            spriteRefByKey.putIfAbsent("__base__", spriteRef);
+      for (MinimapSpriteResolver.Candidate candidate : formCandidates) {
+         MinimapSpriteResolver.Dimensions dimensions = DIMENSIONS.computeIfAbsent(candidate.id, item -> readDimensions(candidate.resource));
+         MinimapSpriteResolver.SpriteRef spriteRef = new MinimapSpriteResolver.SpriteRef(candidate.id, dimensions.width, dimensions.height);
+         String suffix = rawSuffixAfterSpecies(candidate.rawBase, species);
+         if (suffix != null && suffix.isBlank()) {
+            spriteByForm.putIfAbsent("__base__", spriteRef);
          } else {
-            String text;
-            if (rawSuffixAfterSpecies != null && !rawSuffixAfterSpecies.isBlank() && !(text = SpeciesInfo.normalize(rawSuffixAfterSpecies)).isBlank()) {
-               String friendlySpriteFormLabel = friendlySpriteFormLabel(species, rawSuffixAfterSpecies);
-               formSpriteOptionByKey.putIfAbsent(text, new MinimapSpriteResolver.FormSpriteOption(text, friendlySpriteFormLabel));
-               spriteRefByKey.putIfAbsent(text, spriteRef);
+            String formKey;
+            if (suffix != null && !suffix.isBlank() && !(formKey = SpeciesInfo.normalize(suffix)).isBlank()) {
+               String label = friendlySpriteFormLabel(species, suffix);
+               optionByForm.putIfAbsent(formKey, new MinimapSpriteResolver.FormSpriteOption(formKey, label));
+               spriteByForm.putIfAbsent(formKey, spriteRef);
             }
          }
       }
 
-      return new MinimapSpriteResolver.Resolution(List.copyOf(spriteRefs), List.copyOf(formSpriteOptionByKey.values()), Map.copyOf(spriteRefByKey));
+      return new MinimapSpriteResolver.Resolution(List.copyOf(spriteRefs), List.copyOf(optionByForm.values()), Map.copyOf(spriteByForm));
    }
 
    private static List<MinimapSpriteResolver.Candidate> matchingCandidates(SpeciesInfo species) {
@@ -435,21 +434,21 @@ public final class MinimapSpriteResolver {
          return List.of();
       }
 
-      String normalize = SpeciesInfo.normalize(species.key());
-      if (normalize.isBlank()) {
+      String speciesKey = SpeciesInfo.normalize(species.key());
+      if (speciesKey.isBlank()) {
          return List.of();
       }
 
-      int nationalPokedexNumber = species.nationalPokedexNumber();
-      String text = nationalPokedexNumber == Integer.MAX_VALUE ? "" : Integer.toString(nationalPokedexNumber);
-      String value = nationalPokedexNumber == Integer.MAX_VALUE ? "" : String.format(Locale.ROOT, "%03d", nationalPokedexNumber);
-      String text2 = nationalPokedexNumber == Integer.MAX_VALUE ? "" : String.format(Locale.ROOT, "%04d", nationalPokedexNumber);
+      int dex = species.nationalPokedexNumber();
+      String dexPlain = dex == Integer.MAX_VALUE ? "" : Integer.toString(dex);
+      String dex3 = dex == Integer.MAX_VALUE ? "" : String.format(Locale.ROOT, "%03d", dex);
+      String dex4 = dex == Integer.MAX_VALUE ? "" : String.format(Locale.ROOT, "%04d", dex);
       return candidatePool(species)
          .stream()
-         .map(item -> new MinimapSpriteResolver.ScoredCandidate(item, score(item, normalize, text, value, text2)))
+         .map(item -> new MinimapSpriteResolver.ScoredCandidate(item, score(item, speciesKey, dexPlain, dex3, dex4)))
          .filter(scoredCandidate -> scoredCandidate.score < Integer.MAX_VALUE)
          .filter(scoredCandidate -> !isShiny(scoredCandidate.candidate))
-         .filter(scoredCandidate -> isAllowedCycleSprite(scoredCandidate.candidate, species, normalize, text, value, text2))
+         .filter(scoredCandidate -> isAllowedCycleSprite(scoredCandidate.candidate, species, speciesKey, dexPlain, dex3, dex4))
          .sorted(Comparator.comparingInt(MinimapSpriteResolver.ScoredCandidate::score).thenComparing(item -> item.candidate.id.toString()))
          .map(MinimapSpriteResolver.ScoredCandidate::candidate)
          .distinct()
@@ -461,21 +460,21 @@ public final class MinimapSpriteResolver {
          return List.of();
       }
 
-      String normalize = SpeciesInfo.normalize(species.key());
-      if (normalize.isBlank()) {
+      String speciesKey = SpeciesInfo.normalize(species.key());
+      if (speciesKey.isBlank()) {
          return List.of();
       }
 
-      int nationalPokedexNumber = species.nationalPokedexNumber();
-      String text = nationalPokedexNumber == Integer.MAX_VALUE ? "" : Integer.toString(nationalPokedexNumber);
-      String value = nationalPokedexNumber == Integer.MAX_VALUE ? "" : String.format(Locale.ROOT, "%03d", nationalPokedexNumber);
-      String text2 = nationalPokedexNumber == Integer.MAX_VALUE ? "" : String.format(Locale.ROOT, "%04d", nationalPokedexNumber);
+      int dex = species.nationalPokedexNumber();
+      String dexPlain = dex == Integer.MAX_VALUE ? "" : Integer.toString(dex);
+      String dex3 = dex == Integer.MAX_VALUE ? "" : String.format(Locale.ROOT, "%03d", dex);
+      String dex4 = dex == Integer.MAX_VALUE ? "" : String.format(Locale.ROOT, "%04d", dex);
       return candidatePool(species)
          .stream()
-         .map(item -> new MinimapSpriteResolver.ScoredCandidate(item, score(item, normalize, text, value, text2)))
+         .map(item -> new MinimapSpriteResolver.ScoredCandidate(item, score(item, speciesKey, dexPlain, dex3, dex4)))
          .filter(scoredCandidate -> scoredCandidate.score < Integer.MAX_VALUE)
          .filter(scoredCandidate -> !isShiny(scoredCandidate.candidate))
-         .filter(scoredCandidate -> isAllowedFormSprite(scoredCandidate.candidate, species, normalize, text, value, text2))
+         .filter(scoredCandidate -> isAllowedFormSprite(scoredCandidate.candidate, species, speciesKey, dexPlain, dex3, dex4))
          .sorted(Comparator.comparingInt(MinimapSpriteResolver.ScoredCandidate::score).thenComparing(item -> item.candidate.id.toString()))
          .map(MinimapSpriteResolver.ScoredCandidate::candidate)
          .distinct()
@@ -486,68 +485,68 @@ public final class MinimapSpriteResolver {
       return false;
    }
 
-   private static String rawSuffixAfterSpecies(String text, SpeciesInfo species) {
-      if (text != null && species != null) {
-         String lower = text.toLowerCase(Locale.ROOT);
-         int nationalPokedexNumber = species.nationalPokedexNumber();
-         if (nationalPokedexNumber != Integer.MAX_VALUE) {
-            for (String value2 : List.of(String.format(Locale.ROOT, "%04d_", nationalPokedexNumber), String.format(Locale.ROOT, "%03d_", nationalPokedexNumber), nationalPokedexNumber + "_")) {
-               String text3 = value2;
-               if (lower.startsWith(text3)) {
-                  lower = lower.substring(text3.length());
+   private static String rawSuffixAfterSpecies(String rawBase, SpeciesInfo species) {
+      if (rawBase != null && species != null) {
+         String name = rawBase.toLowerCase(Locale.ROOT);
+         int dex = species.nationalPokedexNumber();
+         if (dex != Integer.MAX_VALUE) {
+            for (String prefix : List.of(String.format(Locale.ROOT, "%04d_", dex), String.format(Locale.ROOT, "%03d_", dex), dex + "_")) {
+               String dexPrefix = prefix;
+               if (name.startsWith(dexPrefix)) {
+                  name = name.substring(dexPrefix.length());
                   break;
                }
             }
          }
 
-         String value = species.key().toLowerCase(Locale.ROOT).replace('-', '_');
-         if (lower.equals(value)) {
+         String speciesKey = species.key().toLowerCase(Locale.ROOT).replace('-', '_');
+         if (name.equals(speciesKey)) {
             return "";
          }
 
-         if (lower.startsWith(value + "_")) {
-            return lower.substring(value.length() + 1);
+         if (name.startsWith(speciesKey + "_")) {
+            return name.substring(speciesKey.length() + 1);
          }
 
-         String normalize = SpeciesInfo.normalize(lower);
-         String text2;
-         return normalize.startsWith(text2 = SpeciesInfo.normalize(species.key())) && normalize.length() > text2.length() ? normalize.substring(text2.length()) : null;
+         String normalizedName = SpeciesInfo.normalize(name);
+         String normalizedKey;
+         return normalizedName.startsWith(normalizedKey = SpeciesInfo.normalize(species.key())) && normalizedName.length() > normalizedKey.length() ? normalizedName.substring(normalizedKey.length()) : null;
       } else {
          return null;
       }
    }
 
-   private static String friendlySpriteFormLabel(SpeciesInfo species, String text) {
-      String value = text == null ? "" : text.toLowerCase(Locale.ROOT).replace('-', '_');
+   private static String friendlySpriteFormLabel(SpeciesInfo species, String suffix) {
+      String form = suffix == null ? "" : suffix.toLowerCase(Locale.ROOT).replace('-', '_');
       if ("floette".equals(SpeciesInfo.normalize(species.key()))) {
-         if (value.equals("eternal")) {
+         if (form.equals("eternal")) {
             return "Eternal Flower";
          }
 
-         if (value.matches("red|yellow|orange|blue|white|pink|purple|black|green|cyan|brown")) {
-            return prettyWords(value) + " Flower";
+         if (form.matches("red|yellow|orange|blue|white|pink|purple|black|green|cyan|brown")) {
+            return prettyWords(form) + " Flower";
          }
       }
 
-      return prettyWords(value);
+      return prettyWords(form);
    }
 
    private static String prettyWords(String text) {
       if (text != null && !text.isBlank()) {
-         String value = text.replace('_', ' ').replace('-', ' ');
-         StringBuilder builder = new StringBuilder(value.length());
-         boolean flag = true;
+         String spaced = text.replace('_', ' ').replace('-', ' ');
+         StringBuilder builder = new StringBuilder(spaced.length());
+         boolean capitalizeNext = true;
 
-         for (char character : value.toCharArray()) {
-            if (flag && Character.isLetter(character)) {
+         for (char character : spaced.toCharArray()) {
+            if (capitalizeNext && Character.isLetter(character)) {
                builder.append(Character.toUpperCase(character));
-               flag = false;
+               capitalizeNext = false;
             } else {
                builder.append(character);
             }
 
             if (character == ' ') {
-               flag = true;
+               capitalizeNext = true;
             }
          }
 
@@ -557,204 +556,164 @@ public final class MinimapSpriteResolver {
       }
    }
 
-   private static boolean isUnwantedSpriteTree(String text) {
-      if (text == null) {
+   private static boolean isUnwantedSpriteTree(String path) {
+      if (path == null) {
          return false;
       }
 
-      String lower = text.toLowerCase(Locale.ROOT);
-      return lower.contains("/sprite/shiny/")
-         || lower.contains("/sprite/shiny_raw/")
-         || lower.contains("/sprite/radiant/")
-         || lower.contains("/sprite/regular_raw/")
-         || lower.contains("/sprite/raw/");
+      String lowerPath = path.toLowerCase(Locale.ROOT);
+      return lowerPath.contains("/sprite/shiny/")
+         || lowerPath.contains("/sprite/shiny_raw/")
+         || lowerPath.contains("/sprite/radiant/")
+         || lowerPath.contains("/sprite/regular_raw/")
+         || lowerPath.contains("/sprite/raw/");
    }
 
-   private static boolean isAllowedCycleSprite(MinimapSpriteResolver.Candidate value, SpeciesInfo species, String text, String text2, String value2, String text3) {
-      String normalizedBase2 = value.normalizedBase;
-      String suffixAfterSpecies = suffixAfterSpecies(normalizedBase2, text, text2, value2, text3);
-      if (suffixAfterSpecies == null) {
+   private static boolean isAllowedCycleSprite(MinimapSpriteResolver.Candidate candidate, SpeciesInfo species, String speciesKey, String dexPlain, String dex3, String dex4) {
+      String normalizedBase = candidate.normalizedBase;
+      String suffix = suffixAfterSpecies(normalizedBase, speciesKey, dexPlain, dex3, dex4);
+      if (suffix == null) {
          return false;
       }
 
-      if (suffixAfterSpecies.isBlank()) {
+      if (suffix.isBlank()) {
          return true;
       }
 
-      String value3 = value.path == null ? "" : value.path.toLowerCase(Locale.ROOT);
-      return !value3.contains("/sprite/regular/")
+      String path = candidate.path == null ? "" : candidate.path.toLowerCase(Locale.ROOT);
+      return !path.contains("/sprite/regular/")
          ? false
-         : !suffixAfterSpecies.contains("shiny")
-            && !suffixAfterSpecies.contains("radiant")
-            && !suffixAfterSpecies.contains("bias")
-            && !suffixAfterSpecies.endsWith("alt")
-            && !suffixAfterSpecies.contains("terastallizes")
-            && !suffixAfterSpecies.contains("overdrive");
+         : !suffix.contains("shiny")
+            && !suffix.contains("radiant")
+            && !suffix.contains("bias")
+            && !suffix.endsWith("alt")
+            && !suffix.contains("terastallizes")
+            && !suffix.contains("overdrive");
    }
 
-   private static boolean isAllowedFormSprite(MinimapSpriteResolver.Candidate value, SpeciesInfo species, String text, String text2, String value2, String text3) {
-      String suffixAfterSpecies = suffixAfterSpecies(value.normalizedBase, text, text2, value2, text3);
-      if (suffixAfterSpecies == null) {
+   private static boolean isAllowedFormSprite(MinimapSpriteResolver.Candidate candidate, SpeciesInfo species, String speciesKey, String dexPlain, String dex3, String dex4) {
+      String suffix = suffixAfterSpecies(candidate.normalizedBase, speciesKey, dexPlain, dex3, dex4);
+      if (suffix == null) {
          return false;
       }
 
-      if (suffixAfterSpecies.isBlank()) {
+      if (suffix.isBlank()) {
          return true;
       }
 
-      String value3 = value.path == null ? "" : value.path.toLowerCase(Locale.ROOT);
-      return !value3.contains("/sprite/regular/")
+      String path = candidate.path == null ? "" : candidate.path.toLowerCase(Locale.ROOT);
+      return !path.contains("/sprite/regular/")
          ? false
-         : !suffixAfterSpecies.contains("shiny") && !suffixAfterSpecies.contains("radiant") && !suffixAfterSpecies.endsWith("alt") && !suffixAfterSpecies.contains("terastallizes") && !suffixAfterSpecies.contains("overdrive");
+         : !suffix.contains("shiny") && !suffix.contains("radiant") && !suffix.endsWith("alt") && !suffix.contains("terastallizes") && !suffix.contains("overdrive");
    }
 
-   private static String suffixAfterSpecies(String text, String value, String text2, String value2, String text3) {
-      if (text != null && value != null && !value.isBlank()) {
-         for (String value3 : List.of(text3, value2, text2)) {
-            String text4;
-            if (value3 != null && !value3.isBlank() && text.startsWith(text4 = value3 + value)) {
-               return text.substring(text4.length());
+   private static String suffixAfterSpecies(String normalizedBase, String speciesKey, String dexPlain, String dex3, String dex4) {
+      if (normalizedBase != null && speciesKey != null && !speciesKey.isBlank()) {
+         for (String dexPrefix : List.of(dex4, dex3, dexPlain)) {
+            String prefix;
+            if (dexPrefix != null && !dexPrefix.isBlank() && normalizedBase.startsWith(prefix = dexPrefix + speciesKey)) {
+               return normalizedBase.substring(prefix.length());
             }
          }
 
-         return text.startsWith(value) ? text.substring(value.length()) : null;
+         return normalizedBase.startsWith(speciesKey) ? normalizedBase.substring(speciesKey.length()) : null;
       } else {
          return null;
       }
    }
 
-   private static boolean isShiny(MinimapSpriteResolver.Candidate value) {
-      String text = value.path == null ? "" : value.path;
-      String text2 = value.normalizedBase == null ? "" : value.normalizedBase;
-      return text.contains("shiny") || text2.contains("shiny");
+   private static boolean isShiny(MinimapSpriteResolver.Candidate candidate) {
+      String path = candidate.path == null ? "" : candidate.path;
+      String normalizedBase = candidate.normalizedBase == null ? "" : candidate.normalizedBase;
+      return path.contains("shiny") || normalizedBase.contains("shiny");
    }
 
-   private static int score(MinimapSpriteResolver.Candidate value, String text, String text2, String value2, String text3) {
-      String normalizedBase2 = value.normalizedBase;
-      if (normalizedBase2.isBlank()) {
+   private static int score(MinimapSpriteResolver.Candidate candidate, String speciesKey, String dexPlain, String dex3, String dex4) {
+      String base = candidate.normalizedBase;
+      if (base.isBlank()) {
          return Integer.MAX_VALUE;
       }
 
-      boolean flag = !text3.isBlank() && normalizedBase2.startsWith(text3 + text)
-         || !value2.isBlank() && normalizedBase2.startsWith(value2 + text)
-         || !text2.isBlank() && normalizedBase2.startsWith(text2 + text);
-      boolean flag2 = value.packId.contains("cobble")
-         || value.packId.contains("pokemon")
-         || value.packId.contains("poke")
-         || value.packId.contains("e19")
-         || value.path.contains("/pokemon/")
-         || value.path.contains("/cobblemon/");
-      if (!flag && !flag2) {
+      boolean dexPrefixed = !dex4.isBlank() && base.startsWith(dex4 + speciesKey)
+         || !dex3.isBlank() && base.startsWith(dex3 + speciesKey)
+         || !dexPlain.isBlank() && base.startsWith(dexPlain + speciesKey);
+      boolean pokemonPack = candidate.packId.contains("cobble")
+         || candidate.packId.contains("pokemon")
+         || candidate.packId.contains("poke")
+         || candidate.packId.contains("e19")
+         || candidate.path.contains("/pokemon/")
+         || candidate.path.contains("/cobblemon/");
+      if (!dexPrefixed && !pokemonPack) {
          return Integer.MAX_VALUE;
       }
 
-      int number;
-      if (!text3.isBlank() && normalizedBase2.equals(text3 + text)) {
-         number = 0;
-      } else if (!value2.isBlank() && normalizedBase2.equals(value2 + text)) {
-         number = 1;
-      } else if (!text2.isBlank() && normalizedBase2.equals(text2 + text)) {
-         number = 2;
-      } else if (normalizedBase2.equals(text)) {
-         number = 8;
-      } else if ((text3.isBlank() || !normalizedBase2.startsWith(text3 + text))
-         && (value2.isBlank() || !normalizedBase2.startsWith(value2 + text))
-         && (text2.isBlank() || !normalizedBase2.startsWith(text2 + text))) {
-         if (normalizedBase2.startsWith(text)) {
-            number = 24 + Math.max(0, normalizedBase2.length() - text.length());
+      int score;
+      if (!dex4.isBlank() && base.equals(dex4 + speciesKey)) {
+         score = 0;
+      } else if (!dex3.isBlank() && base.equals(dex3 + speciesKey)) {
+         score = 1;
+      } else if (!dexPlain.isBlank() && base.equals(dexPlain + speciesKey)) {
+         score = 2;
+      } else if (base.equals(speciesKey)) {
+         score = 8;
+      } else if ((dex4.isBlank() || !base.startsWith(dex4 + speciesKey))
+         && (dex3.isBlank() || !base.startsWith(dex3 + speciesKey))
+         && (dexPlain.isBlank() || !base.startsWith(dexPlain + speciesKey))) {
+         if (base.startsWith(speciesKey)) {
+            score = 24 + Math.max(0, base.length() - speciesKey.length());
          } else {
-            if (!normalizedBase2.endsWith(text)) {
+            if (!base.endsWith(speciesKey)) {
                return Integer.MAX_VALUE;
             }
 
-            String part = normalizedBase2.substring(0, normalizedBase2.length() - text.length());
-            number = !part.isBlank() && part.chars().allMatch(Character::isDigit) ? 5 + part.length() : 30 + part.length();
+            String prefix = base.substring(0, base.length() - speciesKey.length());
+            score = !prefix.isBlank() && prefix.chars().allMatch(Character::isDigit) ? 5 + prefix.length() : 30 + prefix.length();
          }
       } else {
-         number = 18 + Math.max(0, normalizedBase2.length() - text.length());
+         score = 18 + Math.max(0, base.length() - speciesKey.length());
       }
 
-      String path2 = value.path;
-      if (path2.contains("/pokemon/")) {
-         number -= 2;
+      String path = candidate.path;
+      if (path.contains("/pokemon/")) {
+         score -= 2;
       }
 
-      if (value.packId.contains("cobble") || value.packId.contains("pokemon") || value.packId.contains("poke") || value.packId.contains("e19")) {
-         number -= 4;
+      if (candidate.packId.contains("cobble") || candidate.packId.contains("pokemon") || candidate.packId.contains("poke") || candidate.packId.contains("e19")) {
+         score -= 4;
       }
 
-      if (path2.contains("mega") || path2.contains("gmax") || path2.contains("gigantamax")) {
-         number += 500;
+      if (path.contains("mega") || path.contains("gmax") || path.contains("gigantamax")) {
+         score += 500;
       }
 
-      return Math.max(0, number);
+      return Math.max(0, score);
    }
 
-   private static boolean isVanillaMobIcon(String text, String value) {
-      String text2 = text == null ? "" : text.toLowerCase(Locale.ROOT);
-      String value2 = value == null ? "" : value.toLowerCase(Locale.ROOT);
-      return text2.contains("/minecraft/") || text2.contains("/vanilla/") || value2.equals("vanilla") || value2.contains("minecraft default");
+   private static boolean isVanillaMobIcon(String path, String packId) {
+      String lowerPath = path == null ? "" : path.toLowerCase(Locale.ROOT);
+      String lowerPackId = packId == null ? "" : packId.toLowerCase(Locale.ROOT);
+      return lowerPath.contains("/minecraft/") || lowerPath.contains("/vanilla/") || lowerPackId.equals("vanilla") || lowerPackId.contains("minecraft default");
    }
 
-   private static MinimapSpriteResolver.Dimensions readDimensions(Resource value) {
-      try (InputStream inputStream = value.getInputStream()) {
-         DataInputStream dataInputStream = new DataInputStream(inputStream);
-
-         MinimapSpriteResolver.Dimensions dimensions;
-         label115: {
-            int number;
-            int number2;
-            try {
-               byte[] numbers = new byte[16];
-               dataInputStream.readFully(numbers);
-               number2 = dataInputStream.readInt();
-               number = dataInputStream.readInt();
-               if (number2 <= 0) {
-                  dimensions = new MinimapSpriteResolver.Dimensions(64, 64);
-                  break label115;
-               }
-            } catch (Throwable error) {
-               try {
-                  dataInputStream.close();
-               } catch (Throwable error2) {
-                  error.addSuppressed(error2);
-               }
-
-               throw error;
-            }
-
-            if (number2 <= 4096) {
-               if (number > 0) {
-                  if (number <= 4096) {
-                     dimensions = new MinimapSpriteResolver.Dimensions(number2, number);
-                     dataInputStream.close();
-                     return dimensions;
-                  }
-
-                  dimensions = new MinimapSpriteResolver.Dimensions(64, 64);
-                  dataInputStream.close();
-                  return dimensions;
-               }
-
-               dimensions = new MinimapSpriteResolver.Dimensions(64, 64);
-               dataInputStream.close();
-               return dimensions;
-            }
-
-            dimensions = new MinimapSpriteResolver.Dimensions(64, 64);
-            dataInputStream.close();
-            return dimensions;
+   /** Reads width and height from the PNG IHDR chunk; falls back to 64x64 for anything unreadable or out of range. */
+   private static MinimapSpriteResolver.Dimensions readDimensions(Resource resource) {
+      try (DataInputStream input = new DataInputStream(resource.getInputStream())) {
+         // 8-byte signature, then the IHDR chunk's 4-byte length and 4-byte type.
+         input.readFully(new byte[16]);
+         int width = input.readInt();
+         int height = input.readInt();
+         if (width > 0 && width <= 4096 && height > 0 && height <= 4096) {
+            return new MinimapSpriteResolver.Dimensions(width, height);
          }
 
-         dataInputStream.close();
-         return dimensions;
+         return new MinimapSpriteResolver.Dimensions(64, 64);
       } catch (IOException | RuntimeException error) {
          return new MinimapSpriteResolver.Dimensions(64, 64);
       }
    }
 
-   private static String normalize(String text) {
-      return text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+   private static String normalize(String name) {
+      return name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
    }
 
    private record Candidate(Identifier id, Resource resource, String normalizedBase, String rawBase, String path, String packId) {
