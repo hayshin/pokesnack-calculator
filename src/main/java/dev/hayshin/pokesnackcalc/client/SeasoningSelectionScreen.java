@@ -371,6 +371,12 @@ public final class SeasoningSelectionScreen extends Screen {
 
    @Override
    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+      // While typing in search, only Escape leaves; letters bound to inventory/calculator keys must reach the field.
+      if (keyCode != 256 && this.searchField != null && this.searchField.isFocused()) {
+         super.keyPressed(keyCode, scanCode, modifiers);
+         return true;
+      }
+
       return SeasoningUiHelper.handlePickerKey(this, keyCode, scanCode, modifiers) ? true : super.keyPressed(keyCode, scanCode, modifiers);
    }
 }
