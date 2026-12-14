@@ -52,23 +52,25 @@ public final class PerformanceWarmup {
    }
 
    public static List<SpeciesInfo> species() {
-      if (!dataReady) {
-         start();
-
-         while (loading && !dataReady) {
-            try {
-               PerformanceWarmup.class.wait();
-            } catch (InterruptedException error) {
-               Thread.currentThread().interrupt();
-               break;
-            }
-         }
-
+      synchronized (PerformanceWarmup.class) {
          if (!dataReady) {
-            species = DataIndex.get().browserSpecies();
-            dataReady = true;
-            loading = false;
-            spriteCursor = 0;
+            start();
+
+            while (loading && !dataReady) {
+               try {
+                  PerformanceWarmup.class.wait();
+               } catch (InterruptedException error) {
+                  Thread.currentThread().interrupt();
+                  break;
+               }
+            }
+
+            if (!dataReady) {
+               species = DataIndex.get().browserSpecies();
+               dataReady = true;
+               loading = false;
+               spriteCursor = 0;
+            }
          }
       }
 

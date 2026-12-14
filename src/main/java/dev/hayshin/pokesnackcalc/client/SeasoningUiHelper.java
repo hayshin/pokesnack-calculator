@@ -145,17 +145,14 @@ public final class SeasoningUiHelper {
             } catch (Throwable error) {
             }
          } else {
-            if (value instanceof Iterable) {
-               Object[] elements = (Object[])value;
-
+            if (value instanceof Iterable<?> elements) {
                for (Object element : elements) {
                   clearButtonValue(element, visited);
                }
             }
 
             if (value instanceof Object[]) {
-               Object[] elements;
-               for (Object element : elements = (Object[])value) {
+               for (Object element : (Object[])value) {
                   clearButtonValue(element, visited);
                }
             }
