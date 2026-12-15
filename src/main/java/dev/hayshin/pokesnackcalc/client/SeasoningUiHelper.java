@@ -69,7 +69,7 @@ public final class SeasoningUiHelper {
 
    public static void afterCalculatorRender(Object screen, Object context, int mouseX, int mouseY) {
       try {
-         if (booleanFieldOrFalse(screen, "pokemonSortMenuOpen") || booleanFieldOrFalse(screen, "pokemonFormDropdownOpen")) {
+         if (booleanFieldOrFalse(screen, "pokemonFormDropdownOpen")) {
             return;
          }
 
@@ -78,9 +78,8 @@ public final class SeasoningUiHelper {
          }
 
          int rightPanelX = intField(screen, "rightPanelX");
-         int uiTop = intField(screen, "uiTop");
          int slotX = rightPanelX + 6;
-         int firstSlotY = uiTop + 36;
+         int firstSlotY = intField(screen, "seasoningTop");
 
          for (int i = 0; i < Math.min(3, selected.length); i++) {
             int slotY = firstSlotY + i * 28;

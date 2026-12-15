@@ -19,7 +19,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-public final class SeasoningSelectionScreen extends Screen {
+public final class SeasoningSelectionScreen extends FittedScreen {
    private static final int ROW_HEIGHT = 18;
    private static final int BUTTON_HEIGHT = 16;
    private static final int ICON_BOX = 16;
@@ -74,7 +74,17 @@ public final class SeasoningSelectionScreen extends Screen {
    }
 
    @Override
-   protected void init() {
+   protected int minLayoutWidth() {
+      return 250;
+   }
+
+   @Override
+   protected int minLayoutHeight() {
+      return 220;
+   }
+
+   @Override
+   protected void initLayout() {
       int widestName = Arrays.stream(Seasoning.values()).map(item -> item.displayName).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(160);
       this.rowButtonWidth = Math.min(this.width - 76, Math.max(190, widestName + 22));
       this.boxWidth = Math.min(this.width - 20, this.rowButtonWidth + 16 + 18);
@@ -208,18 +218,18 @@ public final class SeasoningSelectionScreen extends Screen {
    }
 
    @Override
-   public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+   protected boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
       if (verticalAmount != 0.0 && this.maxScrollOffset() > 0) {
          this.scrollOffset = Math.max(0, Math.min(this.maxScrollOffset(), this.scrollOffset + (verticalAmount < 0.0 ? 2 : -2)));
          this.updateRows();
          return true;
       } else {
-         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+         return super.onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
       }
    }
 
    @Override
-   public boolean mouseClicked(double mouseX, double mouseY, int button) {
+   protected boolean onMouseClicked(double mouseX, double mouseY, int button) {
       if (button == 0 && this.searchClearVisible() && this.insideSearchClear(mouseX, mouseY)) {
          this.searchField.setText("");
          return true;
@@ -228,27 +238,27 @@ public final class SeasoningSelectionScreen extends Screen {
          this.setScrollFromMouse(mouseY);
          return true;
       } else {
-         return SeasoningUiHelper.afterMouseClicked(super.mouseClicked(mouseX, mouseY, button), this, button);
+         return SeasoningUiHelper.afterMouseClicked(super.onMouseClicked(mouseX, mouseY, button), this, button);
       }
    }
 
    @Override
-   public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+   protected boolean onMouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
       if (button == 0 && this.draggingScrollbar) {
          this.setScrollFromMouse(mouseY);
          return true;
       } else {
-         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+         return super.onMouseDragged(mouseX, mouseY, button, deltaX, deltaY);
       }
    }
 
    @Override
-   public boolean mouseReleased(double mouseX, double mouseY, int button) {
+   protected boolean onMouseReleased(double mouseX, double mouseY, int button) {
       if (button == 0 && this.draggingScrollbar) {
          this.draggingScrollbar = false;
          return true;
       } else {
-         return super.mouseReleased(mouseX, mouseY, button);
+         return super.onMouseReleased(mouseX, mouseY, button);
       }
    }
 
@@ -275,8 +285,8 @@ public final class SeasoningSelectionScreen extends Screen {
    }
 
    @Override
-   public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-      super.render(context, mouseX, mouseY, delta);
+   protected void renderLayout(DrawContext context, int mouseX, int mouseY, float delta) {
+      this.renderWidgets(context, mouseX, mouseY, delta);
       context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, 16777215);
       this.renderSearchClear(context, mouseX, mouseY);
       this.renderRowIcons(context);

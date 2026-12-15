@@ -13,7 +13,7 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 
-public final class BiomeSelectionScreen extends Screen {
+public final class BiomeSelectionScreen extends FittedScreen {
    private static final int ROW_HEIGHT = 18;
    private static final int BUTTON_HEIGHT = 16;
    private final Screen parent;
@@ -57,7 +57,17 @@ public final class BiomeSelectionScreen extends Screen {
    }
 
    @Override
-   protected void init() {
+   protected int minLayoutWidth() {
+      return 220;
+   }
+
+   @Override
+   protected int minLayoutHeight() {
+      return 200;
+   }
+
+   @Override
+   protected void initLayout() {
       int widestLabel = this.sourceBiomes.stream().map(this.labeler).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(120);
       int width = Math.min(this.width - 24, Math.max(180, widestLabel + 22));
       int x = (this.width - width) / 2;
@@ -140,19 +150,19 @@ public final class BiomeSelectionScreen extends Screen {
    }
 
    @Override
-   public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+   protected boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
       if (!this.filtered.isEmpty() && verticalAmount != 0.0) {
          int maxOffset = Math.max(0, this.filtered.size() - this.visibleRows);
          this.scrollOffset = Math.max(0, Math.min(maxOffset, this.scrollOffset + (verticalAmount < 0.0 ? 3 : -3)));
          this.updateRows();
          return true;
       } else {
-         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+         return super.onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
       }
    }
 
    @Override
-   public boolean mouseClicked(double mouseX, double mouseY, int button) {
+   protected boolean onMouseClicked(double mouseX, double mouseY, int button) {
       if (button == 0 && this.searchClearVisible() && this.insideSearchClear(mouseX, mouseY)) {
          this.searchField.setText("");
          return true;
@@ -161,33 +171,33 @@ public final class BiomeSelectionScreen extends Screen {
          this.setScrollFromMouse(mouseY);
          return true;
       } else {
-         return SeasoningUiHelper.afterMouseClicked(super.mouseClicked(mouseX, mouseY, button), this, button);
+         return SeasoningUiHelper.afterMouseClicked(super.onMouseClicked(mouseX, mouseY, button), this, button);
       }
    }
 
    @Override
-   public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+   protected boolean onMouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
       if (button == 0 && this.draggingScrollbar) {
          this.setScrollFromMouse(mouseY);
          return true;
       } else {
-         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+         return super.onMouseDragged(mouseX, mouseY, button, deltaX, deltaY);
       }
    }
 
    @Override
-   public boolean mouseReleased(double mouseX, double mouseY, int button) {
+   protected boolean onMouseReleased(double mouseX, double mouseY, int button) {
       if (button == 0 && this.draggingScrollbar) {
          this.draggingScrollbar = false;
          return true;
       } else {
-         return super.mouseReleased(mouseX, mouseY, button);
+         return super.onMouseReleased(mouseX, mouseY, button);
       }
    }
 
    @Override
-   public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-      super.render(context, mouseX, mouseY, delta);
+   protected void renderLayout(DrawContext context, int mouseX, int mouseY, float delta) {
+      this.renderWidgets(context, mouseX, mouseY, delta);
       context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, 16777215);
       this.renderSearchClear(context, mouseX, mouseY);
       this.renderScrollbar(context);

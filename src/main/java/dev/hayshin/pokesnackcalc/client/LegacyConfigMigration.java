@@ -12,9 +12,7 @@ import net.fabricmc.loader.api.FabricLoader;
  */
 final class LegacyConfigMigration {
    private static final Map<String, String> FILES = Map.of(
-      "cobblesnack.json", "pokesnack_calculator.json",
-      "cobblesnack-pokemon-sprite-scale.txt", "pokesnack_calculator-pokemon-sprite-scale.txt",
-      "cobblesnack-pokemon-box-scale.txt", "pokesnack_calculator-pokemon-box-scale.txt"
+      "cobblesnack.json", "pokesnack_calculator.json"
    );
 
    private LegacyConfigMigration() {

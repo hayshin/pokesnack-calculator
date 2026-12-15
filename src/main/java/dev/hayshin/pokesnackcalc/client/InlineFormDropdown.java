@@ -34,7 +34,6 @@ public final class InlineFormDropdown {
             return;
          }
 
-         setField(screen, "pokemonSortMenuOpen", false);
          state.open = !state.open;
          if (state.open) {
             scrollSelectedIntoView(screen, state, options);

@@ -32,13 +32,11 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.Map.Entry;
@@ -70,8 +68,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.biome.Biome;
 
-public final class SnackCalculatorScreen extends Screen {
-   private static final int PANEL_WIDTH = 760;
+public final class SnackCalculatorScreen extends FittedScreen {
    private static final String ALT_ACTION_SEPARATOR = "\u001f";
    private static final ExecutorService OPTIMIZER_EXECUTOR = Executors.newSingleThreadExecutor(item -> {
       Thread thread = new Thread(item, "PokeSnack Calculator Optimizer");
@@ -114,9 +111,6 @@ public final class SnackCalculatorScreen extends Screen {
    private int snackPreviewX;
    private int snackPreviewY;
    private int biomeHeaderX;
-   private int searchClearX;
-   private int searchClearY;
-   private int searchClearSize;
    private final Seasoning[] selected = new Seasoning[]{Seasoning.NONE, Seasoning.NONE, Seasoning.NONE};
    private final List<ButtonWidget> seasoningButtons = new ArrayList<>();
    private List<String> outputLines = List.of();
@@ -126,58 +120,24 @@ public final class SnackCalculatorScreen extends Screen {
    private boolean calculating;
    private boolean restoredRememberedState;
    private int giveAmount = 1;
-   private static final int BASE_MAIN_CELL_SIZE = 48;
-   private static final int MAIN_CELL_GAP = 2;
-   private static final int MAIN_ICON_SIZE = 32;
-   private static final int REGION_HEADER_HEIGHT = 20;
-   private static final int SEASONING_ICON_BOX = 20;
-   private static final int MIN_PRESENTATION_WIDTH = 800;
-   private static final int MIN_PRESENTATION_HEIGHT = 450;
-   private TextFieldWidget pokemonSearchField;
-   private ButtonWidget pokemonSortButton;
-   private ButtonWidget pokemonFavoritesButton;
-   private ButtonWidget pokemonNamesButton;
-   private ButtonWidget pokemonFormsButton;
-   private ButtonWidget pokemonRegionButton;
-   private final List<SnackCalculatorScreen.RenderedPokemonCell> renderedPokemonCells = new ArrayList<>();
-   private List<SpeciesInfo> mainPokemonFiltered = List.of();
-   private List<SnackCalculatorScreen.PokemonLayoutRow> pokemonLayoutRows = List.of();
-   private SnackCalculatorScreen.PokemonSortMode pokemonSortMode = SnackCalculatorScreen.PokemonSortMode.POKEDEX;
-   private SnackCalculatorScreen.PokemonFavoriteMode pokemonFavoriteMode = SnackCalculatorScreen.PokemonFavoriteMode.OFF;
-   private boolean pokemonFormsOnly;
-   private boolean pokemonRegionGrouped;
-   private boolean pokemonNamesShown;
+   private static final int ROW_STEP = 28;
+   private static final int CHIP_ICON_SIZE = 16;
+   private ButtonWidget choosePokemonButton;
    private boolean pokemonSpritesCycle;
-   private boolean pokemonSortMenuOpen;
-   private int pokemonGridX;
-   private int pokemonGridTop;
-   private int pokemonGridBottom;
-   private int pokemonGridWidth;
-   private int pokemonColumns;
-   private int pokemonCellWidth;
-   private int pokemonCellSize = 48;
-   private double pokemonScrollPixels;
-   private double pokemonScrollTarget;
-   private long pokemonLastScrollNanos;
-   private boolean draggingPokemonScrollbar;
-   private int pokemonLowerControlsY;
    private int uiLeft;
    private int uiTop;
    private int uiWidth;
+   private int seasoningTop;
    private int leftPanelWidth;
    private int rightPanelX;
    private int rightPanelWidth;
+   private int inputPanelBottom;
    private int resultsX;
    private int resultsY;
    private int resultsWidth;
    private int resultsHeight;
    private int resultsScrollOffset;
    private boolean draggingResultsScrollbar;
-   private Set<String> selectableFormPokemonKeys;
-   private int presentationVirtualWidth;
-   private int presentationVirtualHeight;
-   private double presentationScale = 1.0;
-   private boolean refreshingVisualLayout;
 
    public SnackCalculatorScreen() {
       this(null);
@@ -188,190 +148,163 @@ public final class SnackCalculatorScreen extends Screen {
       this.parent = parent;
       this.pokemonSpritesCycle = MenuStateStore.cyclePokemonSprites();
       BiomeReplacementPolicy.refreshForCurrentConnection();
-      MenuStateStore.BrowserPreferences browserPreferences = MenuStateStore.browserPreferences();
-
-      try {
-         this.pokemonSortMode = SnackCalculatorScreen.PokemonSortMode.valueOf(browserPreferences.pokemonSortMode());
-      } catch (IllegalArgumentException error) {
-         this.pokemonSortMode = SnackCalculatorScreen.PokemonSortMode.POKEDEX;
-      }
-
-      this.pokemonNamesShown = browserPreferences.pokemonNamesShown();
-      this.pokemonFormsOnly = browserPreferences.pokemonFormsOnly();
-      this.pokemonRegionGrouped = browserPreferences.pokemonRegionGrouped();
       this.restoreRememberedState();
    }
 
    @Override
-   protected void init() {
-      this.configurePresentationSpace();
-      String searchText = this.pokemonSearchField == null ? "" : this.pokemonSearchField.getText();
-      this.uiWidth = Math.max(280, this.width - 16);
-      this.uiLeft = Math.max(8, (this.width - this.uiWidth) / 2);
-      this.uiTop = 24;
-      boolean fromTomTerminal = TomStorageBridge.isTomTerminalScreen(this.parent);
-      this.pokemonCellSize = PokemonZoomOverlay.boxSize();
-      int seasoningLabelWidth = this.longestSeasoningButtonWidth();
-      int biomeButtonWidth = Math.max(144, this.textRenderer.getWidth("Select biome for Pokémon...") + 16);
-      int wantedRightWidth = Math.max(seasoningLabelWidth + 30 + 10 + biomeButtonWidth, fromTomTerminal ? 326 : 290);
-      this.rightPanelWidth = Math.max(250, Math.min(wantedRightWidth, Math.max(250, this.uiWidth - 270 - 12)));
-      this.leftPanelWidth = Math.max(220, this.uiWidth - this.rightPanelWidth - 12);
-      int gridWidth = Math.max(1, this.leftPanelWidth - 7);
-      int columns = Math.max(1, (gridWidth + 2) / (this.pokemonCellSize + 2));
-      int snappedGridWidth = columns * (this.pokemonCellSize + 2) - 2;
-      if (snappedGridWidth + 7 >= 220 && snappedGridWidth < gridWidth) {
-         this.leftPanelWidth = snappedGridWidth + 7;
-      }
+   protected int minLayoutWidth() {
+      return 16 + this.pokemonColumnMinWidth() + 12 + this.rightPanelMinWidth();
+   }
 
+   @Override
+   protected int minLayoutHeight() {
+      return 300;
+   }
+
+   private int calculateButtonMinWidth() {
+      return Math.max(112, this.textRenderer.getWidth("Calculate best PokéSnack") + 14);
+   }
+
+   private int simulateButtonWidth() {
+      return this.textRenderer.getWidth("Simulate snack") + 14;
+   }
+
+   private int simulateHereButtonWidth() {
+      return this.textRenderer.getWidth("Simulate here") + 14;
+   }
+
+   /** Calculate plus its four 20-wide toggles, or the simulate row, whichever is wider. */
+   private int pokemonColumnMinWidth() {
+      int calculateRow = this.calculateButtonMinWidth() + 4 * 24;
+      int simulateRow = this.simulateButtonWidth() + 4 + this.simulateHereButtonWidth() + 4 + 70;
+      return Math.max(calculateRow, simulateRow);
+   }
+
+   private int rightPanelMinWidth() {
+      return 30 + Math.min(140, Math.max(72, this.longestSeasoningButtonWidth())) + 10 + 120;
+   }
+
+   @Override
+   protected void initLayout() {
+      this.uiLeft = 8;
+      this.uiWidth = Math.max(280, this.width - 16);
+      this.uiTop = 20;
+      this.seasoningTop = this.uiTop + 14;
+      boolean fromTomTerminal = TomStorageBridge.isTomTerminalScreen(this.parent);
+      int pokemonMin = this.pokemonColumnMinWidth();
+      int spare = Math.max(0, this.uiWidth - 12 - pokemonMin - this.rightPanelMinWidth());
+      this.leftPanelWidth = pokemonMin + Math.min(spare / 3, 120);
       this.rightPanelX = this.uiLeft + this.leftPanelWidth + 12;
-      this.rightPanelWidth = Math.max(1, this.uiWidth - this.leftPanelWidth - 12);
+      this.rightPanelWidth = Math.max(1, this.uiLeft + this.uiWidth - this.rightPanelX);
       if (this.outputLines.isEmpty()) {
          this.statusLine = PerformanceWarmup.species().size() + " Pokémon detected";
          this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
       }
 
-      int searchY = this.uiTop + 18;
-      byte sortWidth = 68;
-      byte toggleWidth = 20;
-      byte gap = 4;
-      int searchWidth = Math.min(260, Math.max(112, this.leftPanelWidth - sortWidth - toggleWidth * 4 - gap * 5));
-      this.pokemonSearchField = new TextFieldWidget(this.textRenderer, this.uiLeft, searchY, searchWidth, 20, Text.literal("Search Pokémon"));
-      this.pokemonSearchField.setMaxLength(100);
-      this.pokemonSearchField.setPlaceholder(Text.literal("Search Pokémon..."));
-      this.pokemonSearchField.setChangedListener(item -> {
-         this.resetPokemonScroll();
-         this.rebuildMainPokemonFilter();
-      });
-      this.addDrawableChild(this.pokemonSearchField);
-      this.searchClearSize = 16;
-      this.searchClearX = this.uiLeft + searchWidth - this.searchClearSize - 2;
-      this.searchClearY = searchY + 2;
-      int sortX = this.uiLeft + searchWidth + gap;
-      this.pokemonSortButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.pokemonSortMenuOpen = !this.pokemonSortMenuOpen).dimensions(sortX, searchY, sortWidth, 20).build()
-      );
-      int namesX = sortX + sortWidth + gap;
-      this.pokemonNamesButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("N"), item -> {
-         this.pokemonNamesShown = !this.pokemonNamesShown;
-         this.saveBrowserPreferences();
-         this.updateMainPokemonControls();
-      }).dimensions(namesX, searchY, toggleWidth, 20).build());
-      int formsX = namesX + toggleWidth + gap;
-      this.pokemonFormsButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("F"), item -> {
-         this.pokemonFormsOnly = !this.pokemonFormsOnly;
-         this.saveBrowserPreferences();
-         this.resetPokemonScroll();
-         this.rebuildMainPokemonFilter();
-      }).dimensions(formsX, searchY, toggleWidth, 20).build());
-      int regionX = formsX + toggleWidth + gap;
-      this.pokemonRegionButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("R"), item -> {
-         this.pokemonRegionGrouped = !this.pokemonRegionGrouped;
-         this.saveBrowserPreferences();
-         this.resetPokemonScroll();
-         this.rebuildMainPokemonFilter();
-      }).dimensions(regionX, searchY, toggleWidth, 20).build());
-      int favoritesX = regionX + toggleWidth + gap;
-      this.pokemonFavoritesButton = this.addDrawableChild(ButtonWidget.builder(Text.empty(), item -> {
-         this.pokemonFavoriteMode = this.pokemonFavoriteMode.next();
-         this.resetPokemonScroll();
-         this.rebuildMainPokemonFilter();
-      }).dimensions(favoritesX, searchY, toggleWidth, 20).build());
-      this.pokemonGridX = this.uiLeft;
-      this.pokemonGridTop = searchY + 26;
-      this.pokemonGridBottom = Math.max(this.pokemonGridTop + 48, this.height - 86);
-      this.pokemonGridWidth = this.leftPanelWidth - 7;
-      this.pokemonColumns = Math.max(1, (this.pokemonGridWidth + 2) / (this.pokemonCellSize + 2));
-      this.pokemonCellWidth = this.pokemonCellSize;
-      int lowerY = this.pokemonLowerControlsY = this.pokemonGridBottom + 30;
-      byte ownedWidth = 20;
-      byte habitatWidth = 20;
-      byte exclusionsWidth = 20;
-      byte shinyWidth = 20;
-      int calculateWidth = Math.max(112, this.textRenderer.getWidth("Calculate best PokéSnack") + 14);
-      byte deselectWidth = 20;
-      int pokemonButtonWidth = Math.max(108, Math.min(this.longestSelectedPokemonButtonWidth(), this.leftPanelWidth - deselectWidth - calculateWidth - ownedWidth - habitatWidth - exclusionsWidth - shinyWidth - 30));
-      int pokemonButtonX = this.uiLeft + deselectWidth + 4;
+      // Pokémon column: one row per seasoning row, so both columns line up.
+      int pokemonRowY = this.seasoningTop;
       this.deselectPokemonButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("×"), item -> this.deselectPokemon()).dimensions(this.uiLeft, lowerY, deselectWidth, 20).build()
+         ButtonWidget.builder(Text.literal("×"), item -> this.deselectPokemon()).dimensions(this.uiLeft, pokemonRowY, 20, 20).build()
       );
       this.deselectPokemonButton.active = this.selectedPokemon != null;
-      this.pokemonButton = this.addDrawableChild(
-         ButtonWidget.builder(this.selectedPokemonButtonText(), item -> this.openSelectedFormPicker()).dimensions(pokemonButtonX, lowerY, pokemonButtonWidth, 20).build()
+      this.choosePokemonButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.openPokemonPicker()).dimensions(this.uiLeft + 24, pokemonRowY, this.leftPanelWidth - 24, 20).build()
       );
-      this.pokemonButton.active = this.selectedPokemon != null && !this.allFormChoices(this.selectedPokemon).isEmpty();
-      int calculateX = pokemonButtonX + pokemonButtonWidth + 6;
+      this.pokemonButton = this.addDrawableChild(
+         ButtonWidget.builder(this.formButtonText(), item -> this.openSelectedFormPicker())
+            .dimensions(this.uiLeft, pokemonRowY + ROW_STEP, this.leftPanelWidth, 20)
+            .build()
+      );
+      this.pokemonButton.active = this.selectedPokemon != null && this.allFormChoices(this.selectedPokemon).size() > 1;
+      int calculateY = pokemonRowY + ROW_STEP * 2;
+      int calculateWidth = this.leftPanelWidth - 4 * 24;
       this.calculateButton = this.addDrawableChild(
          ButtonWidget.builder(Text.literal(this.calculating ? "Calculating..." : "Calculate best PokéSnack"), item -> this.calculateBestPokeSnack())
-            .dimensions(calculateX, lowerY, calculateWidth, 20)
+            .dimensions(this.uiLeft, calculateY, calculateWidth, 20)
             .build()
       );
       this.calculateButton.active = !this.calculating;
-      int ownedX = calculateX + calculateWidth + 4;
+      int ownedX = this.uiLeft + calculateWidth + 4;
       this.ownedOnlyButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleOnlyOwnedIngredients()).dimensions(ownedX, lowerY, ownedWidth, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.toggleOnlyOwnedIngredients()).dimensions(ownedX, calculateY, 20, 20).build()
       );
-      int habitatX = ownedX + ownedWidth + 4;
+      int habitatX = ownedX + 24;
       this.habitatButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.togglePracticalHabitats()).dimensions(habitatX, lowerY, habitatWidth, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.togglePracticalHabitats()).dimensions(habitatX, calculateY, 20, 20).build()
       );
-      int exclusionsX = habitatX + habitatWidth + 4;
+      int exclusionsX = habitatX + 24;
       this.exclusionsButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.openIngredientExclusions()).dimensions(exclusionsX, lowerY, exclusionsWidth, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.openIngredientExclusions()).dimensions(exclusionsX, calculateY, 20, 20).build()
       );
-      int shinyX = exclusionsX + exclusionsWidth + 4;
+      int shinyX = exclusionsX + 24;
       this.shinyChanceButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleMaximizeShinyChance()).dimensions(shinyX, lowerY, shinyWidth, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.toggleMaximizeShinyChance()).dimensions(shinyX, calculateY, 20, 20).build()
       );
-      int seasoningTop = this.uiTop + 36;
-      int seasoningButtonWidth = Math.max(72, Math.min(seasoningLabelWidth, Math.max(72, this.rightPanelWidth - 122)));
-      int seasoningColumnWidth = seasoningButtonWidth + 30;
+
+      // Seasonings and biome.
+      int seasoningLabelWidth = this.longestSeasoningButtonWidth();
+      int seasoningButtonWidth = Math.max(72, Math.min(seasoningLabelWidth, this.rightPanelWidth - 30 - 10 - 120));
       this.seasoningButtons.clear();
 
       for (int i = 0; i < 3; i++) {
          int slot = i;
          ButtonWidget button = ButtonWidget.builder(Text.literal(shortName(this.selected[i])), item -> this.openSeasoningPicker(slot))
-            .dimensions(this.rightPanelX + 20 + 10, seasoningTop + i * 28, seasoningButtonWidth, 20)
+            .dimensions(this.rightPanelX + 30, this.seasoningTop + i * ROW_STEP, seasoningButtonWidth, 20)
             .build();
          this.seasoningButtons.add(button);
          this.addDrawableChild(button);
       }
 
-      int biomeX = this.rightPanelX + seasoningColumnWidth + 10;
+      int biomeX = this.rightPanelX + 30 + seasoningButtonWidth + 10;
       int biomeWidth = Math.max(44, this.rightPanelX + this.rightPanelWidth - biomeX);
       this.biomeHeaderX = biomeX + 4;
       this.biomeButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal(this.biomeButtonText()), item -> this.openBiomePicker()).dimensions(biomeX, seasoningTop, biomeWidth, 20).build()
+         ButtonWidget.builder(Text.literal(this.biomeButtonText()), item -> this.openBiomePicker()).dimensions(biomeX, this.seasoningTop, biomeWidth, 20).build()
       );
       this.currentBiomeButton = this.addDrawableChild(
          ButtonWidget.builder(Text.literal("Current biome"), item -> this.useCurrentBiome())
-            .dimensions(biomeX, seasoningTop + 28, Math.max(20, biomeWidth - 26), 20)
+            .dimensions(biomeX, this.seasoningTop + ROW_STEP, Math.max(20, biomeWidth - 26), 20)
             .build()
       );
       this.clearInputsButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("×"), item -> {
          TomStorageBridge.clearInputs(this);
          this.refreshButtonLabels();
-      }).dimensions(biomeX + biomeWidth - 22, seasoningTop + 28, 22, 20).build());
-      int giveY = seasoningTop + 92;
-      int[] presetAmounts = new int[]{1, 16, 32, 64};
-      int[] presetWidths = new int[]{18, 24, 24, 24};
-      byte presetGap = 3;
-      this.snackPreviewX = this.rightPanelX + 2;
-      this.snackPreviewY = giveY;
-      int giveX = this.snackPreviewX + 26;
-      boolean wrapAmountRow = this.rightPanelWidth < (fromTomTerminal ? 314 : 278);
+      }).dimensions(biomeX + biomeWidth - 22, this.seasoningTop + ROW_STEP, 22, 20).build());
+
+      // Action bar: simulate under the Pokémon column, give under the seasonings.
+      int actionY = this.seasoningTop + ROW_STEP * 3 + 6;
+      int simulateWidth = this.simulateButtonWidth();
+      this.simulateButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("Simulate snack"), item -> this.simulate()).dimensions(this.uiLeft, actionY, simulateWidth, 20).build()
+      );
+      int simulateHereX = this.uiLeft + simulateWidth + 4;
+      int simulateHereWidth = this.simulateHereButtonWidth();
+      this.simulateHereButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("Simulate here"), item -> this.simulateHere()).dimensions(simulateHereX, actionY, simulateHereWidth, 20).build()
+      );
+      int structureX = simulateHereX + simulateHereWidth + 4;
+      this.structureButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.openStructurePicker())
+            .dimensions(structureX, actionY, Math.max(40, this.uiLeft + this.leftPanelWidth - structureX), 20)
+            .build()
+      );
+      int rightEdge = this.rightPanelX + this.rightPanelWidth;
+      this.snackPreviewX = this.rightPanelX + 6;
+      this.snackPreviewY = actionY;
+      int giveX = this.snackPreviewX + 24;
       int giveWidth = this.textRenderer.getWidth("Give") + 12;
       this.giveSnackButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Give"), item -> this.giveSelectedSnack()).dimensions(giveX, giveY, giveWidth, 20).build()
+         ButtonWidget.builder(Text.literal("Give"), item -> this.giveSelectedSnack()).dimensions(giveX, actionY, giveWidth, 20).build()
       );
       int copyX = giveX + giveWidth + 3;
       this.copyItemButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.copySelectedSnackItem()).dimensions(copyX, giveY, 20, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.copySelectedSnackItem()).dimensions(copyX, actionY, 20, 20).build()
       );
       int afterCopyX = copyX + 23;
       if (fromTomTerminal) {
          int pullWidth = this.textRenderer.getWidth("Pull") + 12;
          this.pullIngredientsButton = this.addDrawableChild(
-            ButtonWidget.builder(Text.literal("Pull"), item -> TomStorageBridge.beginPull(this)).dimensions(afterCopyX, giveY, pullWidth, 20).build()
+            ButtonWidget.builder(Text.literal("Pull"), item -> TomStorageBridge.beginPull(this)).dimensions(afterCopyX, actionY, pullWidth, 20).build()
          );
          afterCopyX += pullWidth + 3;
       } else {
@@ -379,8 +312,13 @@ public final class SnackCalculatorScreen extends Screen {
          this.pullFullRecipeButton = null;
       }
 
-      int amountY = wrapAmountRow ? giveY + 24 : giveY;
-      int minusX = wrapAmountRow ? this.rightPanelX + 2 : afterCopyX;
+      int[] presetAmounts = new int[]{1, 16, 32, 64};
+      int[] presetWidths = new int[]{18, 24, 24, 24};
+      int presetGap = 3;
+      int amountControlsWidth = 18 + 3 + 24 + 3 + 18 + 6 + 18 + 24 * 3 + presetGap * 3;
+      boolean wrapAmountRow = afterCopyX + 3 + amountControlsWidth > rightEdge;
+      int amountY = wrapAmountRow ? actionY + 24 : actionY;
+      int minusX = wrapAmountRow ? this.snackPreviewX : afterCopyX + 3;
       this.giveMinusButton = this.addDrawableChild(
          ButtonWidget.builder(Text.literal("-"), item -> this.changeGiveAmount(-1)).dimensions(minusX, amountY, 18, 20).build()
       );
@@ -408,42 +346,38 @@ public final class SnackCalculatorScreen extends Screen {
          presetX += presetWidths[i] + presetGap;
       }
 
-      int simulateY = amountY + 28;
-      this.simulateButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Simulate snack"), item -> this.simulate()).dimensions(this.rightPanelX + 2, simulateY, 112, 20).build()
-      );
+      int actionBottom = amountY + 20;
       if (fromTomTerminal) {
+         int fullRecipeWidth = 126;
+         int fullRecipeX = presetX + 3;
+         int fullRecipeY = amountY;
+         if (fullRecipeX + 70 > rightEdge) {
+            fullRecipeX = this.snackPreviewX;
+            fullRecipeY = amountY + 24;
+            actionBottom = fullRecipeY + 20;
+         }
+
          this.pullFullRecipeButton = this.addDrawableChild(
-            ButtonWidget.builder(Text.empty(), item -> this.togglePullFullRecipeAmount()).dimensions(this.rightPanelX + 120, simulateY, 126, 20).build()
+            ButtonWidget.builder(Text.empty(), item -> this.togglePullFullRecipeAmount())
+               .dimensions(fullRecipeX, fullRecipeY, Math.max(70, Math.min(fullRecipeWidth, rightEdge - fullRecipeX)), 20)
+               .build()
          );
       }
 
-      int simulateHereY = simulateY + 24;
-      this.simulateHereButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Simulate here"), item -> this.simulateHere()).dimensions(this.rightPanelX + 2, simulateHereY, 112, 20).build()
-      );
-      this.structureButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.openStructurePicker())
-            .dimensions(this.rightPanelX + 120, simulateHereY, Math.max(60, this.rightPanelWidth - 122), 20)
-            .build()
-      );
-      this.resultsX = this.rightPanelX;
-      this.resultsY = simulateHereY + 32;
-      this.resultsWidth = this.rightPanelWidth;
-      this.resultsHeight = Math.max(100, this.height - this.resultsY - 38);
+      this.inputPanelBottom = actionBottom;
+      this.resultsX = this.uiLeft;
+      this.resultsY = this.inputPanelBottom + 12;
+      this.resultsWidth = this.uiWidth;
+      this.resultsHeight = Math.max(60, this.height - this.resultsY - 38);
       this.rememberButton = this.addDrawableChild(
          ButtonWidget.builder(Text.empty(), item -> this.toggleRememberState()).dimensions(this.uiLeft, this.height - 28, 20, 20).build()
       );
       this.cycleSpritesButton = this.addDrawableChild(
          ButtonWidget.builder(Text.empty(), item -> this.toggleSpriteCycling()).dimensions(this.uiLeft + 24, this.height - 28, 20, 20).build()
       );
-      if (!this.refreshingVisualLayout) {
-         MinimapSpriteResolver.auditInstalledMappings();
-      }
-
-      int reloadX = this.uiLeft + 48;
+      MinimapSpriteResolver.auditInstalledMappings();
       this.reloadButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.reloadData()).dimensions(reloadX, this.height - 28, 20, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.reloadData()).dimensions(this.uiLeft + 48, this.height - 28, 20, 20).build()
       );
       this.addDrawableChild(
          ButtonWidget.builder(Text.literal("Done"), item -> this.close()).dimensions(this.uiLeft + this.uiWidth - 50, this.height - 28, 50, 20).build()
@@ -462,190 +396,24 @@ public final class SnackCalculatorScreen extends Screen {
       }
 
       DataIndex index = DataIndex.get();
-      if (!this.refreshingVisualLayout) {
-         StructureSelectorPolicy.logAudit(index);
-      }
-
+      StructureSelectorPolicy.logAudit(index);
       if (this.statusLine.isBlank() && !this.restoredRememberedState) {
          this.statusLine = index.browserSpecies().size() + " wild Pokémon detected";
          this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
       }
 
-      if (!searchText.isEmpty()) {
-         this.pokemonSearchField.setText(searchText);
-      }
-
-      this.rebuildMainPokemonFilter();
       this.refreshButtonLabels();
    }
 
-   private void configurePresentationSpace() {
-      if (!this.refreshingVisualLayout
-         || this.presentationVirtualWidth <= 0
-         || this.presentationVirtualHeight <= 0
-         || this.width != this.presentationVirtualWidth
-         || this.height != this.presentationVirtualHeight) {
-         double guiScale = 2.0;
-
-         try {
-            guiScale = Math.max(1.0, this.client.getWindow().getScaleFactor());
-         } catch (Throwable error) {
-         }
-
-         double pixelWidth = this.width * guiScale;
-         double pixelHeight = this.height * guiScale;
-         double pixelScale = Math.min(2.0, Math.min(pixelWidth / 800.0, pixelHeight / 450.0));
-         pixelScale = Math.max(0.1, pixelScale);
-         this.presentationScale = pixelScale / guiScale;
-         this.presentationVirtualWidth = Math.max(1, (int)Math.round(this.width / this.presentationScale));
-         this.presentationVirtualHeight = Math.max(1, (int)Math.round(this.height / this.presentationScale));
-         this.width = this.presentationVirtualWidth;
-         this.height = this.presentationVirtualHeight;
-      }
+   private void openPokemonPicker() {
+      MinimapSpriteResolver.SpriteRef selectedSprite = this.selectedPokemon == null ? null : this.selectedPokemonSprite();
+      MinecraftClient.getInstance().setScreen(new PokemonPickerScreen(this, this.selectedPokemon, selectedSprite, this::selectMainPokemon));
    }
 
-   private double presentationMouseX(double mouseX) {
-      return mouseX / Math.max(1.0E-4, this.presentationScale);
-   }
-
-   private double presentationMouseY(double mouseY) {
-      return mouseY / Math.max(1.0E-4, this.presentationScale);
-   }
-
-   private int presentationClipFloor(int coordinate) {
-      return (int)Math.floor(coordinate * this.presentationScale);
-   }
-
-   private int presentationClipCeil(int coordinate) {
-      return (int)Math.ceil(coordinate * this.presentationScale);
-   }
-
-   private void rebuildMainPokemonFilter() {
-      if (this.pokemonSearchField != null) {
-         String query = SpeciesInfo.normalize(this.pokemonSearchField.getText());
-         Set<String> favorites = MenuStateStore.favoritePokemonKeys();
-         Set<String> formSpecies = this.pokemonFormsOnly ? this.selectableFormPokemonKeys() : Set.of();
-         List<SnackCalculatorScreen.MainScoredPokemon> scored = new ArrayList<>();
-
-         for (SpeciesInfo species : PerformanceWarmup.species()) {
-            int score;
-            if ((!this.pokemonFormsOnly || formSpecies.contains(species.key()))
-               && (this.pokemonFavoriteMode != SnackCalculatorScreen.PokemonFavoriteMode.ONLY || favorites.contains(species.key()))
-               && (score = query.isBlank() ? 0 : mainPokemonScore(species, query)) < 1000) {
-               scored.add(new SnackCalculatorScreen.MainScoredPokemon(species, score));
-            }
-         }
-
-         Comparator<SnackCalculatorScreen.MainScoredPokemon> baseComparator = this.mainPokemonComparator(this.pokemonSortMode);
-         Comparator<SnackCalculatorScreen.MainScoredPokemon> comparator = baseComparator;
-         if (this.pokemonFavoriteMode == SnackCalculatorScreen.PokemonFavoriteMode.FIRST) {
-            comparator = Comparator.<SnackCalculatorScreen.MainScoredPokemon>comparingInt(entry -> favorites.contains(entry.info().key()) ? 0 : 1).thenComparing(comparator);
-         }
-
-         if (this.pokemonRegionGrouped) {
-            comparator = Comparator.<SnackCalculatorScreen.MainScoredPokemon>comparingInt(entry -> regionOrder(entry.info())).thenComparing(comparator);
-         }
-
-         this.mainPokemonFiltered = scored.stream().sorted(comparator).map(SnackCalculatorScreen.MainScoredPokemon::info).toList();
-         this.rebuildPokemonLayoutRows();
-         double maxScroll = this.mainPokemonMaxScrollPixels();
-         this.pokemonScrollTarget = Math.max(0.0, Math.min(maxScroll, this.pokemonScrollTarget));
-         this.pokemonScrollPixels = Math.max(0.0, Math.min(maxScroll, this.pokemonScrollPixels));
-         this.updateMainPokemonControls();
-         this.updatePokemonLowerControlsPosition();
-      }
-   }
-
-   private Comparator<SnackCalculatorScreen.MainScoredPokemon> mainPokemonComparator(SnackCalculatorScreen.PokemonSortMode mode) {
-      Comparator byDex = Comparator.comparingInt(SpeciesInfo::nationalPokedexNumber).thenComparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER);
-
-      Comparator bySpecies = switch (mode) {
-         case POKEDEX -> byDex;
-         case NAME_AZ -> Comparator.comparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER);
-         case NAME_ZA -> Comparator.comparing(SpeciesInfo::displayName, String.CASE_INSENSITIVE_ORDER).reversed();
-      };
-      return Comparator.comparing(SnackCalculatorScreen.MainScoredPokemon::info, bySpecies);
-   }
-
-   private Set<String> selectableFormPokemonKeys() {
-      if (this.selectableFormPokemonKeys != null) {
-         return this.selectableFormPokemonKeys;
-      }
-
-      HashSet keys = new HashSet<>(DataIndex.get().selectableSpawnFormSpeciesKeys());
-      keys.remove("spinda");
-      this.selectableFormPokemonKeys = Set.copyOf(keys);
-      return this.selectableFormPokemonKeys;
-   }
-
-   private void rebuildPokemonLayoutRows() {
-      ArrayList rows = new ArrayList();
-      if (!this.pokemonRegionGrouped) {
-         for (int i = 0; i < this.mainPokemonFiltered.size(); i += this.pokemonColumns) {
-            rows.add(
-               SnackCalculatorScreen.PokemonLayoutRow.pokemon(
-                  this.mainPokemonFiltered.subList(i, Math.min(i + this.pokemonColumns, this.mainPokemonFiltered.size())), this.pokemonCellSize + 2
-               )
-            );
-         }
-      } else {
-         String region = null;
-         ArrayList regionSpecies = new ArrayList();
-
-         for (SpeciesInfo species : this.mainPokemonFiltered) {
-            String speciesRegion = regionFor(species);
-            if (!Objects.equals(region, speciesRegion)) {
-               if (region != null) {
-                  this.appendRegionRows(rows, region, regionSpecies);
-               }
-
-               region = speciesRegion;
-               regionSpecies = new ArrayList();
-            }
-
-            regionSpecies.add(species);
-         }
-
-         if (region != null) {
-            this.appendRegionRows(rows, region, regionSpecies);
-         }
-      }
-
-      this.pokemonLayoutRows = List.copyOf(rows);
-   }
-
-   private void appendRegionRows(List<SnackCalculatorScreen.PokemonLayoutRow> rows, String region, List<SpeciesInfo> species) {
-      rows.add(SnackCalculatorScreen.PokemonLayoutRow.header(region));
-      int start = 0;
-
-      while (start < species.size()) {
-         rows.add(
-            SnackCalculatorScreen.PokemonLayoutRow.pokemon(species.subList(start, Math.min(start + this.pokemonColumns, species.size())), this.pokemonCellSize + 2)
-         );
-         start += this.pokemonColumns;
-      }
-   }
-
-   private void updateMainPokemonControls() {
-      if (this.pokemonSortButton != null) {
-         this.pokemonSortButton.setMessage(Text.literal(this.pokemonSortMode.label + " ▾"));
-      }
-
-      if (this.pokemonNamesButton != null) {
-         this.pokemonNamesButton.setMessage(Text.literal("N"));
-      }
-
-      if (this.pokemonFormsButton != null) {
-         this.pokemonFormsButton.setMessage(Text.literal("F"));
-      }
-
-      if (this.pokemonRegionButton != null) {
-         this.pokemonRegionButton.setMessage(Text.literal("R"));
-      }
-
-      if (this.pokemonFavoritesButton != null) {
-         this.pokemonFavoritesButton.setMessage(Text.empty());
-      }
+   private MinimapSpriteResolver.SpriteRef selectedPokemonSprite() {
+      return this.selectedSpawnForm != null
+         ? MinimapSpriteResolver.spriteForSpawnForm(this.selectedPokemon, this.selectedSpawnForm, this.selectedFormLabel())
+         : MinimapSpriteResolver.spriteFor(this.selectedPokemon, this.pokemonSpritesCycle);
    }
 
    private void selectMainPokemon(SpeciesInfo species) {
@@ -666,209 +434,8 @@ public final class SnackCalculatorScreen extends Screen {
          this.statusLine = PerformanceWarmup.species().size() + " Pokémon detected";
          this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
          this.refreshButtonLabels();
-         this.rebuildMainPokemonFilter();
          this.saveRememberedState();
       }
-   }
-
-   private void updatePokemonLowerControlsPosition() {
-      int y;
-      this.pokemonLowerControlsY = y = Math.min(this.pokemonGridBottom, this.currentVisiblePokemonContentBottom()) + 30;
-      if (this.pokemonButton != null) {
-         this.pokemonButton.setY(y);
-      }
-
-      if (this.calculateButton != null) {
-         this.calculateButton.setY(y);
-      }
-
-      if (this.deselectPokemonButton != null) {
-         this.deselectPokemonButton.setY(y);
-      }
-
-      if (this.ownedOnlyButton != null) {
-         this.ownedOnlyButton.setY(y);
-      }
-
-      if (this.habitatButton != null) {
-         this.habitatButton.setY(y);
-      }
-
-      if (this.exclusionsButton != null) {
-         this.exclusionsButton.setY(y);
-      }
-
-      if (this.shinyChanceButton != null) {
-         this.shinyChanceButton.setY(y);
-      }
-   }
-
-   private void onPokemonBoxScaleChanged() {
-      int boxSize = PokemonZoomOverlay.boxSize();
-      if (boxSize != this.pokemonCellSize) {
-         if (!this.refreshingVisualLayout) {
-            this.refreshingVisualLayout = true;
-
-            try {
-               this.clearChildren();
-               this.init();
-            } finally {
-               this.refreshingVisualLayout = false;
-            }
-         }
-      }
-   }
-
-   private int currentVisiblePokemonContentBottom() {
-      if (this.pokemonLayoutRows.isEmpty()) {
-         return this.pokemonGridTop;
-      }
-
-      int total = this.pokemonLayoutRows.stream().mapToInt(SnackCalculatorScreen.PokemonLayoutRow::height).sum();
-      return Math.max(this.pokemonGridTop, Math.min(this.pokemonGridBottom, this.pokemonGridTop + total - (int)Math.round(this.pokemonScrollPixels)));
-   }
-
-   private int mainPokemonTotalRows() {
-      return this.pokemonLayoutRows.size();
-   }
-
-   private int mainPokemonMaxScrollPixels() {
-      int viewport = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
-      int total = this.pokemonLayoutRows.stream().mapToInt(SnackCalculatorScreen.PokemonLayoutRow::height).sum();
-      return Math.max(0, total - viewport);
-   }
-
-   private void resetPokemonScroll() {
-      this.pokemonScrollPixels = 0.0;
-      this.pokemonScrollTarget = 0.0;
-      this.pokemonLastScrollNanos = 0L;
-   }
-
-   private void animatePokemonScroll() {
-      int maxScroll = this.mainPokemonMaxScrollPixels();
-      this.pokemonScrollTarget = Math.max(0.0, Math.min(maxScroll, this.pokemonScrollTarget));
-      long now = System.nanoTime();
-      if (this.pokemonLastScrollNanos == 0L) {
-         this.pokemonLastScrollNanos = now;
-      }
-
-      double elapsedSeconds = Math.min(0.05, Math.max(0.0, (now - this.pokemonLastScrollNanos) / 1.0E9));
-      this.pokemonLastScrollNanos = now;
-      double ease = 1.0 - Math.exp(-14.0 * elapsedSeconds);
-      this.pokemonScrollPixels = this.pokemonScrollPixels + (this.pokemonScrollTarget - this.pokemonScrollPixels) * ease;
-      if (Math.abs(this.pokemonScrollTarget - this.pokemonScrollPixels) < 0.1) {
-         this.pokemonScrollPixels = this.pokemonScrollTarget;
-      }
-
-      this.pokemonScrollPixels = Math.max(0.0, Math.min(maxScroll, this.pokemonScrollPixels));
-   }
-
-   private static int mainPokemonScore(SpeciesInfo species, String query) {
-      String name = SpeciesInfo.normalize(species.displayName());
-      String key = SpeciesInfo.normalize(species.key());
-      if (name.equals(query) || key.equals(query)) {
-         return 0;
-      }
-
-      if (!name.startsWith(query) && !key.startsWith(query)) {
-         int nameIndex = name.indexOf(query);
-         int keyIndex = key.indexOf(query);
-         int matchIndex = nameIndex >= 0 ? nameIndex : keyIndex;
-         if (matchIndex >= 0) {
-            return 100 + matchIndex;
-         }
-
-         if (query.length() >= 3) {
-            int distance = Math.min(mainLevenshtein(query, name), mainLevenshtein(query, key));
-            int maxDistance = query.length() <= 5 ? 2 : 3;
-            if (distance <= maxDistance) {
-               return 300 + distance * 20 + Math.abs(name.length() - query.length());
-            }
-         }
-
-         return 1000;
-      } else {
-         return 10 + Math.min(name.length(), key.length()) - query.length();
-      }
-   }
-
-   private static int mainLevenshtein(String left, String right) {
-      int[] previous = new int[right.length() + 1];
-      int[] current = new int[right.length() + 1];
-      int column = 0;
-
-      while (column <= right.length()) {
-         previous[column] = column++;
-      }
-
-      for (int i = 1; i <= left.length(); i++) {
-         current[0] = i;
-
-         for (int j = 1; j <= right.length(); j++) {
-            int cost = left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1;
-            current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
-         }
-
-         int[] swap = previous;
-         previous = current;
-         current = swap;
-      }
-
-      return previous[right.length()];
-   }
-
-   private String mainPokemonLabel(SpeciesInfo species) {
-      if (this.pokemonNamesShown) {
-         return species.displayName();
-      } else {
-         return species.nationalPokedexNumber() == Integer.MAX_VALUE ? "—" : String.format(Locale.ROOT, "#%03d", species.nationalPokedexNumber());
-      }
-   }
-
-   private static String regionFor(SpeciesInfo species) {
-      int dex = species == null ? Integer.MAX_VALUE : species.nationalPokedexNumber();
-      if (dex < 1) {
-         return "Other";
-      } else if (dex <= 151) {
-         return "Kanto";
-      } else if (dex <= 251) {
-         return "Johto";
-      } else if (dex <= 386) {
-         return "Hoenn";
-      } else if (dex <= 493) {
-         return "Sinnoh";
-      } else if (dex <= 649) {
-         return "Unova";
-      } else if (dex <= 721) {
-         return "Kalos";
-      } else if (dex <= 809) {
-         return "Alola";
-      } else if (dex <= 898) {
-         return "Galar";
-      } else if (dex <= 905) {
-         return "Hisui";
-      } else if ((dex < 1011 || dex > 1017) && dex != 1025) {
-         return dex <= 1024 ? "Paldea" : "Other";
-      } else {
-         return "Kitakami";
-      }
-   }
-
-   private static int regionOrder(SpeciesInfo species) {
-      return switch (regionFor(species)) {
-         case "Kanto" -> 0;
-         case "Johto" -> 1;
-         case "Hoenn" -> 2;
-         case "Sinnoh" -> 3;
-         case "Unova" -> 4;
-         case "Kalos" -> 5;
-         case "Alola" -> 6;
-         case "Galar" -> 7;
-         case "Hisui" -> 8;
-         case "Paldea" -> 9;
-         case "Kitakami" -> 10;
-         default -> 11;
-      };
    }
 
    private String trimToPixelWidth(String text, int maxWidth) {
@@ -1742,30 +1309,6 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private boolean mainPokemonOnScrollbar(double mouseX, double mouseY) {
-      int barX = this.pokemonGridX + this.pokemonGridWidth + 2;
-      return mouseX >= barX && mouseX <= barX + 4 && mouseY >= this.pokemonGridTop && mouseY <= this.pokemonGridBottom;
-   }
-
-   private int mainPokemonThumbHeight() {
-      int trackHeight = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
-      int total = this.pokemonLayoutRows.stream().mapToInt(SnackCalculatorScreen.PokemonLayoutRow::height).sum();
-      return total <= 0 ? trackHeight : Math.max(16, Math.min(trackHeight, (int)Math.round(trackHeight * ((double)trackHeight / total))));
-   }
-
-   private void setMainPokemonScrollFromMouse(double mouseY) {
-      int maxScroll = this.mainPokemonMaxScrollPixels();
-      if (maxScroll > 0) {
-         int trackHeight = Math.max(1, this.pokemonGridBottom - this.pokemonGridTop);
-         int thumbHeight = this.mainPokemonThumbHeight();
-         double travel = Math.max(1, trackHeight - thumbHeight);
-         double fraction = (mouseY - this.pokemonGridTop - thumbHeight / 2.0) / travel;
-         this.pokemonScrollPixels = Math.max(0.0, Math.min(1.0, fraction)) * maxScroll;
-         this.pokemonScrollTarget = this.pokemonScrollPixels;
-         this.updatePokemonLowerControlsPosition();
-      }
-   }
-
    private void selectPokemon(SpeciesInfo species) {
       this.selectedPokemon = species;
       this.selectedSpawnForm = null;
@@ -1778,7 +1321,6 @@ public final class SnackCalculatorScreen extends Screen {
       this.outputLines = List.of("Press Calculate best PokéSnack.");
       this.resultsScrollOffset = 0;
       this.refreshButtonLabels();
-      this.rebuildMainPokemonFilter();
    }
 
    private void openBiomePicker() {
@@ -2628,7 +2170,6 @@ public final class SnackCalculatorScreen extends Screen {
          BestPokeSnackOptimizer.clearCache();
          MinimapSpriteResolver.invalidate();
          PerformanceWarmup.resetSpriteWarmup();
-         this.selectableFormPokemonKeys = null;
          if (this.selectedPokemon != null) {
             this.selectedPokemon = DataIndex.get().findSpecies(this.selectedPokemon.key());
          }
@@ -2641,18 +2182,14 @@ public final class SnackCalculatorScreen extends Screen {
          this.statusLine = "Reloaded " + PerformanceWarmup.species().size() + " Pokémon / " + DataIndex.get().spawns().size() + " spawn entries.";
          this.outputLines = DataIndex.get().warnings().stream().limit(8L).toList();
          this.refreshButtonLabels();
-         this.rebuildMainPokemonFilter();
       }
    }
 
    private void refreshButtonLabels() {
       this.invalidateResultsForInputChange();
       if (this.pokemonButton != null) {
-         this.pokemonButton.setMessage(this.selectedPokemonButtonText());
-      }
-
-      if (this.pokemonButton != null) {
-         this.pokemonButton.active = this.selectedPokemon != null && !this.allFormChoices(this.selectedPokemon).isEmpty();
+         this.pokemonButton.setMessage(this.formButtonText());
+         this.pokemonButton.active = this.selectedPokemon != null && this.allFormChoices(this.selectedPokemon).size() > 1;
       }
 
       if (this.deselectPokemonButton != null) {
@@ -2973,21 +2510,17 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private void saveBrowserPreferences() {
-      MenuStateStore.setBrowserPreferences(this.pokemonSortMode.name(), this.pokemonNamesShown, this.pokemonFormsOnly, this.pokemonRegionGrouped);
-   }
-
-   private Text selectedPokemonButtonText() {
+   /** Label for the form button under the Pokémon chip; the chip itself is drawn in {@link #renderPokemonChip}. */
+   private Text formButtonText() {
       if (this.selectedPokemon == null) {
-         return Text.literal("Select a Pokémon");
+         return Text.literal("Form").formatted(Formatting.GRAY);
       }
 
-      MutableText label = Text.literal("Selected: ").append(Text.literal(this.selectedTargetDisplayName()).formatted(Formatting.YELLOW));
-      if (this.allFormChoices(this.selectedPokemon).size() > 1) {
-         label.append(Text.literal(" ▾"));
+      if (this.allFormChoices(this.selectedPokemon).size() <= 1) {
+         return Text.literal("No other forms").formatted(Formatting.GRAY);
       }
 
-      return label;
+      return Text.literal("Form: ").append(Text.literal(this.selectedFormLabel()).formatted(Formatting.YELLOW)).append(Text.literal(" ▾"));
    }
 
    private void openSelectedFormPicker() {
@@ -3262,22 +2795,6 @@ public final class SnackCalculatorScreen extends Screen {
       return widest + 14;
    }
 
-   private int longestSelectedPokemonButtonWidth() {
-      int widest = this.textRenderer.getWidth("Select a Pokémon");
-      Set formSpecies = DataIndex.get().selectableSpawnFormSpeciesKeys();
-
-      for (SpeciesInfo species : PerformanceWarmup.species()) {
-         widest = Math.max(widest, this.textRenderer.getWidth("Selected: " + species.displayName()));
-         if (formSpecies.contains(species.key()) && !"spinda".equals(species.key())) {
-            for (FormSelectionScreen$FormOption option : this.allFormChoices(species)) {
-               widest = Math.max(widest, this.textRenderer.getWidth("Selected: " + species.displayName() + " (" + option.label() + ") ▾"));
-            }
-         }
-      }
-
-      return widest + 14;
-   }
-
    private static String trim(String text, int maxLength) {
       if (text == null) {
          return "";
@@ -3287,12 +2804,8 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    @Override
-   public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-      mouseX = this.presentationMouseX(mouseX);
-      mouseY = this.presentationMouseY(mouseY);
-      if (PokemonZoomOverlay.mouseScrolled(this, mouseX, mouseY, horizontalAmount, verticalAmount)) {
-         return true;
-      } else if (InlineFormDropdown.mouseScrolled(this, mouseX, mouseY, horizontalAmount, verticalAmount)) {
+   protected boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+      if (InlineFormDropdown.mouseScrolled(this, mouseX, mouseY, horizontalAmount, verticalAmount)) {
          return true;
       } else if (mouseX >= this.resultsX
          && mouseX <= this.resultsX + this.resultsWidth
@@ -3302,24 +2815,13 @@ public final class SnackCalculatorScreen extends Screen {
          && this.resultsMaxScrollOffset() > 0) {
          this.resultsScrollOffset = Math.max(0, Math.min(this.resultsMaxScrollOffset(), this.resultsScrollOffset + (verticalAmount < 0.0 ? 2 : -2)));
          return true;
-      } else if (mouseX >= this.pokemonGridX
-         && mouseX <= this.pokemonGridX + this.pokemonGridWidth + 6
-         && mouseY >= this.pokemonGridTop
-         && mouseY <= this.pokemonGridBottom
-         && verticalAmount != 0.0
-         && this.mainPokemonMaxScrollPixels() > 0) {
-         this.pokemonScrollTarget = Math.max(0.0, Math.min(this.mainPokemonMaxScrollPixels(), this.pokemonScrollTarget - verticalAmount * 42.0));
-         this.updatePokemonLowerControlsPosition();
-         return true;
       } else {
-         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+         return super.onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
       }
    }
 
    @Override
-   public boolean mouseClicked(double mouseX, double mouseY, int button) {
-      mouseX = this.presentationMouseX(mouseX);
-      mouseY = this.presentationMouseY(mouseY);
+   protected boolean onMouseClicked(double mouseX, double mouseY, int button) {
       if (button == 0 && this.giveAmountField != null && this.giveAmountField.isFocused() && !isInsideWidget(this.giveAmountField, mouseX, mouseY)) {
          this.commitGiveAmountField();
          this.giveAmountField.setFocused(false);
@@ -3329,17 +2831,13 @@ public final class SnackCalculatorScreen extends Screen {
          return true;
       }
 
-      if (PokemonZoomOverlay.mouseClicked(this, mouseX, mouseY, button)) {
-         return true;
-      }
-
       if (button == 0 && this.hoveredResultAction != null) {
          this.applyAlternativeAction(this.hoveredResultAction);
          return true;
       }
 
       if (button == 1) {
-         if (isInsideButton(this.pokemonButton, mouseX, mouseY)) {
+         if (isInsideButton(this.choosePokemonButton, mouseX, mouseY)) {
             this.deselectPokemon();
             return true;
          }
@@ -3352,10 +2850,9 @@ public final class SnackCalculatorScreen extends Screen {
             return true;
          }
 
-         int seasoningTop = this.uiTop + 36;
-
          for (int i = 0; i < this.seasoningButtons.size(); i++) {
-            boolean onIcon = mouseX >= this.rightPanelX + 6 && mouseX < this.rightPanelX + 26 && mouseY >= seasoningTop + i * 28 && mouseY < seasoningTop + i * 28 + 20;
+            int slotY = this.seasoningTop + i * ROW_STEP;
+            boolean onIcon = mouseX >= this.rightPanelX + 6 && mouseX < this.rightPanelX + 26 && mouseY >= slotY && mouseY < slotY + 20;
             if (onIcon || isInsideButton(this.seasoningButtons.get(i), mouseX, mouseY)) {
                this.selected[i] = Seasoning.NONE;
                this.refreshButtonLabels();
@@ -3365,60 +2862,13 @@ public final class SnackCalculatorScreen extends Screen {
          }
       }
 
-      if (button == 0
-         && this.searchClearVisible()
-         && mouseX >= this.searchClearX
-         && mouseX < this.searchClearX + this.searchClearSize
-         && mouseY >= this.searchClearY
-         && mouseY < this.searchClearY + this.searchClearSize) {
-         this.pokemonSearchField.setText("");
-         this.pokemonSearchField.setFocused(false);
-         this.pokemonSortMenuOpen = false;
+      if (button == 0 && this.resultsOnScrollbar(mouseX, mouseY) && this.resultsMaxScrollOffset() > 0) {
+         this.draggingResultsScrollbar = true;
+         this.setResultsScrollFromMouse(mouseY);
          return true;
       }
 
-      if (button == 0 && this.pokemonSearchField != null && !isInsideWidget(this.pokemonSearchField, mouseX, mouseY)) {
-         this.pokemonSearchField.setFocused(false);
-      }
-
-      if (button == 0) {
-         if (this.resultsOnScrollbar(mouseX, mouseY) && this.resultsMaxScrollOffset() > 0) {
-            this.draggingResultsScrollbar = true;
-            this.setResultsScrollFromMouse(mouseY);
-            return true;
-         }
-
-         if (this.pokemonSortMenuOpen) {
-            if (this.handlePokemonSortMenuClick(mouseX, mouseY)) {
-               return true;
-            }
-
-            if (!isInsideButton(this.pokemonSortButton, mouseX, mouseY)) {
-               this.pokemonSortMenuOpen = false;
-            }
-         }
-
-         for (SnackCalculatorScreen.RenderedPokemonCell cell : this.renderedPokemonCells) {
-            if (!(mouseY < this.pokemonGridTop) && !(mouseY >= this.pokemonGridBottom) && cell.contains(mouseX, mouseY)) {
-               if (cell.isOnStar(mouseX, mouseY)) {
-                  MenuStateStore.toggleFavoritePokemon(cell.info().key());
-                  this.rebuildMainPokemonFilter();
-               } else {
-                  this.selectMainPokemon(cell.info());
-               }
-
-               return true;
-            }
-         }
-
-         if (this.mainPokemonOnScrollbar(mouseX, mouseY) && this.mainPokemonMaxScrollPixels() > 0) {
-            this.draggingPokemonScrollbar = true;
-            this.setMainPokemonScrollFromMouse(mouseY);
-            return true;
-         }
-      }
-
-      boolean handled = SeasoningUiHelper.afterMouseClicked(super.mouseClicked(mouseX, mouseY, button), this, button);
+      boolean handled = SeasoningUiHelper.afterMouseClicked(super.onMouseClicked(mouseX, mouseY, button), this, button);
       if (button == 0 && this.getFocused() instanceof ButtonWidget) {
          this.setFocused((Element)null);
       }
@@ -3427,68 +2877,38 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    @Override
-   public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-      mouseX = this.presentationMouseX(mouseX);
-      mouseY = this.presentationMouseY(mouseY);
-      deltaX /= Math.max(1.0E-4, this.presentationScale);
-      deltaY /= Math.max(1.0E-4, this.presentationScale);
-      if (PokemonZoomOverlay.mouseDragged(this, mouseX, mouseY, button, deltaX, deltaY)) {
-         return true;
-      } else if (button == 0 && this.draggingResultsScrollbar) {
+   protected boolean onMouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+      if (button == 0 && this.draggingResultsScrollbar) {
          this.setResultsScrollFromMouse(mouseY);
          return true;
-      } else if (button == 0 && this.draggingPokemonScrollbar) {
-         this.setMainPokemonScrollFromMouse(mouseY);
-         return true;
       } else {
-         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+         return super.onMouseDragged(mouseX, mouseY, button, deltaX, deltaY);
       }
    }
 
    @Override
-   public boolean mouseReleased(double mouseX, double mouseY, int button) {
-      mouseX = this.presentationMouseX(mouseX);
-      mouseY = this.presentationMouseY(mouseY);
-      if (PokemonZoomOverlay.mouseReleased(this, mouseX, mouseY, button)) {
-         return true;
-      } else if (button == 0 && this.draggingResultsScrollbar) {
+   protected boolean onMouseReleased(double mouseX, double mouseY, int button) {
+      if (button == 0 && this.draggingResultsScrollbar) {
          this.draggingResultsScrollbar = false;
          return true;
-      } else if (button == 0 && this.draggingPokemonScrollbar) {
-         this.draggingPokemonScrollbar = false;
-         return true;
       } else {
-         return super.mouseReleased(mouseX, mouseY, button);
+         return super.onMouseReleased(mouseX, mouseY, button);
       }
    }
 
    @Override
-   public void mouseMoved(double mouseX, double mouseY) {
-      super.mouseMoved(this.presentationMouseX(mouseX), this.presentationMouseY(mouseY));
-   }
-
-   @Override
-   public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-      mouseX = (int)Math.floor(this.presentationMouseX(mouseX));
-      mouseY = (int)Math.floor(this.presentationMouseY(mouseY));
-      context.getMatrices().push();
-      context.getMatrices().scale((float)this.presentationScale, (float)this.presentationScale, 1.0F);
-      this.animatePokemonScroll();
-      this.updatePokemonLowerControlsPosition();
-      int lowerControlsY = this.pokemonLowerControlsY;
-      context.fill(this.uiLeft - 4, this.uiTop - 2, this.uiLeft + this.leftPanelWidth + 4, lowerControlsY + 26, 1478694198);
-      context.fill(this.rightPanelX - 5, this.uiTop + 20, this.rightPanelX + this.rightPanelWidth + 5, this.resultsY - 9, 1478694198);
+   protected void renderLayout(DrawContext context, int mouseX, int mouseY, float delta) {
+      context.fill(this.uiLeft - 5, this.uiTop - 2, this.uiLeft + this.uiWidth + 5, this.inputPanelBottom + 5, 1478694198);
       context.fill(this.resultsX - 5, this.resultsY - 5, this.resultsX + this.resultsWidth + 5, this.resultsY + this.resultsHeight + 5, 1880625693);
-      super.render(context, mouseX, mouseY, delta);
+      this.renderWidgets(context, mouseX, mouseY, delta);
       this.renderMainControlHighlights(context);
       context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 7, 16777215);
-      context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("Select Pokémon"), this.uiLeft + this.leftPanelWidth / 2, this.uiTop + 2, 16777215);
-      context.drawTextWithShadow(this.textRenderer, Text.literal("Seasonings:"), this.rightPanelX + 4, this.uiTop + 22, 15921906);
-      context.drawTextWithShadow(this.textRenderer, Text.literal("Biome:"), this.biomeHeaderX, this.uiTop + 22, 15921906);
-      this.renderSearchClear(context, mouseX, mouseY);
+      context.drawTextWithShadow(this.textRenderer, Text.literal("Pokémon:"), this.uiLeft + 2, this.uiTop + 2, 15921906);
+      context.drawTextWithShadow(this.textRenderer, Text.literal("Seasonings:"), this.rightPanelX + 4, this.uiTop + 2, 15921906);
+      context.drawTextWithShadow(this.textRenderer, Text.literal("Biome:"), this.biomeHeaderX, this.uiTop + 2, 15921906);
+      this.renderPokemonChip(context);
       this.renderSeasoningIcons(context);
       boolean snackPreviewHovered = this.renderSnackPreview(context, mouseX, mouseY);
-      SnackCalculatorScreen.RenderedPokemonCell hoveredCell = this.renderMainPokemonGrid(context, mouseX, mouseY);
       int textX = this.resultsX + 7;
       int lineY = this.resultsY + 7;
       int textWidth = Math.max(20, this.resultsWidth - 22);
@@ -3540,19 +2960,6 @@ public final class SnackCalculatorScreen extends Screen {
          context.fill(barX, thumbY, barX + 4, thumbY + thumbHeight, this.draggingResultsScrollbar ? -1644826 : -4671304);
       }
 
-      this.renderPokemonSortDropdown(context, mouseX, mouseY);
-      if (hoveredCell != null && !this.pokemonSortMenuOpen) {
-         ArrayList tooltip = new ArrayList();
-         tooltip.add(Text.literal(hoveredCell.info.displayName()));
-         if (hoveredCell.info.nationalPokedexNumber() != Integer.MAX_VALUE) {
-            tooltip.add(Text.literal(String.format(Locale.ROOT, "#%03d", hoveredCell.info.nationalPokedexNumber())));
-         }
-
-         tooltip.add(Text.literal(MenuStateStore.isFavoritePokemon(hoveredCell.info.key()) ? "★ Favorite" : "☆ Click star to favorite"));
-         context.drawTooltip(this.textRenderer, tooltip, mouseX, mouseY);
-      }
-
-      PokemonZoomOverlay.render(this, context, mouseX, mouseY);
       InlineFormDropdown.render(this, context, mouseX, mouseY);
       SeasoningUiHelper.afterCalculatorRender(this, context, mouseX, mouseY);
       if (snackPreviewHovered && !this.snackPreviewStack.isEmpty()) {
@@ -3564,8 +2971,27 @@ public final class SnackCalculatorScreen extends Screen {
       } else {
          this.renderControlTooltip(context, mouseX, mouseY);
       }
+   }
 
-      context.getMatrices().pop();
+   private void renderPokemonChip(DrawContext context) {
+      ButtonWidget chip = this.choosePokemonButton;
+      if (chip == null) {
+         return;
+      }
+
+      int textX = chip.getX() + 6;
+      if (this.selectedPokemon != null) {
+         int iconX = chip.getX() + 3;
+         int iconY = chip.getY() + (chip.getHeight() - CHIP_ICON_SIZE) / 2;
+         PokemonPickerScreen.drawPokemonIcon(context, this.selectedPokemon, this.selectedPokemonSprite(), iconX, iconY, CHIP_ICON_SIZE);
+         textX = iconX + CHIP_ICON_SIZE + 4;
+      }
+
+      String label = this.selectedPokemon == null ? "Choose a Pokémon…" : this.selectedPokemon.displayName();
+      int color = this.selectedPokemon == null ? 10526880 : 16777045;
+      String trimmed = this.trimToPixelWidth(label, chip.getX() + chip.getWidth() - 14 - textX);
+      context.drawTextWithShadow(this.textRenderer, Text.literal(trimmed), textX, chip.getY() + 6, color);
+      context.drawTextWithShadow(this.textRenderer, Text.literal("›"), chip.getX() + chip.getWidth() - 9, chip.getY() + 6, 12105912);
    }
 
    private void renderTextTooltip(DrawContext context, List<String> lines, int mouseX, int mouseY) {
@@ -3677,23 +3103,7 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private boolean searchClearVisible() {
-      return this.pokemonSearchField != null && !this.pokemonSearchField.getText().isBlank();
-   }
-
    private void renderMainControlHighlights(DrawContext context) {
-      if (this.pokemonNamesShown) {
-         this.drawButtonHighlight(context, this.pokemonNamesButton, -171);
-      }
-
-      if (this.pokemonFormsOnly) {
-         this.drawButtonHighlight(context, this.pokemonFormsButton, -43521);
-      }
-
-      if (this.pokemonRegionGrouped) {
-         this.drawButtonHighlight(context, this.pokemonRegionButton, -22016);
-      }
-
       if (MenuStateStore.onlyOwnedIngredients()) {
          this.drawButtonHighlight(context, this.ownedOnlyButton, -43691);
       }
@@ -3716,23 +3126,6 @@ public final class SnackCalculatorScreen extends Screen {
 
       if (MenuStateStore.maximizeShinyChance()) {
          this.drawButtonHighlight(context, this.shinyChanceButton, -1);
-      }
-
-      if (this.pokemonFavoritesButton != null) {
-         String star = this.pokemonFavoriteMode == SnackCalculatorScreen.PokemonFavoriteMode.OFF ? "☆" : "★";
-
-         int color = switch (this.pokemonFavoriteMode) {
-            case OFF -> 12105912;
-            case FIRST -> 16777045;
-            case ONLY -> 16755200;
-         };
-         context.drawCenteredTextWithShadow(
-            this.textRenderer,
-            Text.literal(star),
-            this.pokemonFavoritesButton.getX() + this.pokemonFavoritesButton.getWidth() / 2,
-            this.pokemonFavoritesButton.getY() + 6,
-            color
-         );
       }
 
       this.renderCopyIcon(context);
@@ -3819,36 +3212,10 @@ public final class SnackCalculatorScreen extends Screen {
       String title = null;
       String detail = null;
       String titleColor = "gray";
-      if (isInsideButton(this.pokemonNamesButton, mouseX, mouseY)) {
-         title = "Names: " + (this.pokemonNamesShown ? "on" : "off");
-         detail = "Show names instead of Pokédex numbers.";
-         titleColor = this.pokemonNamesShown ? "yellow" : "gray";
-      } else if (isInsideButton(this.pokemonFormsButton, mouseX, mouseY)) {
-         title = "Forms filter: " + (this.pokemonFormsOnly ? "on" : "off");
-         detail = this.pokemonFormsOnly ? "Show only Pokémon with a form menu." : "Show every Pokémon.";
-         titleColor = this.pokemonFormsOnly ? "light_purple" : "gray";
-      } else if (isInsideButton(this.pokemonRegionButton, mouseX, mouseY)) {
-         title = "Region groups: " + (this.pokemonRegionGrouped ? "on" : "off");
-         detail = "Split the list into Kanto, Johto, and other regions.";
-         titleColor = this.pokemonRegionGrouped ? "gold" : "gray";
-      } else if (isInsideButton(this.pokemonFavoritesButton, mouseX, mouseY)) {
-         title = switch (this.pokemonFavoriteMode) {
-            case OFF -> "Favorites: off";
-            case FIRST -> "Favorites: first";
-            case ONLY -> "Favorites: only";
-         };
-
-         detail = switch (this.pokemonFavoriteMode) {
-            case OFF -> "Click to put favorites first.";
-            case FIRST -> "Click to show only favorites.";
-            case ONLY -> "Click to turn this filter off.";
-         };
-
-         titleColor = switch (this.pokemonFavoriteMode) {
-            case OFF -> "gray";
-            case FIRST -> "yellow";
-            case ONLY -> "gold";
-         };
+      if (isInsideButton(this.choosePokemonButton, mouseX, mouseY)) {
+         title = this.selectedPokemon == null ? "Choose a Pokémon" : this.selectedTargetDisplayName();
+         detail = this.selectedPokemon == null ? "Open the Pokémon list." : "Click to pick another. Right-click to clear.";
+         titleColor = this.selectedPokemon == null ? "gray" : "yellow";
       } else if (isInsideButton(this.ownedOnlyButton, mouseX, mouseY)) {
          boolean onlyOwned = MenuStateStore.onlyOwnedIngredients();
          title = "Only ingredients I own: " + (onlyOwned ? "on" : "off");
@@ -3920,23 +3287,6 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private void renderSearchClear(DrawContext context, int mouseX, int mouseY) {
-      if (this.searchClearVisible()) {
-         boolean hovered = mouseX >= this.searchClearX
-            && mouseX < this.searchClearX + this.searchClearSize
-            && mouseY >= this.searchClearY
-            && mouseY < this.searchClearY + this.searchClearSize;
-         context.fill(
-            this.searchClearX,
-            this.searchClearY,
-            this.searchClearX + this.searchClearSize,
-            this.searchClearY + this.searchClearSize,
-            hovered ? -8947849 : -11250604
-         );
-         context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("×"), this.searchClearX + this.searchClearSize / 2, this.searchClearY + 4, 16777215);
-      }
-   }
-
    private boolean renderSnackPreview(DrawContext context, int mouseX, int mouseY) {
       int x = this.snackPreviewX;
       int y = this.snackPreviewY;
@@ -3953,7 +3303,7 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private void renderSeasoningIcons(DrawContext context) {
-      int top = this.uiTop + 36;
+      int top = this.seasoningTop;
 
       for (int i = 0; i < 3; i++) {
          int x = this.rightPanelX + 6;
@@ -3984,170 +3334,6 @@ public final class SnackCalculatorScreen extends Screen {
       }
    }
 
-   private SnackCalculatorScreen.RenderedPokemonCell renderMainPokemonGrid(DrawContext context, int mouseX, int mouseY) {
-      this.renderedPokemonCells.clear();
-      SnackCalculatorScreen.RenderedPokemonCell hovered = null;
-      int rowY = this.pokemonGridTop - (int)Math.round(this.pokemonScrollPixels);
-      context.enableScissor(
-         this.presentationClipFloor(this.pokemonGridX),
-         this.presentationClipFloor(this.pokemonGridTop),
-         this.presentationClipCeil(this.pokemonGridX + this.pokemonGridWidth),
-         this.presentationClipCeil(this.pokemonGridBottom)
-      );
-
-      try {
-         for (SnackCalculatorScreen.PokemonLayoutRow row : this.pokemonLayoutRows) {
-            if (rowY + row.height() > this.pokemonGridTop && rowY < this.pokemonGridBottom) {
-               if (row.header() != null) {
-                  int headerY = rowY + 5;
-                  context.drawTextWithShadow(this.textRenderer, Text.literal(row.header()), this.pokemonGridX + 4, headerY, -921103);
-                  int ruleY = rowY + 20 - 3;
-                  context.fill(this.pokemonGridX + 4, ruleY, this.pokemonGridX + this.pokemonGridWidth - 4, ruleY + 1, 1888121487);
-               } else {
-                  for (int i = 0; i < row.pokemon().size(); i++) {
-                     SpeciesInfo species = row.pokemon().get(i);
-                     int cellX = this.pokemonGridX + i * (this.pokemonCellWidth + 2);
-                     SnackCalculatorScreen.RenderedPokemonCell cell = new SnackCalculatorScreen.RenderedPokemonCell(
-                        species, cellX, rowY, this.pokemonCellWidth, this.pokemonCellSize
-                     );
-                     this.renderedPokemonCells.add(cell);
-                     boolean cellHovered = mouseY >= this.pokemonGridTop && mouseY < this.pokemonGridBottom && cell.contains(mouseX, mouseY);
-                     if (cellHovered) {
-                        hovered = cell;
-                     }
-
-                     this.renderPokemonTile(context, cell, cellHovered);
-                  }
-               }
-            }
-
-            rowY += row.height();
-         }
-      } finally {
-         context.disableScissor();
-      }
-
-      int barX = this.pokemonGridX + this.pokemonGridWidth + 2;
-      context.fill(barX, this.pokemonGridTop, barX + 4, this.pokemonGridBottom, 1345664309);
-      int maxScroll = this.mainPokemonMaxScrollPixels();
-      if (maxScroll > 0) {
-         int trackHeight = this.pokemonGridBottom - this.pokemonGridTop;
-         int thumbHeight = this.mainPokemonThumbHeight();
-         int thumbY = this.pokemonGridTop + (int)Math.round((trackHeight - thumbHeight) * (this.pokemonScrollPixels / maxScroll));
-         context.fill(barX, thumbY, barX + 4, thumbY + thumbHeight, this.draggingPokemonScrollbar ? -1644826 : -4671304);
-      }
-
-      return hovered;
-   }
-
-   private void renderPokemonTile(DrawContext context, SnackCalculatorScreen.RenderedPokemonCell cell, boolean hovered) {
-      int x = cell.x();
-      int y = cell.y();
-      boolean selected = this.selectedPokemon != null && this.selectedPokemon.key().equals(cell.info().key());
-      int background = hovered ? -797477001 : -1067491489;
-      context.fill(x, y, x + cell.width(), y + cell.height(), background);
-      int border = selected ? -171 : -4737097;
-      context.fill(x, y, x + cell.width(), y + 1, border);
-      context.fill(x, y + cell.height() - 1, x + cell.width(), y + cell.height(), border);
-      context.fill(x, y, x + 1, y + cell.height(), border);
-      context.fill(x + cell.width() - 1, y, x + cell.width(), y + cell.height(), border);
-      int iconSize = PokemonZoomOverlay.iconSize();
-      int iconX = x + (cell.width() - iconSize) / 2;
-      int iconCenterOffset = Math.max(8, Math.min(cell.height() - 8, (int)Math.round(cell.height() * 0.38)));
-      int iconY = y + iconCenterOffset - iconSize / 2;
-      MinimapSpriteResolver.SpriteRef spriteRef = selected && this.selectedSpawnForm != null
-         ? MinimapSpriteResolver.spriteForSpawnForm(cell.info(), this.selectedSpawnForm, this.selectedFormLabel())
-         : MinimapSpriteResolver.spriteFor(cell.info(), this.pokemonSpritesCycle);
-      if (spriteRef != null) {
-         MinimapSpriteResolver.useNearest(spriteRef);
-         context.drawTexture(
-            spriteRef.texture(), iconX, iconY, iconSize, iconSize, 0.0F, 0.0F, spriteRef.textureWidth(), spriteRef.textureHeight(), spriteRef.textureWidth(), spriteRef.textureHeight()
-         );
-      } else {
-         ItemStack icon = PokemonIconFactory.iconFor(cell.info());
-         if (!icon.isEmpty()) {
-            this.drawScaledPokemonItemIcon(context, icon, iconX, iconY, iconSize);
-         }
-      }
-
-      if (cell.height() >= 26) {
-         String label = this.mainPokemonLabel(cell.info());
-         int labelColor = selected ? 16777045 : 16777215;
-         int labelY = y + Math.max(4, cell.height() - 11);
-         this.drawAdaptiveCenteredText(context, label, x + cell.width() / 2, labelY, Math.max(8, cell.width() - 4), labelColor);
-      }
-
-      boolean favorite = MenuStateStore.isFavoritePokemon(cell.info().key());
-      if (cell.width() >= 14 && cell.height() >= 14) {
-         context.drawTextWithShadow(this.textRenderer, favorite ? "★" : "☆", x + cell.width() - 8, y + 1, favorite ? 16777045 : 14211288);
-      }
-   }
-
-   private void drawScaledPokemonItemIcon(DrawContext context, ItemStack stack, int x, int y, int size) {
-      float scale = Math.max(1.0F, size / 16.0F);
-      context.getMatrices().push();
-
-      try {
-         context.getMatrices().translate(x, y, 0.0F);
-         context.getMatrices().scale(scale, scale, 1.0F);
-         context.drawItem(stack, 0, 0);
-      } finally {
-         context.getMatrices().pop();
-      }
-   }
-
-   private boolean handlePokemonSortMenuClick(double mouseX, double mouseY) {
-      if (this.pokemonSortButton == null) {
-         return false;
-      }
-
-      int menuX = this.pokemonSortButton.getX();
-      int menuY = this.pokemonSortButton.getY() + this.pokemonSortButton.getHeight() + 1;
-      int menuWidth = Math.max(86, this.pokemonSortButton.getWidth());
-      byte rowHeight = 18;
-      SnackCalculatorScreen.PokemonSortMode[] modes = SnackCalculatorScreen.PokemonSortMode.values();
-      if (!(mouseX < menuX) && !(mouseX >= menuX + menuWidth) && !(mouseY < menuY) && !(mouseY >= menuY + rowHeight * modes.length)) {
-         int row = (int)((mouseY - menuY) / rowHeight);
-         if (row >= 0 && row < modes.length) {
-            this.pokemonSortMode = modes[row];
-            this.saveBrowserPreferences();
-            this.pokemonSortMenuOpen = false;
-            this.resetPokemonScroll();
-            this.rebuildMainPokemonFilter();
-            return true;
-         } else {
-            return false;
-         }
-      } else {
-         return false;
-      }
-   }
-
-   private void renderPokemonSortDropdown(DrawContext context, int mouseX, int mouseY) {
-      OverlayZ.push(context);
-      if (this.pokemonSortMenuOpen && this.pokemonSortButton != null) {
-         int menuX = this.pokemonSortButton.getX();
-         int menuY = this.pokemonSortButton.getY() + this.pokemonSortButton.getHeight() + 1;
-         int menuWidth = Math.max(86, this.pokemonSortButton.getWidth());
-         byte rowHeight = 18;
-         SnackCalculatorScreen.PokemonSortMode[] modes = SnackCalculatorScreen.PokemonSortMode.values();
-         context.fill(menuX - 2, menuY - 2, menuX + menuWidth + 2, menuY + rowHeight * modes.length + 2, -15265255);
-
-         for (int i = 0; i < modes.length; i++) {
-            int rowY = menuY + i * rowHeight;
-            boolean hovered = mouseX >= menuX && mouseX < menuX + menuWidth && mouseY >= rowY && mouseY < rowY + rowHeight;
-            context.fill(menuX, rowY, menuX + menuWidth, rowY + rowHeight, hovered ? -8947849 : -11250604);
-            context.fill(menuX, rowY + rowHeight - 1, menuX + menuWidth, rowY + rowHeight, 1883258944);
-            int color = modes[i] == this.pokemonSortMode ? 16777045 : 16777215;
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(modes[i].label), menuX + menuWidth / 2, rowY + 5, color);
-         }
-
-         OverlayZ.pop(context);
-      } else {
-         OverlayZ.pop(context);
-      }
-   }
-
    private static boolean isInsideWidget(TextFieldWidget field, double x, double y) {
       return field != null && x >= field.getX() && x < field.getX() + field.getWidth() && y >= field.getY() && y < field.getY() + field.getHeight();
    }
@@ -4156,24 +3342,8 @@ public final class SnackCalculatorScreen extends Screen {
       return button != null && x >= button.getX() && x < button.getX() + button.getWidth() && y >= button.getY() && y < button.getY() + button.getHeight();
    }
 
-   private void drawAdaptiveCenteredText(DrawContext context, String text, int centerX, int y, int maxWidth, int color) {
-      if (text != null && !text.isBlank()) {
-         int textWidth = this.textRenderer.getWidth(text);
-         if (textWidth <= maxWidth) {
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(text), centerX, y, color);
-         } else {
-            float scale = Math.max(0.38F, (float)maxWidth / textWidth);
-            context.getMatrices().push();
-            context.getMatrices().translate(centerX, y, 0.0F);
-            context.getMatrices().scale(scale, scale, 1.0F);
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(text), 0, 0, color);
-            context.getMatrices().pop();
-         }
-      }
-   }
-
    public boolean isTypingInSearch() {
-      return this.pokemonSearchField != null && this.pokemonSearchField.isFocused();
+      return this.giveAmountField != null && this.giveAmountField.isFocused();
    }
 
    @Override
@@ -4189,14 +3359,6 @@ public final class SnackCalculatorScreen extends Screen {
             this.giveAmountField.setFocused(false);
             return true;
          } else if (keyCode == 256) {
-            this.close();
-            return true;
-         } else {
-            super.keyPressed(keyCode, scanCode, modifiers);
-            return true;
-         }
-      } else if (this.isTypingInSearch()) {
-         if (keyCode == 256) {
             this.close();
             return true;
          } else {
@@ -4219,7 +3381,6 @@ public final class SnackCalculatorScreen extends Screen {
          this.commitGiveAmountField();
       }
 
-      this.saveBrowserPreferences();
       this.saveRememberedState();
       MinecraftClient.getInstance().setScreen(this.parent);
       DiskCacheStore.releaseRuntimeCaches();
@@ -4238,55 +3399,6 @@ public final class SnackCalculatorScreen extends Screen {
    }
 
    private record BestCalculation(BestPokeSnackOptimizer.OptimizationResult biomeResult, StructureEstimateOptimizer.Result structureEstimate) {
-   }
-
-   private record MainScoredPokemon(SpeciesInfo info, int score) {
-   }
-
-   private enum PokemonFavoriteMode {
-      OFF,
-      FIRST,
-      ONLY;
-
-      SnackCalculatorScreen.PokemonFavoriteMode next() {
-         return switch (this) {
-            case OFF -> FIRST;
-            case FIRST -> ONLY;
-            case ONLY -> OFF;
-         };
-      }
-   }
-
-   private record PokemonLayoutRow(String header, List<SpeciesInfo> pokemon, int height) {
-      static SnackCalculatorScreen.PokemonLayoutRow header(String title) {
-         return new SnackCalculatorScreen.PokemonLayoutRow(title, List.of(), 20);
-      }
-
-      static SnackCalculatorScreen.PokemonLayoutRow pokemon(List<SpeciesInfo> species, int height) {
-         return new SnackCalculatorScreen.PokemonLayoutRow(null, List.copyOf(species), height);
-      }
-   }
-
-   private enum PokemonSortMode {
-      POKEDEX("Dex #"),
-      NAME_AZ("A-Z"),
-      NAME_ZA("Z-A");
-
-      private final String label;
-
-      PokemonSortMode(String label) {
-         this.label = label;
-      }
-   }
-
-   private record RenderedPokemonCell(SpeciesInfo info, int x, int y, int width, int height) {
-      boolean contains(double pointX, double pointY) {
-         return pointX >= this.x && pointX < this.x + this.width && pointY >= this.y && pointY < this.y + this.height;
-      }
-
-      boolean isOnStar(double pointX, double pointY) {
-         return pointX >= this.x + this.width - 11 && pointX < this.x + this.width && pointY >= this.y && pointY < this.y + 11;
-      }
    }
 
    private record ResultVisualLine(
