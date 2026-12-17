@@ -1,5 +1,8 @@
 plugins {
-    id "fabric-loom" version "1.7.4"
+    id "fabric-loom" version "1.11.8"
+    // Not used for our code: Loom only remaps Kotlin metadata in mod dependencies (Cobblemon) when this plugin is
+    // applied, and without that the dev client crashes. kotlin.stdlib.default.dependency=false keeps the stdlib out.
+    id "org.jetbrains.kotlin.jvm" version "2.5.0"
     id "maven-publish"
 }
 
@@ -10,11 +13,18 @@ base {
     archivesName = project.archives_base_name
 }
 
+repositories {
+    maven { url "https://maven.impactdev.net/repository/development/" }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // Dev client only; the mod reaches Cobblemon through reflection and doesn't compile against it.
+    modLocalRuntime "com.cobblemon:fabric:${project.cobblemon_version}"
+    modLocalRuntime "net.fabricmc:fabric-language-kotlin:${project.fabric_kotlin_version}"
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.3"
 }
 
