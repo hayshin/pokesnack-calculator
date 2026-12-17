@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AfterInit;
 import net.minecraft.client.gui.screen.Screen;
@@ -54,7 +56,16 @@ public final class PokeSnackCalcClient implements ClientModInitializer {
 
    private static void registerPotButton() {
       ScreenEvents.AFTER_INIT.register((AfterInit)(client, screen, scaledWidth, scaledHeight) -> {
-         TomStorageBridge.installTerminalOpenButton(client, screen, scaledWidth, scaledHeight);
+         if (TomStorageBridge.isTomTerminalScreen(screen)) {
+            // Key bindings don't fire while a screen is open, so the open key is checked on the terminal itself.
+            // Opening from the terminal lets the calculator read and pull from that storage network.
+            ScreenKeyboardEvents.afterKeyPress(screen).register((terminal, key, scancode, modifiers) -> {
+               if (openCalculatorKey.matchesKey(key, scancode) && !isTypingInTextField(terminal)) {
+                  client.setScreen(new SnackCalculatorScreen(terminal));
+               }
+            });
+         }
+
          if (isCobblemonPotScreen(screen)) {
             int y = Math.max(6, scaledHeight / 2 - 84);
             PokeSnackIconButton calculatorButton = new PokeSnackIconButton(
@@ -64,6 +75,10 @@ public final class PokeSnackCalcClient implements ClientModInitializer {
             calculatorButton.anchorRightOf(screen, scaledWidth);
          }
       });
+   }
+
+   private static boolean isTypingInTextField(Screen screen) {
+      return screen.getFocused() instanceof TextFieldWidget field && field.isFocused();
    }
 
    private static boolean isCobblemonPotScreen(Screen screen) {

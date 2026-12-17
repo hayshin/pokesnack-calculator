@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Removed the calculator button from Tom's Storage terminals. Press the calculator key (K by default) while a terminal is open instead.
+
 ## 1.0.5
 
 - Anchored the CobbleSnack launcher to the right side of the Campfire Pot and supported Tom's Storage terminals.

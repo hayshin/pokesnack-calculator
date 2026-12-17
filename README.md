@@ -14,7 +14,7 @@ Press **K** in game to open CobbleSnack. The key can be changed in Minecraft's C
 - Offers calculation options for habitat fit, bite-reducer use, avoiding enchanted golden apples, and prioritizing shiny odds.
 - Shows the blocks, fluids, structures, light, weather, height, and other conditions used by a route.
 - Previews the resulting snack and can give or copy it when the current game allows it.
-- Includes optional integration with Tom's Simple Storage terminals.
+- Includes optional integration with Tom's Simple Storage terminals: press the calculator key (K by default) while a terminal is open to count stored ingredients and pull them into your inventory.
 - Writes a detailed diagnostic report for troubleshooting.
 
 CobbleSnack does not change Pokémon spawns or Poké Snack mechanics. It explains and calculates from the data available in your Minecraft profile.

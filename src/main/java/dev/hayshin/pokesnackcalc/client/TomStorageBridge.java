@@ -73,30 +73,6 @@ public final class TomStorageBridge {
       return false;
    }
 
-   public static void installTerminalOpenButton(Object client, Object screen, int scaledWidth, int scaledHeight) {
-      if (isTomTerminalScreen(screen)) {
-         try {
-            int screenX = intFieldAny(screen, scaledWidth / 2 - 97, "field_2776", "x");
-            int screenY = intFieldAny(screen, scaledHeight / 2 - 101, "field_2800", "y");
-            int backgroundWidth = intFieldAny(screen, 194, "field_2792", "backgroundWidth");
-            int buttonX = Math.max(4, Math.min(scaledWidth - 24, screenX + backgroundWidth + 4));
-            int buttonY = Math.max(4, Math.min(scaledHeight - 24, screenY + 4));
-            Class buttonClass = Class.forName("dev.hayshin.pokesnackcalc.client.PokeSnackIconButton");
-            Constructor constructor = Arrays.stream(buttonClass.getConstructors()).filter(candidate -> candidate.getParameterCount() == 3).findFirst().orElseThrow();
-            Class pressActionType = constructor.getParameterTypes()[2];
-            Object onPress = actionProxy(pressActionType, () -> openCalculator(client, screen));
-            Object button = constructor.newInstance(buttonX, buttonY, onPress);
-            Method anchorRightOf = Arrays.stream(buttonClass.getMethods())
-               .filter(candidate -> candidate.getName().equals("anchorRightOf") && candidate.getParameterCount() == 2)
-               .findFirst()
-               .orElseThrow();
-            addDrawableChild(screen, button);
-            anchorRightOf.invoke(button, screen, scaledWidth);
-         } catch (Throwable error) {
-         }
-      }
-   }
-
    public static void installCalculatorButtons(Object screen) {
       if (screen != null) {
          try {
@@ -397,24 +373,6 @@ public final class TomStorageBridge {
          } else {
             setStatus(screen, "Already pulling ingredients.");
          }
-      }
-   }
-
-   private static void openCalculator(Object client, Object parent) {
-      try {
-         Class screenClass = Class.forName("dev.hayshin.pokesnackcalc.client.SnackCalculatorScreen");
-         Constructor constructor = Arrays.stream(screenClass.getConstructors())
-            .filter(candidate -> candidate.getParameterCount() == 1 && candidate.getParameterTypes()[0].isAssignableFrom(parent.getClass()))
-            .findFirst()
-            .orElseGet(() -> Arrays.stream(screenClass.getConstructors()).filter(candidate -> candidate.getParameterCount() == 1).findFirst().orElse(null));
-         if (constructor == null) {
-            throw new NoSuchMethodException("SnackCalculatorScreen(Screen)");
-         }
-
-         Object screen = constructor.newInstance(parent);
-         Method setScreen = findMethodByNames(client.getClass(), new String[]{"method_1507", "setScreen"}, 1);
-         setScreen.invoke(client, screen);
-      } catch (Throwable error) {
       }
    }
 
