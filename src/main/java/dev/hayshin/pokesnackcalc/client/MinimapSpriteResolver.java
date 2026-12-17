@@ -5,6 +5,7 @@ import dev.hayshin.pokesnackcalc.data.DataIndex;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -12,12 +13,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.NativeImage;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
@@ -35,6 +38,7 @@ public final class MinimapSpriteResolver {
    private static final Map<String, List<MinimapSpriteResolver.FormSpriteOption>> FORM_OPTIONS = new ConcurrentHashMap<>();
    private static final Map<String, Map<String, MinimapSpriteResolver.SpriteRef>> FORM_SPRITES = new ConcurrentHashMap<>();
    private static final Map<Identifier, MinimapSpriteResolver.Dimensions> DIMENSIONS = new ConcurrentHashMap<>();
+   private static final Map<Identifier, MinimapSpriteResolver.Bounds> OPAQUE_BOUNDS = new ConcurrentHashMap<>();
    private static final Set<Identifier> NEAREST_FILTERED = ConcurrentHashMap.newKeySet();
    static final Set<String> PENDING_FORMS = ConcurrentHashMap.newKeySet();
    private static volatile long generation;
@@ -129,6 +133,54 @@ public final class MinimapSpriteResolver {
          } catch (Throwable error) {
             NEAREST_FILTERED.remove(spriteRef.texture());
          }
+      }
+   }
+
+   /**
+    * The smallest rectangle of the sprite holding every non-transparent pixel, so icons can be drawn without the PNG's empty margin.
+    * Falls back to the whole texture when the image can't be read or is fully transparent.
+    */
+   public static MinimapSpriteResolver.Bounds opaqueBounds(MinimapSpriteResolver.SpriteRef spriteRef) {
+      return OPAQUE_BOUNDS.computeIfAbsent(spriteRef.texture(), id -> readOpaqueBounds(spriteRef));
+   }
+
+   private static MinimapSpriteResolver.Bounds readOpaqueBounds(MinimapSpriteResolver.SpriteRef spriteRef) {
+      MinimapSpriteResolver.Bounds whole = new MinimapSpriteResolver.Bounds(0, 0, spriteRef.textureWidth(), spriteRef.textureHeight());
+      try {
+         Optional<Resource> resource = MinecraftClient.getInstance().getResourceManager().getResource(spriteRef.texture());
+         if (resource.isEmpty()) {
+            return whole;
+         }
+
+         try (InputStream input = resource.get().getInputStream(); NativeImage image = NativeImage.read(input)) {
+            int minX = image.getWidth();
+            int minY = image.getHeight();
+            int maxX = -1;
+            int maxY = -1;
+            for (int y = 0; y < image.getHeight(); y++) {
+               for (int x = 0; x < image.getWidth(); x++) {
+                  if ((image.getColor(x, y) >>> 24) > 8) {
+                     minX = Math.min(minX, x);
+                     minY = Math.min(minY, y);
+                     maxX = Math.max(maxX, x);
+                     maxY = Math.max(maxY, y);
+                  }
+               }
+            }
+
+            if (maxX < 0) {
+               return whole;
+            }
+
+            // Bounds are in image pixels; the texture may be declared at another size, so rescale.
+            double sx = (double)spriteRef.textureWidth() / image.getWidth();
+            double sy = (double)spriteRef.textureHeight() / image.getHeight();
+            int u = (int)Math.floor(minX * sx);
+            int v = (int)Math.floor(minY * sy);
+            return new MinimapSpriteResolver.Bounds(u, v, Math.max(1, (int)Math.ceil((maxX + 1) * sx) - u), Math.max(1, (int)Math.ceil((maxY + 1) * sy) - v));
+         }
+      } catch (IOException | RuntimeException error) {
+         return whole;
       }
    }
 
@@ -241,6 +293,7 @@ public final class MinimapSpriteResolver {
       FORM_OPTIONS.clear();
       FORM_SPRITES.clear();
       DIMENSIONS.clear();
+      OPAQUE_BOUNDS.clear();
       NEAREST_FILTERED.clear();
       PENDING_FORMS.clear();
       lastAuditGeneration = -1L;
@@ -720,6 +773,10 @@ public final class MinimapSpriteResolver {
    }
 
    private record Dimensions(int width, int height) {
+   }
+
+   /** A rectangle of a sprite texture, in texture pixels. */
+   public record Bounds(int u, int v, int width, int height) {
    }
 
    public record FormSpriteOption(String key, String label) {

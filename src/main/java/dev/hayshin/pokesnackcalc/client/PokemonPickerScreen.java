@@ -26,7 +26,8 @@ import net.minecraft.util.Formatting;
 public final class PokemonPickerScreen extends FittedScreen {
    private static final int CELL_SIZE = 48;
    private static final int CELL_GAP = 2;
-   private static final int ICON_SIZE = 32;
+   private static final int ICON_PADDING = 2;
+   private static final int LABEL_HEIGHT = 10;
    private static final int REGION_HEADER_HEIGHT = 20;
    private static final int MAX_GRID_WIDTH = 900;
    private final Screen parent;
@@ -402,12 +403,9 @@ public final class PokemonPickerScreen extends FittedScreen {
       return previous[right.length()];
    }
 
+   /** The name under the tile's icon, or {@code null} when names are hidden and the icon fills the tile. */
    private String tileLabel(SpeciesInfo species) {
-      if (this.namesShown) {
-         return species.displayName();
-      }
-
-      return species.nationalPokedexNumber() == Integer.MAX_VALUE ? "—" : String.format(Locale.ROOT, "#%03d", species.nationalPokedexNumber());
+      return this.namesShown ? species.displayName() : null;
    }
 
    static String regionFor(SpeciesInfo species) {
@@ -642,28 +640,59 @@ public final class PokemonPickerScreen extends FittedScreen {
       boolean isSelected = this.selected != null && this.selected.key().equals(cell.info().key());
       context.fill(x, y, x + cell.width(), y + cell.height(), hovered ? -797477001 : -1067491489);
       drawBorder(context, x, y, cell.width(), cell.height(), isSelected ? -171 : -4737097);
-      int iconX = x + (cell.width() - ICON_SIZE) / 2;
-      int iconY = y + Math.max(8, Math.min(cell.height() - 8, (int)Math.round(cell.height() * 0.38))) - ICON_SIZE / 2;
+      String label = this.tileLabel(cell.info());
+      int labelSpace = label == null ? 0 : LABEL_HEIGHT;
+      int iconSize = Math.max(16, Math.min(cell.width(), cell.height() - labelSpace) - 2 * ICON_PADDING);
+      int iconX = x + (cell.width() - iconSize) / 2;
+      int iconY = y + (cell.height() - labelSpace - iconSize) / 2;
       MinimapSpriteResolver.SpriteRef spriteRef = isSelected && this.selectedSprite != null
          ? this.selectedSprite
          : MinimapSpriteResolver.spriteFor(cell.info(), this.spritesCycle);
-      drawPokemonIcon(context, cell.info(), spriteRef, iconX, iconY, ICON_SIZE);
-      String label = this.tileLabel(cell.info());
-      int labelColor = isSelected ? 16777045 : 16777215;
-      drawFittedCenteredText(context, this.textRenderer, label, x + cell.width() / 2, y + Math.max(4, cell.height() - 11), Math.max(8, cell.width() - 4), labelColor);
+      drawPokemonIcon(context, cell.info(), spriteRef, iconX, iconY, iconSize);
+      if (label != null) {
+         int labelColor = isSelected ? 16777045 : 16777215;
+         drawFittedCenteredText(context, this.textRenderer, label, x + cell.width() / 2, y + cell.height() - LABEL_HEIGHT, Math.max(8, cell.width() - 4), labelColor);
+      }
+
       boolean favorite = MenuStateStore.isFavoritePokemon(cell.info().key());
       context.drawTextWithShadow(this.textRenderer, favorite ? "★" : "☆", x + cell.width() - 8, y + 1, favorite ? 16777045 : 14211288);
    }
 
    /** Draws a Pokémon sprite, or its item icon when there is no sprite, in a {@code size}×{@code size} square. */
    static void drawPokemonIcon(DrawContext context, SpeciesInfo species, MinimapSpriteResolver.SpriteRef spriteRef, int x, int y, int size) {
+      drawPokemonIcon(context, species, spriteRef, x, y, size, size);
+   }
+
+   /**
+    * Draws a Pokémon sprite trimmed to its visible pixels and scaled to fit a {@code width}×{@code height} box, centered;
+    * or its item icon when there is no sprite.
+    */
+   static void drawPokemonIcon(DrawContext context, SpeciesInfo species, MinimapSpriteResolver.SpriteRef spriteRef, int x, int y, int width, int height) {
       if (spriteRef != null) {
          MinimapSpriteResolver.useNearest(spriteRef);
+         MinimapSpriteResolver.Bounds bounds = MinimapSpriteResolver.opaqueBounds(spriteRef);
+         double scale = Math.min((double)width / bounds.width(), (double)height / bounds.height());
+         int drawWidth = Math.max(1, (int)Math.round(bounds.width() * scale));
+         int drawHeight = Math.max(1, (int)Math.round(bounds.height() * scale));
          context.drawTexture(
-            spriteRef.texture(), x, y, size, size, 0.0F, 0.0F, spriteRef.textureWidth(), spriteRef.textureHeight(), spriteRef.textureWidth(), spriteRef.textureHeight()
+            spriteRef.texture(),
+            x + (width - drawWidth) / 2,
+            y + (height - drawHeight) / 2,
+            drawWidth,
+            drawHeight,
+            bounds.u(),
+            bounds.v(),
+            bounds.width(),
+            bounds.height(),
+            spriteRef.textureWidth(),
+            spriteRef.textureHeight()
          );
          return;
       }
+
+      int size = Math.min(width, height);
+      x += (width - size) / 2;
+      y += (height - size) / 2;
 
       ItemStack icon = PokemonIconFactory.iconFor(species);
       if (!icon.isEmpty()) {
@@ -744,7 +773,7 @@ public final class PokemonPickerScreen extends FittedScreen {
       Formatting titleColor;
       if (isInsideButton(this.namesButton, mouseX, mouseY)) {
          title = "Names: " + (this.namesShown ? "on" : "off");
-         detail = "Show names instead of Pokédex numbers.";
+         detail = "Show each Pokémon's name under its icon.";
          titleColor = this.namesShown ? Formatting.YELLOW : Formatting.GRAY;
       } else if (isInsideButton(this.formsButton, mouseX, mouseY)) {
          title = "Forms filter: " + (this.formsOnly ? "on" : "off");

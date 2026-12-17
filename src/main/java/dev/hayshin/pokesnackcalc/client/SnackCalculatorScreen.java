@@ -135,6 +135,13 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private int giveAmount = 1;
    private static final int ROW_STEP = 28;
    private static final int CHIP_ICON_SIZE = 16;
+   private static final int RESULT_LINE_HEIGHT = 12;
+   private static final int SPAWN_TILE_WIDTH = 46;
+   private static final int SPAWN_TILE_GAP = 2;
+   /** Space for the trimmed sprite above the percentage. */
+   private static final int SPAWN_TILE_ICON_WIDTH = SPAWN_TILE_WIDTH - 4;
+   /** Result lines one row of spawn tiles covers: icon plus percentage, 46px tall. */
+   private static final int SPAWN_TILE_LINES = 4;
    private ButtonWidget choosePokemonButton;
    private boolean pokemonSpritesCycle;
    private int uiLeft;
@@ -1106,10 +1113,18 @@ public final class SnackCalculatorScreen extends FittedScreen {
          lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
       }
 
+      List<SnackCalculatorScreen.SpawnTile> pendingTiles = new ArrayList<>();
       for (String line : this.outputLines) {
          if (line != null) {
             String[] parts = line.split("\\|", -1);
-            switch (parts.length > 1 ? parts[0] : "TEXT") {
+            String kind = parts.length > 1 ? parts[0] : "TEXT";
+            if ("SPAWN".equals(kind)) {
+               pendingTiles.add(this.spawnTile(parts));
+               continue;
+            }
+
+            this.addSpawnTileRows(lines, pendingTiles, width);
+            switch (kind) {
                case "TARGET":
                   this.addResultWrapped(lines, "Target: " + part(parts, 1), 5636095, width);
                   break;
@@ -1281,9 +1296,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
                case "STALE":
                   this.addResultWrapped(lines, "⚠ " + part(parts, 1), 16755200, width);
                   break;
-               case "SPAWN":
-                  this.addResultWrapped(lines, "#" + part(parts, 1) + "  " + part(parts, 2) + "  " + part(parts, 3), 15263976, width);
-                  break;
                case "NOTE":
                   this.addResultWrapped(lines, part(parts, 1), 13158600, width);
                   break;
@@ -1293,7 +1305,81 @@ public final class SnackCalculatorScreen extends FittedScreen {
          }
       }
 
+      this.addSpawnTileRows(lines, pendingTiles, width);
       return lines;
+   }
+
+   /** One {@code SPAWN|rank|percent|name|speciesKey} line as a tile; older saved results lack the key and fall back to the name. */
+   private SnackCalculatorScreen.SpawnTile spawnTile(String[] parts) {
+      String name = part(parts, 3);
+      SpeciesInfo species = null;
+      if (!"-".equals(part(parts, 1))) {
+         DataIndex index = DataIndex.get();
+         String key = part(parts, 4);
+         species = key.isBlank() ? null : index.species().get(key);
+         if (species == null) {
+            species = index.findSpecies(key.isBlank() ? name : key);
+         }
+      }
+
+      return new SnackCalculatorScreen.SpawnTile(part(parts, 1), part(parts, 2), name, species);
+   }
+
+   /** Lays the pending tiles out in rows; each row is one line holding the tiles plus blank lines for the rest of their height. */
+   private void addSpawnTileRows(List<SnackCalculatorScreen.ResultVisualLine> lines, List<SnackCalculatorScreen.SpawnTile> tiles, int width) {
+      if (tiles.isEmpty()) {
+         return;
+      }
+
+      int columns = Math.max(1, (width + SPAWN_TILE_GAP) / (SPAWN_TILE_WIDTH + SPAWN_TILE_GAP));
+      for (int start = 0; start < tiles.size(); start += columns) {
+         lines.add(SnackCalculatorScreen.ResultVisualLine.tiles(List.copyOf(tiles.subList(start, Math.min(start + columns, tiles.size())))));
+         for (int i = 1; i < SPAWN_TILE_LINES; i++) {
+            lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
+         }
+      }
+
+      tiles.clear();
+   }
+
+   /** Draws one row of spawn tiles at {@code y}; returns the hovered tile's tooltip, or an empty list. */
+   private List<String> renderSpawnTiles(DrawContext context, List<SnackCalculatorScreen.SpawnTile> tiles, int x, int y, int mouseX, int mouseY) {
+      List<String> tooltip = List.of();
+      int tileHeight = SPAWN_TILE_LINES * RESULT_LINE_HEIGHT - 2;
+      boolean mouseInResults = mouseY >= this.resultsY && mouseY < this.resultsY + this.resultsHeight;
+      for (int i = 0; i < tiles.size(); i++) {
+         SnackCalculatorScreen.SpawnTile tile = tiles.get(i);
+         int tileX = x + i * (SPAWN_TILE_WIDTH + SPAWN_TILE_GAP);
+         boolean hovered = mouseInResults && mouseX >= tileX && mouseX < tileX + SPAWN_TILE_WIDTH && mouseY >= y && mouseY < y + tileHeight;
+         boolean target = tile.species() != null && this.selectedPokemon != null && tile.species().key().equals(this.selectedPokemon.key());
+         context.fill(tileX, y, tileX + SPAWN_TILE_WIDTH, y + tileHeight, hovered ? -797477001 : -1067491489);
+         int border = target ? -171 : -12566464;
+         context.fill(tileX, y, tileX + SPAWN_TILE_WIDTH, y + 1, border);
+         context.fill(tileX, y + tileHeight - 1, tileX + SPAWN_TILE_WIDTH, y + tileHeight, border);
+         context.fill(tileX, y, tileX + 1, y + tileHeight, border);
+         context.fill(tileX + SPAWN_TILE_WIDTH - 1, y, tileX + SPAWN_TILE_WIDTH, y + tileHeight, border);
+         int iconX = tileX + 2;
+         int iconY = y + 2;
+         int iconHeight = tileHeight - 13;
+         if (tile.species() != null) {
+            PokemonPickerScreen.drawPokemonIcon(
+               context, tile.species(), MinimapSpriteResolver.spriteFor(tile.species()), iconX, iconY, SPAWN_TILE_ICON_WIDTH, iconHeight
+            );
+         } else {
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("-".equals(tile.rank()) ? "∅" : "?"), tileX + SPAWN_TILE_WIDTH / 2, iconY + 14, 10526880);
+         }
+
+         PokemonPickerScreen.drawFittedCenteredText(
+            context, this.textRenderer, tile.percent(), tileX + SPAWN_TILE_WIDTH / 2, y + tileHeight - 9, SPAWN_TILE_WIDTH - 2, target ? 16777045 : 15263976
+         );
+         if (hovered) {
+            tooltip = "-".equals(tile.rank())
+               ? List.of(tile.name(), tile.percent() + " of attempts spawn nothing")
+               : List.of("#" + tile.rank() + " " + tile.name(), tile.percent() + " per attempt");
+         }
+      }
+
+      return tooltip;
    }
 
    private static String part(String[] parts, int index) {
@@ -1676,7 +1762,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
             for (int i = 0; i < Math.min(20, simulation.results().size()); i++) {
                SpawnCalculator.SpeciesChance chance = simulation.results().get(i);
-               lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s", i + 1, chance.chance() * 100.0, chance.displayName()));
+               lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s|%s", i + 1, chance.chance() * 100.0, chance.displayName(), chance.speciesKey()));
             }
 
             if (simulation.results().isEmpty()) {
@@ -1874,7 +1960,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       lines.add("HEADER|Likely bites");
       for (int i = 0; i < Math.min(20, simulation.species().size()); i++) {
          BestBaitOptimizer.SpeciesOdds odds = simulation.species().get(i);
-         lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s", i + 1, odds.chance() * 100.0, odds.displayName()));
+         lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s|%s", i + 1, odds.chance() * 100.0, odds.displayName(), odds.speciesKey()));
       }
 
       if (simulation.species().isEmpty()) {
@@ -2382,15 +2468,15 @@ public final class SnackCalculatorScreen extends FittedScreen {
       List<LocalSpawnModel.SpeciesChance> chances = current.bySpecies();
       for (int i = 0; i < Math.min(20, chances.size()); i++) {
          LocalSpawnModel.SpeciesChance chance = chances.get(i);
-         lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s", i + 1, chance.chance() * 100.0, chance.displayName()));
-      }
-
-      if (chances.size() > 20) {
-         lines.add("NOTE|+" + (chances.size() - 20) + " less likely species");
+         lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s|%s", i + 1, chance.chance() * 100.0, chance.displayName(), chance.speciesKey()));
       }
 
       if (current.emptyChance() > 0.0) {
          lines.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing", current.emptyChance() * 100.0));
+      }
+
+      if (chances.size() > 20) {
+         lines.add("NOTE|+" + (chances.size() - 20) + " less likely species");
       }
 
       if (chances.isEmpty()) {
@@ -3403,8 +3489,29 @@ public final class SnackCalculatorScreen extends FittedScreen {
       List textTooltip = List.of();
       this.hoveredResultAction = null;
 
+      // Tile rows span several lines, so start a few lines early: a row scrolled half out of view still draws its lower part.
+      context.enableScissor(this.resultsX, this.resultsY, this.resultsX + this.resultsWidth, this.resultsY + this.resultsHeight);
+      for (int i = Math.max(0, this.resultsScrollOffset - (SPAWN_TILE_LINES - 1)); i < this.resultsScrollOffset; i++) {
+         SnackCalculatorScreen.ResultVisualLine line = (SnackCalculatorScreen.ResultVisualLine)lines.get(i);
+         if (!line.spawnTiles().isEmpty()) {
+            List<String> tileTooltip = this.renderSpawnTiles(
+               context, line.spawnTiles(), textX, lineY - (this.resultsScrollOffset - i) * RESULT_LINE_HEIGHT, mouseX, mouseY
+            );
+            if (!tileTooltip.isEmpty()) {
+               textTooltip = tileTooltip;
+            }
+         }
+      }
+
       for (int i = this.resultsScrollOffset; i < Math.min(lines.size(), this.resultsScrollOffset + visibleLines); i++) {
          SnackCalculatorScreen.ResultVisualLine line = (SnackCalculatorScreen.ResultVisualLine)lines.get(i);
+         if (!line.spawnTiles().isEmpty()) {
+            List<String> tileTooltip = this.renderSpawnTiles(context, line.spawnTiles(), textX, lineY, mouseX, mouseY);
+            if (!tileTooltip.isEmpty()) {
+               textTooltip = tileTooltip;
+            }
+         }
+
          boolean lineHovered = mouseY >= lineY && mouseY < lineY + 12 && mouseX >= textX && mouseX < this.resultsX + this.resultsWidth - 7;
          if (!line.text().isEmpty()) {
             if (lineHovered && line.actionKey() != null && line.actionStart() >= 0 && line.actionEnd() > line.actionStart()) {
@@ -3435,6 +3542,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          lineY += 12;
       }
 
+      context.disableScissor();
       int barX = this.resultsX + this.resultsWidth - 5;
       context.fill(barX, this.resultsY + 4, barX + 4, this.resultsY + this.resultsHeight - 4, 1345664309);
       if (this.resultsMaxScrollOffset() > 0) {
@@ -3885,6 +3993,10 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private record BestCalculation(BestPokeSnackOptimizer.OptimizationResult biomeResult, StructureEstimateOptimizer.Result structureEstimate) {
    }
 
+   /** One Pokémon in a simulated spawn list; {@code species} is null for the "Nothing" row or an unknown name. */
+   private record SpawnTile(String rank, String percent, String name, SpeciesInfo species) {
+   }
+
    private record ResultVisualLine(
       String text,
       int color,
@@ -3895,8 +4007,19 @@ public final class SnackCalculatorScreen extends FittedScreen {
       List<String> textTooltip,
       String actionKey,
       int actionStart,
-      int actionEnd
+      int actionEnd,
+      List<SnackCalculatorScreen.SpawnTile> spawnTiles
    ) {
+      ResultVisualLine(
+         String text, int color, float scale, List<ItemStack> tooltip, int tooltipStart, int tooltipEnd, List<String> textTooltip, String actionKey, int actionStart, int actionEnd
+      ) {
+         this(text, color, scale, tooltip, tooltipStart, tooltipEnd, textTooltip, actionKey, actionStart, actionEnd, List.of());
+      }
+
+      static ResultVisualLine tiles(List<SnackCalculatorScreen.SpawnTile> tiles) {
+         return new ResultVisualLine("", 16777215, 1.0F, List.of(), -1, -1, List.of(), null, -1, -1, tiles);
+      }
+
       ResultVisualLine(String text, int color, float scale, List<ItemStack> tooltip) {
          this(
             text,
