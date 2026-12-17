@@ -2,11 +2,14 @@ package dev.hayshin.pokesnackcalc.client;
 
 import dev.hayshin.pokesnackcalc.cache.DiskCacheStore;
 import dev.hayshin.pokesnackcalc.cache.SessionDiagnostics;
+import dev.hayshin.pokesnackcalc.calc.BaitRecipe;
+import dev.hayshin.pokesnackcalc.calc.BestBaitOptimizer;
 import dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer;
 import dev.hayshin.pokesnackcalc.calc.BiomeCatalog;
 import dev.hayshin.pokesnackcalc.calc.BiomeLookup;
 import dev.hayshin.pokesnackcalc.calc.BiomeMatcher;
 import dev.hayshin.pokesnackcalc.calc.BiomeReplacementPolicy;
+import dev.hayshin.pokesnackcalc.calc.FishingMechanics;
 import dev.hayshin.pokesnackcalc.calc.HabitatPolicy;
 import dev.hayshin.pokesnackcalc.calc.RecipeCandidates;
 import dev.hayshin.pokesnackcalc.calc.Seasoning;
@@ -37,12 +40,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.Map.Entry;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.minecraft.block.Block;
 import net.minecraft.client.MinecraftClient;
@@ -107,7 +112,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private ButtonWidget pullIngredientsButton;
    private ButtonWidget pullFullRecipeButton;
    private ItemStack snackPreviewStack = ItemStack.EMPTY;
-   private List<Seasoning> snackPreviewSignature = List.of();
+   private List<Object> snackPreviewSignature = List.of();
    private int snackPreviewX;
    private int snackPreviewY;
    private int biomeHeaderX;
@@ -116,6 +121,14 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private List<String> outputLines = List.of();
    private String statusLine = "";
    private List<Seasoning> resultSeasoningSignature = List.of();
+   /** What Give hands out after a fishing-only result: Poké Bait, the raw item, or (NONE) a PokéSnack. */
+   private BaitMode resultBaitMode = BaitMode.NONE;
+   /** True on the Poké Bait tab, false on the PokéSnack tab. */
+   private boolean baitTab = MenuStateStore.baitTab();
+   /** The hidden tab's results, ingredients and biome, put back when the player switches to it. */
+   private TabState hiddenTabState;
+   private ButtonWidget snackTabButton;
+   private ButtonWidget baitTabButton;
    private String hoveredResultAction;
    private boolean calculating;
    private boolean restoredRememberedState;
@@ -162,11 +175,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private int calculateButtonMinWidth() {
-      return Math.max(112, this.textRenderer.getWidth("Calculate best PokéSnack") + 14);
+      return Math.max(112, Math.max(this.textRenderer.getWidth(SNACK_CALCULATE_LABEL), this.textRenderer.getWidth(BAIT_CALCULATE_LABEL)) + 14);
    }
 
    private int simulateButtonWidth() {
-      return this.textRenderer.getWidth("Simulate snack") + 14;
+      return Math.max(this.textRenderer.getWidth("Simulate snack"), this.textRenderer.getWidth("Simulate bait")) + 14;
    }
 
    private int simulateHereButtonWidth() {
@@ -198,8 +211,18 @@ public final class SnackCalculatorScreen extends FittedScreen {
       this.rightPanelWidth = Math.max(1, this.uiLeft + this.uiWidth - this.rightPanelX);
       if (this.outputLines.isEmpty()) {
          this.statusLine = PerformanceWarmup.species().size() + " Pokémon detected";
-         this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
+         this.outputLines = List.of(this.tabHint());
       }
+
+      // Tabs in the title row.
+      int tabWidth = Math.max(this.textRenderer.getWidth(SNACK_TAB_LABEL), this.textRenderer.getWidth(BAIT_TAB_LABEL)) + 24;
+      int tabsX = this.width / 2 - tabWidth - 2;
+      this.snackTabButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal(SNACK_TAB_LABEL), item -> this.switchTab(false)).dimensions(tabsX, 1, tabWidth, 16).build()
+      );
+      this.baitTabButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal(BAIT_TAB_LABEL), item -> this.switchTab(true)).dimensions(tabsX + tabWidth + 4, 1, tabWidth, 16).build()
+      );
 
       // Pokémon column: one row per seasoning row, so both columns line up.
       int pokemonRowY = this.seasoningTop;
@@ -219,7 +242,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       int calculateY = pokemonRowY + ROW_STEP * 2;
       int calculateWidth = this.leftPanelWidth - 4 * 24;
       this.calculateButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal(this.calculating ? "Calculating..." : "Calculate best PokéSnack"), item -> this.calculateBestPokeSnack())
+         ButtonWidget.builder(Text.literal(this.calculateLabel()), item -> this.calculateForTab())
             .dimensions(this.uiLeft, calculateY, calculateWidth, 20)
             .build()
       );
@@ -275,7 +298,9 @@ public final class SnackCalculatorScreen extends FittedScreen {
       int actionY = this.seasoningTop + ROW_STEP * 3 + 6;
       int simulateWidth = this.simulateButtonWidth();
       this.simulateButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Simulate snack"), item -> this.simulate()).dimensions(this.uiLeft, actionY, simulateWidth, 20).build()
+         ButtonWidget.builder(Text.literal(this.baitTab ? "Simulate bait" : "Simulate snack"), item -> this.simulateForTab())
+            .dimensions(this.uiLeft, actionY, simulateWidth, 20)
+            .build()
       );
       int simulateHereX = this.uiLeft + simulateWidth + 4;
       int simulateHereWidth = this.simulateHereButtonWidth();
@@ -399,7 +424,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       StructureSelectorPolicy.logAudit(index);
       if (this.statusLine.isBlank() && !this.restoredRememberedState) {
          this.statusLine = index.browserSpecies().size() + " wild Pokémon detected";
-         this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
+         this.outputLines = List.of(this.tabHint());
       }
 
       this.refreshButtonLabels();
@@ -407,7 +432,24 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
    private void openPokemonPicker() {
       MinimapSpriteResolver.SpriteRef selectedSprite = this.selectedPokemon == null ? null : this.selectedPokemonSprite();
-      MinecraftClient.getInstance().setScreen(new PokemonPickerScreen(this, this.selectedPokemon, selectedSprite, this::selectMainPokemon));
+      MinecraftClient.getInstance()
+         .setScreen(
+            this.baitTab
+               ? new PokemonPickerScreen(this, this.selectedPokemon, selectedSprite, this::selectMainPokemon, fishableFilter(DataIndex.get()))
+               : new PokemonPickerScreen(this, this.selectedPokemon, selectedSprite, this::selectMainPokemon)
+         );
+   }
+
+   /** Keeps only Pokémon with at least one fishing route, for the Poké Bait tab's picker. */
+   private static Predicate<SpeciesInfo> fishableFilter(DataIndex index) {
+      Set<String> fishable = index.spawns()
+         .stream()
+         .filter(SpawnEntry::isFishingRoute)
+         .map(index::speciesOf)
+         .filter(Objects::nonNull)
+         .map(SpeciesInfo::key)
+         .collect(Collectors.toSet());
+      return species -> fishable.contains(species.key());
    }
 
    private MinimapSpriteResolver.SpriteRef selectedPokemonSprite() {
@@ -430,9 +472,10 @@ public final class SnackCalculatorScreen extends FittedScreen {
       if (this.selectedPokemon != null) {
          this.selectedPokemon = null;
          this.selectedSpawnForm = null;
+         this.resultBaitMode = BaitMode.NONE;
          this.refreshAvailableBiomes();
          this.statusLine = PerformanceWarmup.species().size() + " Pokémon detected";
-         this.outputLines = List.of("Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.");
+         this.outputLines = List.of(this.tabHint());
          this.refreshButtonLabels();
          this.saveRememberedState();
       }
@@ -1098,6 +1141,43 @@ public final class SnackCalculatorScreen extends FittedScreen {
                   lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
                   this.addResultWrapped(lines, "#" + part(parts, 1), 16777130, width);
                   break;
+               case "FISHAT":
+                  this.addResultWrapped(lines, "Fish in: " + part(parts, 1), 8454016, width, 1.1F, List.of());
+                  break;
+               case "BAIT": {
+                  String baitLabel = part(parts, 1);
+                  List baitItemStacks = selectorsFromPart(part(parts, 2))
+                     .stream()
+                     .map(SnackCalculatorScreen::registeredItemStack)
+                     .filter(item -> !item.isEmpty())
+                     .toList();
+                  this.addResultWrappedTooltipSpan(lines, "Bait: " + baitLabel, 16755200, width, 1.1F, baitLabel, baitItemStacks);
+                  break;
+               }
+               case "ROD": {
+                  String rodLabel = part(parts, 1);
+                  List rodStacks = selectorsFromPart(part(parts, 2))
+                     .stream()
+                     .map(SnackCalculatorScreen::registeredItemStack)
+                     .filter(item -> !item.isEmpty())
+                     .toList();
+                  this.addResultWrappedTooltipSpan(lines, "Rod: " + rodLabel, 14737632, width, 1.0F, rodLabel, rodStacks);
+                  break;
+               }
+               case "FISHCHANCE":
+                  this.addResultWrappedTextTooltip(
+                     lines,
+                     "Target odds: " + part(parts, 1),
+                     16777045,
+                     width,
+                     1.1F,
+                     List.of("Chance that one bite is this Pokémon. Includes the chance a bite is an item instead.")
+                  );
+                  break;
+               case "FISHALT":
+                  this.addResultWrapped(lines, "#" + part(parts, 1) + "  " + part(parts, 2) + "  •  " + part(parts, 4), 16777130, width);
+                  this.addResultWrapped(lines, "   " + part(parts, 3), 14211288, width);
+                  break;
                case "FISHUSE":
                   String bait = part(parts, 1);
                   List baitStacks = selectorsFromPart(part(parts, 2))
@@ -1312,6 +1392,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private void selectPokemon(SpeciesInfo species) {
       this.selectedPokemon = species;
       this.selectedSpawnForm = null;
+      this.resultBaitMode = BaitMode.NONE;
       this.refreshAvailableBiomes();
       if (this.selectedBiomeId != null && !this.availableBiomes.contains(this.selectedBiomeId)) {
          this.selectedBiomeId = null;
@@ -1357,7 +1438,9 @@ public final class SnackCalculatorScreen extends FittedScreen {
          }
 
          BiomeLookup biomeLookup = BiomeLookup.of(client.world.getRegistryManager().get(RegistryKeys.BIOME));
-         this.availableBiomes = this.selectedPokemon == null
+         this.availableBiomes = this.baitTab
+            ? BestBaitOptimizer.fishingBiomes(biomeLookup, DataIndex.get(), this.selectedPokemon, this.selectedSpawnFilter())
+            : this.selectedPokemon == null
             ? BiomeCatalog.naturallySupportedBiomeIds(biomeLookup, DataIndex.get())
             : BiomeCatalog.possibleBiomesForSpecies(biomeLookup, DataIndex.get(), this.selectedPokemon, this.selectedSpawnFilter(), MenuStateStore.practicalHabitats());
       }
@@ -1370,7 +1453,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          if (!biomeKey.isEmpty()) {
             String biomeId = ((RegistryKey)biomeKey.get()).getValue().toString();
             if (this.selectedPokemon != null && !this.availableBiomes.contains(biomeId)) {
-               this.statusLine = this.selectedPokemon.displayName() + " can't spawn from a snack in this biome.";
+               this.statusLine = this.selectedPokemon.displayName() + (this.baitTab ? " can't be fished in this biome." : " can't spawn from a snack in this biome.");
             } else {
                this.selectedBiomeId = biomeId;
                this.statusLine = "Using current biome: " + BiomeCatalog.friendlyName(biomeId);
@@ -1458,15 +1541,25 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
+   /** What Give and Copy hand out: the snack, or after a fishing result, the Poké Bait or raw item it recommends. */
+   private PokeSnackGiver.Product giveProduct() {
+      long ingredients = Arrays.stream(this.selected).filter(item -> item != null && item != Seasoning.NONE).count();
+      if (!this.baitTab) {
+         return PokeSnackGiver.Product.SNACK;
+      }
+
+      return this.resultBaitMode == BaitMode.RAW && ingredients == 1L ? PokeSnackGiver.Product.RAW : PokeSnackGiver.Product.BAIT;
+   }
+
    private void giveSelectedSnack() {
-      PokeSnackGiver.GiveResult result = PokeSnackGiver.giveSelected(MinecraftClient.getInstance(), this.selected, this.giveAmount);
+      PokeSnackGiver.GiveResult result = PokeSnackGiver.giveSelected(MinecraftClient.getInstance(), this.selected, this.giveAmount, this.giveProduct());
       this.statusLine = result.message();
       this.saveRememberedState();
       this.refreshGiveControls();
    }
 
    private void copySelectedSnackItem() {
-      PokeSnackGiver.GiveResult result = PokeSnackGiver.copySelectedItemArgument(MinecraftClient.getInstance(), this.selected);
+      PokeSnackGiver.GiveResult result = PokeSnackGiver.copySelectedItemArgument(MinecraftClient.getInstance(), this.selected, this.giveProduct());
       this.statusLine = result.message();
       this.saveRememberedState();
    }
@@ -1547,6 +1640,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private void simulate() {
+      this.resultBaitMode = BaitMode.NONE;
       Optional biome = this.resolveBiome();
       if (!biome.isEmpty()) {
          SpawnCalculator spawnCalculator = new SpawnCalculator(DataIndex.get());
@@ -1610,6 +1704,203 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
+   private static final String SNACK_TAB_LABEL = "PokéSnack";
+   private static final String BAIT_TAB_LABEL = "Poké Bait";
+   private static final String SNACK_CALCULATE_LABEL = "Calculate best PokéSnack";
+   private static final String BAIT_CALCULATE_LABEL = "Calculate best Poké Bait";
+
+   private String calculateLabel() {
+      return this.calculating ? "Calculating..." : this.baitTab ? BAIT_CALCULATE_LABEL : SNACK_CALCULATE_LABEL;
+   }
+
+   private String tabHint() {
+      return this.baitTab
+         ? "Pick a Pokémon and press Calculate best Poké Bait, or pick seasonings and a biome and press Simulate bait."
+         : "Pick a Pokémon and press Calculate best PokéSnack, or pick seasonings and a biome and press Simulate snack.";
+   }
+
+   private void calculateForTab() {
+      if (this.baitTab) {
+         this.calculateBestBait();
+      } else {
+         this.calculateBestPokeSnack();
+      }
+   }
+
+   private void simulateForTab() {
+      if (this.baitTab) {
+         this.simulateBait();
+      } else {
+         this.simulate();
+      }
+   }
+
+   /**
+    * Shows the other tab. Each tab keeps its own results, ingredient slots and biome; the Pokémon is shared, so a
+    * tab's results are dropped when the Pokémon changed while it was hidden.
+    */
+   private void switchTab(boolean bait) {
+      if (this.baitTab == bait || this.calculating) {
+         return;
+      }
+
+      TabState current = new TabState(
+         this.selectedPokemon == null ? null : this.selectedPokemon.key(),
+         this.outputLines,
+         this.statusLine,
+         this.selected.clone(),
+         this.resultSeasoningSignature,
+         this.selectedBiomeId,
+         this.resultsScrollOffset,
+         this.resultBaitMode
+      );
+      TabState restored = this.hiddenTabState;
+      this.hiddenTabState = current;
+      this.baitTab = bait;
+      MenuStateStore.setBaitTab(bait);
+      String pokemonKey = this.selectedPokemon == null ? null : this.selectedPokemon.key();
+      if (restored != null && Objects.equals(restored.pokemonKey(), pokemonKey)) {
+         this.outputLines = restored.outputLines();
+         this.statusLine = restored.statusLine();
+         System.arraycopy(restored.selected(), 0, this.selected, 0, this.selected.length);
+         this.resultSeasoningSignature = restored.resultSeasoningSignature();
+         this.selectedBiomeId = restored.biomeId();
+         this.resultsScrollOffset = restored.scrollOffset();
+         this.resultBaitMode = restored.baitMode();
+      } else {
+         Arrays.fill(this.selected, Seasoning.NONE);
+         this.resultSeasoningSignature = List.of();
+         this.outputLines = List.of(this.tabHint());
+         this.statusLine = bait ? "Poké Bait: what to put on your Poké Rod" : "PokéSnack: what to place for wild spawns";
+         this.resultsScrollOffset = 0;
+         this.resultBaitMode = BaitMode.NONE;
+      }
+
+      this.refreshAvailableBiomes();
+      if (this.selectedBiomeId != null && !this.availableBiomes.contains(this.selectedBiomeId)) {
+         this.selectedBiomeId = null;
+      }
+
+      this.refreshButtonLabels();
+      this.saveRememberedState();
+   }
+
+   private void calculateBestBait() {
+      if (this.calculating) {
+         return;
+      }
+
+      if (this.selectedPokemon == null) {
+         this.statusLine = "Select a Pokémon first.";
+         return;
+      }
+
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client.world == null) {
+         this.statusLine = "Join a world first.";
+         return;
+      }
+
+      String pokemonKey = this.selectedPokemon.key();
+      String targetName = this.selectedTargetDisplayName();
+      String spawnFilter = this.selectedSpawnFilter();
+      DataIndex index = DataIndex.get();
+      List<SpawnEntry> fishingRoutes = index.spawnsForSpecies(pokemonKey, spawnFilter).stream().filter(SpawnEntry::isFishingRoute).toList();
+      if (fishingRoutes.isEmpty()) {
+         this.statusLine = targetName + " can't be caught by fishing.";
+         this.outputLines = List.of("NOTE|Use the PokéSnack tab for this Pokémon.");
+         this.resultsScrollOffset = 0;
+         return;
+      }
+
+      this.resultBaitMode = BaitMode.NONE;
+      BiomeLookup biomeLookup = BiomeLookup.of(client.world.getRegistryManager().get(RegistryKeys.BIOME));
+      this.calculateBait(targetName, pokemonKey, spawnFilter, fishingRoutes, index, biomeLookup, this.currentOptions(), HeldRodReader.read(client));
+   }
+
+   /** Likely bites for the slotted ingredients as Poké Bait (or an empty hook) in the selected biome. */
+   private void simulateBait() {
+      this.resultBaitMode = BaitMode.NONE;
+      if (this.calculating) {
+         return;
+      }
+
+      Optional<BiomeMatcher> biome = this.resolveBiome();
+      if (biome.isEmpty()) {
+         return;
+      }
+
+      BaitRecipe.RodSetup heldRod = HeldRodReader.read(MinecraftClient.getInstance());
+      String targetName = this.selectedPokemon == null ? null : this.selectedTargetDisplayName();
+      BestBaitOptimizer.Simulation simulation = new BestBaitOptimizer(DataIndex.get()).simulate(
+         biome.get(), this.selectedPokemon == null ? null : this.selectedPokemon.key(), this.selectedSpawnFilter(), heldRod, Arrays.asList(this.selected.clone())
+      );
+      this.resultsScrollOffset = 0;
+      if (simulation == null) {
+         this.statusLine = "No fishing route";
+         this.outputLines = List.of("NOTE|" + targetName + " can't be fished in " + BiomeCatalog.friendlyName(this.selectedBiomeId) + ".");
+         this.refreshButtonLabels();
+         return;
+      }
+
+      BaitRecipe recipe = simulation.recipe();
+      List<String> lines = new ArrayList<>();
+      lines.add("HEADER|Simulation");
+      lines.add("FISHAT|" + BiomeCatalog.friendlyName(this.selectedBiomeId));
+      if (targetName != null) {
+         lines.add("TARGET|" + targetName);
+      }
+
+      lines.add("BAIT|" + baitText(recipe) + "|" + recipe.ingredients().stream().map(Seasoning::itemId).collect(Collectors.joining(",")));
+      lines.add("ROD|" + rodText(simulation.rod(), heldRod) + "|" + simulation.rod().rodId());
+      if (targetName != null) {
+         lines.add(String.format(Locale.ROOT, "FISHCHANCE|%.2f%% per bite", simulation.targetChance() * 100.0));
+         if (simulation.targetChance() > 0.0) {
+            lines.add("RATE|" + rateText(recipe.catchesPerHour(simulation.targetChance(), false)));
+         }
+      }
+
+      double speedup = FishingMechanics.biteSpeedup(Seasoning.effectsOf(recipe.seasonings()), simulation.rod().lure());
+      lines.add("BITE|1 bite every " + durationText(recipe.secondsPerBite()) + (speedup > 0.005 ? String.format(Locale.ROOT, " (%.0f%% faster)", speedup * 100.0) : ""));
+      double multiplier = Seasoning.shinyMultiplier(recipe.seasonings());
+      if (multiplier > 1.0001) {
+         lines.add(String.format(Locale.ROOT, "SHINY|1 in %.0f per catch (×%.1f)", recipe.shinyChance() <= 0.0 ? 0.0 : 1.0 / recipe.shinyChance(), multiplier));
+      }
+
+      if (simulation.route() != null) {
+         lines.add(this.fishingConditionsOutputLine(simulation.route()));
+      }
+
+      lines.add("HEADER|Likely bites");
+      for (int i = 0; i < Math.min(20, simulation.species().size()); i++) {
+         BestBaitOptimizer.SpeciesOdds odds = simulation.species().get(i);
+         lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s", i + 1, odds.chance() * 100.0, odds.displayName()));
+      }
+
+      if (simulation.species().isEmpty()) {
+         lines.add("NOTE|Nothing can be fished here with this rod and bait.");
+      }
+
+      this.outputLines = List.copyOf(lines);
+      this.statusLine = "Bait simulated";
+      this.rememberCurrentResultIngredients();
+      this.refreshButtonLabels();
+      this.saveRememberedState();
+   }
+
+   /** One tab's results and inputs while the other tab is shown. */
+   private record TabState(
+      String pokemonKey,
+      List<String> outputLines,
+      String statusLine,
+      Seasoning[] selected,
+      List<Seasoning> resultSeasoningSignature,
+      String biomeId,
+      int scrollOffset,
+      BaitMode baitMode
+   ) {
+   }
+
    private void calculateBestPokeSnack() {
       if (this.calculating) {
          return;
@@ -1635,11 +1926,16 @@ public final class SnackCalculatorScreen extends FittedScreen {
       String spawnFilter = this.selectedSpawnFilter();
       List<SpawnEntry> routes = index.spawnsForSpecies(pokemonKey, spawnFilter);
       List<SpawnEntry> fishingRoutes = routes.stream().filter(SpawnEntry::isFishingRoute).toList();
+      BaitRecipe.RodSetup heldRod = HeldRodReader.read(client);
+      this.resultBaitMode = BaitMode.NONE;
       if (!routes.isEmpty() && fishingRoutes.size() == routes.size()) {
-         this.showFishingOnlyRoutes(targetName, pokemonKey, fishingRoutes);
+         this.switchTab(true);
+         this.calculateBait(targetName, pokemonKey, spawnFilter, fishingRoutes, index, biomeLookup, options, heldRod);
+         this.statusLine = targetName + " is only caught by fishing. Finding the best bait...";
          return;
       }
 
+      boolean alsoFishing = !fishingRoutes.isEmpty();
       this.calculating = true;
       this.statusLine = "Finding the best " + (options.shinyMode() ? "shiny " : "") + "snack for " + targetName + "...";
       this.outputLines = List.of("NOTE|Checking every biome and recipe.");
@@ -1670,6 +1966,10 @@ public final class SnackCalculatorScreen extends FittedScreen {
             this.showStructureResult(lines, calculation.structureEstimate(), targetName, pokemonKey, options);
          }
 
+         if (alsoFishing) {
+            lines.add("NOTE|Can also be fished. See the Poké Bait tab.");
+         }
+
          if (options.onlyItems() != null && options.onlyItems().isEmpty()) {
             lines.add("NOTE|\"Only ingredients I own\" is on, but you don't have any.");
          }
@@ -1679,6 +1979,164 @@ public final class SnackCalculatorScreen extends FittedScreen {
          this.refreshButtonLabels();
          this.saveRememberedState();
       }));
+   }
+
+   /** Finds the best Poké Bait for the target's fishing routes and loads it into the ingredient slots and biome. */
+   private void calculateBait(
+      String targetName,
+      String pokemonKey,
+      String spawnFilter,
+      List<SpawnEntry> fishingRoutes,
+      DataIndex index,
+      BiomeLookup biomeLookup,
+      RecipeCandidates.Options options,
+      BaitRecipe.RodSetup heldRod
+   ) {
+      this.calculating = true;
+      this.statusLine = "Finding the best " + (options.shinyMode() ? "shiny " : "") + "bait for " + targetName + "...";
+      this.outputLines = List.of("NOTE|Checking every biome and bait.");
+      this.resultsScrollOffset = 0;
+      this.refreshButtonLabels();
+      CompletableFuture.supplyAsync(
+         () -> new BestBaitOptimizer(index).optimize(biomeLookup, pokemonKey, spawnFilter, heldRod, BAIT_RESULT_LIMIT, options), OPTIMIZER_EXECUTOR
+      ).whenComplete((result, error) -> MinecraftClient.getInstance().execute(() -> {
+         this.calculating = false;
+         if (error != null || result == null || result.biomes().isEmpty()) {
+            if (error != null) {
+               SessionDiagnostics.event("bait-optimizer-error", "pokemon=" + pokemonKey + " error=" + error);
+            }
+
+            this.showFishingOnlyRoutes(targetName, pokemonKey, fishingRoutes);
+            return;
+         }
+
+         BestBaitOptimizer.BiomeResult best = result.biomes().get(0);
+         this.applyRecipe(best.recipe().seasonings());
+         this.selectedBiomeId = best.biomeId();
+         this.rememberCurrentResultIngredients();
+         this.resultBaitMode = best.recipe().cooked() ? BaitMode.COOKED : BaitMode.RAW;
+         List<String> lines = new ArrayList<>();
+         lines.add("TARGET|" + targetName);
+         lines.add("CATCH|Fishing");
+         lines.addAll(this.baitResultLines(result, heldRod, options));
+         if (options.onlyItems() != null && options.onlyItems().isEmpty()) {
+            lines.add("NOTE|\"Only ingredients I own\" is on, but you don't have any.");
+         }
+
+         this.outputLines = List.copyOf(lines);
+         this.statusLine = "Best bait found";
+         this.resultsScrollOffset = 0;
+         this.refreshButtonLabels();
+         this.saveRememberedState();
+      }));
+   }
+
+   /** Result lines for the best bait: where to fish, what to put on the rod, which rod, and the odds. */
+   private List<String> baitResultLines(BestBaitOptimizer.Result result, BaitRecipe.RodSetup heldRod, RecipeCandidates.Options options) {
+      List<String> lines = new ArrayList<>();
+      BestBaitOptimizer.BiomeResult best = result.biomes().get(0);
+      BaitRecipe recipe = best.recipe();
+      lines.add("FISHAT|" + BiomeCatalog.friendlyName(best.biomeId()));
+      lines.add("BAIT|" + baitText(recipe) + "|" + recipe.ingredients().stream().map(Seasoning::itemId).collect(Collectors.joining(",")));
+      lines.add("ROD|" + rodText(best.rod(), heldRod) + "|" + best.rod().rodId());
+      lines.add(String.format(Locale.ROOT, "FISHCHANCE|%.2f%% per bite", best.chancePerBite() * 100.0));
+      if (best.catchesPerHour() > 0.0) {
+         double perHour = recipe.catchesPerHour(best.chancePerBite(), false);
+         lines.add("RATE|" + rateText(perHour) + (options.shinyMode() ? " • shiny: " + rateText(recipe.catchesPerHour(best.chancePerBite(), true)) : ""));
+      }
+
+      double speedup = FishingMechanics.biteSpeedup(Seasoning.effectsOf(recipe.seasonings()), best.rod().lure());
+      lines.add("BITE|1 bite every " + durationText(recipe.secondsPerBite()) + (speedup > 0.005 ? String.format(Locale.ROOT, " (%.0f%% faster)", speedup * 100.0) : ""));
+      double multiplier = Seasoning.shinyMultiplier(recipe.seasonings());
+      if (options.shinyMode() || multiplier > 1.0001) {
+         lines.add(String.format(Locale.ROOT, "SHINY|1 in %.0f per catch (×%.1f)", recipe.shinyChance() <= 0.0 ? 0.0 : 1.0 / recipe.shinyChance(), multiplier));
+      }
+
+      if (best.rawAlternative() != null && best.rawAlternativePerHour() >= best.catchesPerHour() * 0.8) {
+         lines.add(String.format(
+            Locale.ROOT, "NOTE|%s gets %.0f%% of that without cooking.", baitText(best.rawAlternative()), best.rawAlternativePerHour() / best.catchesPerHour() * 100.0
+         ));
+      }
+
+      lines.add(this.fishingConditionsOutputLine(best.route()));
+      lines.add("ASSUME|" + BAIT_MODEL_ASSUMPTIONS);
+      if (result.biomes().size() > 1) {
+         lines.add("HEADER|Other fishing spots");
+      }
+
+      for (int i = 1; i < result.biomes().size(); i++) {
+         BestBaitOptimizer.BiomeResult other = result.biomes().get(i);
+         lines.add(String.format(
+            Locale.ROOT,
+            "FISHALT|%d|%s|%s|%s",
+            i + 1,
+            BiomeCatalog.friendlyName(other.biomeId()),
+            baitText(other.recipe()),
+            String.format(Locale.ROOT, "%.2f%% per bite", other.chancePerBite() * 100.0)
+         ));
+      }
+
+      SessionDiagnostics.event(
+         "bait-result",
+         String.format(
+            Locale.ROOT,
+            "biome=%s bait=%s cooked=%s tier=%d chance=%.4f%% perHour=%.3f rod=%s held=%s route=%s",
+            best.biomeId(),
+            recipeIds(recipe.seasonings()),
+            recipe.cooked(),
+            recipe.bucketTier(),
+            best.chancePerBite() * 100.0,
+            best.catchesPerHour(),
+            best.rod().cacheKey(),
+            heldRod.cacheKey(),
+            best.route().id
+         )
+      );
+      return lines;
+   }
+
+   /** "Poké Bait (Oran + Razz)", "Oran Berry on the rod" or "Empty hook". */
+   private static String baitText(BaitRecipe recipe) {
+      if (recipe.cooked()) {
+         return recipe.ingredients().isEmpty() ? "Plain Poké Bait" : "Poké Bait (" + comboText(recipe.seasonings()) + ")";
+      }
+
+      return recipe.ingredients().isEmpty() ? "Empty hook" : shortName(recipe.ingredients().get(0)) + " on the rod";
+   }
+
+   /** "Poké Rod • Luck of the Sea II, Lure I", plus what the route needs that the held rod lacks. */
+   private static String rodText(BaitRecipe.RodSetup rod, BaitRecipe.RodSetup held) {
+      String name = BestBaitOptimizer.DEFAULT_ROD_ID.equals(rod.rodId()) ? "Poké Rod" : FishingRoutePresentation.friendlyRodName(rod.rodId());
+      List<String> enchantments = new ArrayList<>();
+      if (rod.luckOfTheSea() > 0) {
+         enchantments.add("Luck of the Sea " + roman(rod.luckOfTheSea()));
+      }
+
+      if (rod.lure() > 0) {
+         enchantments.add("Lure " + roman(rod.lure()));
+      }
+
+      String text = name + " • " + (enchantments.isEmpty() ? "no enchantments" : String.join(", ", enchantments));
+      if (held.rodId() == null) {
+         text += " (no rod in your hotbar)";
+      } else if (!SpawnEnvironmentProfile.sameRod(held.rodId(), rod.rodId())) {
+         text += " (needs this rod)";
+      } else if (held.lure() != rod.lure()) {
+         text += " (needs Lure " + roman(rod.lure()) + ")";
+      }
+
+      return text;
+   }
+
+   private static String roman(int level) {
+      return switch (level) {
+         case 1 -> "I";
+         case 2 -> "II";
+         case 3 -> "III";
+         case 4 -> "IV";
+         case 5 -> "V";
+         default -> String.valueOf(level);
+      };
    }
 
    private void showBiomeResult(
@@ -1807,6 +2265,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
     * Cobblemon's own selection rules. With a Pokémon selected it also ranks the best snacks for that spot.
     */
    private void simulateHere() {
+      this.resultBaitMode = BaitMode.NONE;
       MinecraftClient client = MinecraftClient.getInstance();
       if (this.calculating) {
          return;
@@ -2013,6 +2472,17 @@ public final class SnackCalculatorScreen extends FittedScreen {
       "Can't see structures (set Inside) or slime chunks. Ignores Saccharine logs, incense and habitat blocks.";
 
    /** What the biome model assumes; shown under every biome result. */
+   private static final int BAIT_RESULT_LIMIT = 5;
+   private static final String BAIT_MODEL_ASSUMPTIONS =
+      "Assumes open water in this biome, the route's conditions met, and fast reeling. Rain and covered water change bite speed.";
+
+   /** What the Give button hands out. */
+   private enum BaitMode {
+      NONE,
+      COOKED,
+      RAW;
+   }
+
    private static final String BIOME_MODEL_ASSUMPTIONS =
       "Assumes the snack is fully in this biome, outside structures, with no water nearby for land routes and no special blocks.";
 
@@ -2100,7 +2570,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       ArrayList lines = new ArrayList();
       lines.add("TARGET|" + targetName);
       lines.add("CATCH|Fishing");
-      lines.add("NOTE|PokéSnacks do not affect fishing. Seasonings cleared.");
+      lines.add("NOTE|No bait or biome could be worked out for these routes. Seasonings cleared.");
 
       for (int i = 0; i < entries.size(); i++) {
          SpawnEntry entry = (SpawnEntry)entries.get(i);
@@ -2168,6 +2638,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          PerformanceWarmup.refreshDataSnapshot();
          BiomeCatalog.clearCache();
          BestPokeSnackOptimizer.clearCache();
+         BestBaitOptimizer.clearCache();
          MinimapSpriteResolver.invalidate();
          PerformanceWarmup.resetSpriteWarmup();
          if (this.selectedPokemon != null) {
@@ -2202,15 +2673,30 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
       this.refreshCurrentBiomeButtonState();
       if (this.calculateButton != null) {
-         this.calculateButton.setMessage(Text.literal(this.calculating ? "Calculating..." : "Calculate best PokéSnack"));
+         this.calculateButton.setMessage(Text.literal(this.calculateLabel()));
          this.calculateButton.active = !this.calculating;
+      }
+
+      if (this.snackTabButton != null) {
+         this.snackTabButton.active = this.baitTab && !this.calculating;
+         this.baitTabButton.active = !this.baitTab && !this.calculating;
+      }
+
+      if (this.simulateButton != null) {
+         this.simulateButton.setMessage(Text.literal(this.baitTab ? "Simulate bait" : "Simulate snack"));
       }
 
       if (this.simulateHereButton != null) {
          this.simulateHereButton.active = !this.calculating;
+         this.simulateHereButton.visible = !this.baitTab;
+      }
+
+      if (this.habitatButton != null) {
+         this.habitatButton.visible = !this.baitTab;
       }
 
       if (this.structureButton != null) {
+         this.structureButton.visible = !this.baitTab;
          this.structureButton.setMessage(Text.literal(this.trimToPixelWidth("Inside: " + StructureChoices.label(this.localStructure), this.structureButton.getWidth() - 8)));
       }
 
@@ -2252,16 +2738,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private void refreshSnackPreview() {
-      List signature = List.copyOf(Arrays.asList((Seasoning[])this.selected.clone()));
+      List<Object> signature = new ArrayList<>(Arrays.asList((Object[])this.selected.clone()));
+      signature.add(this.giveProduct());
       if (!signature.equals(this.snackPreviewSignature)) {
          try {
-            Method buildSelected = PokeSnackGiver.class.getDeclaredMethod("buildSelected", Seasoning[].class);
-            buildSelected.setAccessible(true);
-            Object builtSnack = buildSelected.invoke(null, (Object)this.selected.clone());
-            Method stackAccessor = builtSnack.getClass().getDeclaredMethod("stack");
-            stackAccessor.setAccessible(true);
-            Object stack = stackAccessor.invoke(builtSnack);
-            this.snackPreviewStack = stack instanceof ItemStack ? (ItemStack)stack : ItemStack.EMPTY;
+            this.snackPreviewStack = PokeSnackGiver.previewStack(this.selected.clone(), this.giveProduct());
             this.snackPreviewSignature = signature;
          } catch (Throwable error) {
             this.snackPreviewStack = ItemStack.EMPTY;
@@ -2359,6 +2840,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          boolean enabled = !MenuStateStore.onlyOwnedIngredients();
          MenuStateStore.setOnlyOwnedIngredients(enabled);
          BestPokeSnackOptimizer.clearCache();
+         BestBaitOptimizer.clearCache();
          this.markOptimizerResultsStale("Settings changed. Calculate again.");
          this.statusLine = enabled
             ? "Only ingredients I own: on"
@@ -2377,6 +2859,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          MenuStateStore.setPracticalHabitats(enabled);
          BiomeCatalog.clearCache();
          BestPokeSnackOptimizer.clearCache();
+         BestBaitOptimizer.clearCache();
          this.refreshAvailableBiomes();
          if (this.selectedBiomeId != null && !this.availableBiomes.contains(this.selectedBiomeId)) {
             this.selectedBiomeId = null;
@@ -2416,6 +2899,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       MinecraftClient.getInstance().setScreen(SeasoningSelectionScreen.forExclusions(this, MenuStateStore.excludedIngredients(), excluded -> {
          MenuStateStore.setExcludedIngredients(excluded);
          BestPokeSnackOptimizer.clearCache();
+         BestBaitOptimizer.clearCache();
          this.markOptimizerResultsStale("Settings changed. Calculate again.");
          this.statusLine = excluded.isEmpty() ? "No ingredients excluded" : "Excluded ingredients: " + excluded.size();
          SessionDiagnostics.event("optimizer-option", "excluded=" + excluded.size());
@@ -2429,6 +2913,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          boolean enabled = !MenuStateStore.maximizeShinyChance();
          MenuStateStore.setMaximizeShinyChance(enabled);
          BestPokeSnackOptimizer.clearCache();
+         BestBaitOptimizer.clearCache();
          this.markOptimizerResultsStale("Settings changed. Calculate again.");
          this.statusLine = enabled ? "Shiny boost: on" : "Shiny boost: off";
          SessionDiagnostics.event("optimizer-option", "maximizeShiny=" + enabled);
@@ -2902,7 +3387,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
       context.fill(this.resultsX - 5, this.resultsY - 5, this.resultsX + this.resultsWidth + 5, this.resultsY + this.resultsHeight + 5, 1880625693);
       this.renderWidgets(context, mouseX, mouseY, delta);
       this.renderMainControlHighlights(context);
-      context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 7, 16777215);
       context.drawTextWithShadow(this.textRenderer, Text.literal("Pokémon:"), this.uiLeft + 2, this.uiTop + 2, 15921906);
       context.drawTextWithShadow(this.textRenderer, Text.literal("Seasonings:"), this.rightPanelX + 4, this.uiTop + 2, 15921906);
       context.drawTextWithShadow(this.textRenderer, Text.literal("Biome:"), this.biomeHeaderX, this.uiTop + 2, 15921906);

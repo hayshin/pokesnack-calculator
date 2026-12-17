@@ -157,8 +157,73 @@ public final class SpawnEnvironmentProfile {
    public boolean compatible(SpawnCondition condition) {
       if (condition == null) {
          return true;
-      } else if (!condition.allowsPokeSnack()) {
+      }
+
+      return condition.allowsPokeSnack() && this.environmentCompatible(condition);
+   }
+
+   /**
+    * Whether a fishing spawn can bite at the target fishing route's spot with this rod. Mirrors
+    * FishingSpawningCondition.fits for the rod-dependent parts: rodType must be the rod's id, and the rod's Lure level
+    * must be at least minLureLevel (maxLureLevel is only checked together with minLureLevel, as in Cobblemon).
+    */
+   public boolean isFishingCompatible(SpawnEntry entry, String rodId, int lureLevel) {
+      if (entry == null || !entry.isFishingRoute()) {
          return false;
+      }
+
+      if (entry.hasStructureConstraint()
+         && (!this.targetEntry.hasStructureConstraint() || !StructureSelectorPolicy.routesMayOverlap(this.targetEntry, entry))) {
+         return false;
+      }
+
+      if (!dimensionsMayOverlap(this.targetEntry, entry)) {
+         return false;
+      }
+
+      for (SpawnCondition condition : entry.conditions) {
+         if (!this.environmentCompatible(condition) || !rodFits(condition, rodId, lureLevel)) {
+            return false;
+         }
+      }
+
+      for (SpawnCondition condition : entry.antiConditions) {
+         if (condition.hasNonBiomeConstraint() && !condition.hasFishingRequirement() && this.definitelySatisfies(condition)) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   /** FishingSpawningCondition.fits: the rodType and lure-level checks. */
+   public static boolean rodFits(SpawnCondition condition, String rodId, int lureLevel) {
+      if (condition.minLureLevel != null) {
+         if (lureLevel < condition.minLureLevel) {
+            return false;
+         }
+
+         if (condition.maxLureLevel != null && lureLevel > condition.maxLureLevel) {
+            return false;
+         }
+      }
+
+      return condition.rodTypes.isEmpty() || condition.rodTypes.stream().anyMatch(type -> sameRod(type, rodId));
+   }
+
+   /** Rod ids compared with Cobblemon's default namespace ({@code asIdentifierDefaultingNamespace}). */
+   public static boolean sameRod(String first, String second) {
+      return first != null && second != null && rodKey(first).equals(rodKey(second));
+   }
+
+   private static String rodKey(String id) {
+      String lower = id.trim().toLowerCase(Locale.ROOT);
+      return lower.indexOf(':') >= 0 ? lower : "cobblemon:" + lower;
+   }
+
+   private boolean environmentCompatible(SpawnCondition condition) {
+      if (condition == null) {
+         return true;
       } else if (this.canSeeSky != null && condition.canSeeSky != null && !this.canSeeSky.equals(condition.canSeeSky)) {
          return false;
       } else if (this.isRaining != null && condition.isRaining != null && !this.isRaining.equals(condition.isRaining)) {

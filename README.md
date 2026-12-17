@@ -9,6 +9,7 @@ Press **K** in game to open CobbleSnack. The key can be changed in Minecraft's C
 - Calculates a Poké Snack and an accessible location for the selected Pokémon and form.
 - Uses spawn data from currently installed mods, enabled combined resource/data packs, configured data packs, and resources downloaded by AutoModpack instead of relying on one fixed Pokémon list.
 - Handles ordinary biome routes, structure routes, water routes, and fishing-only routes.
+- Calculates the best Poké Bait for Pokémon you can fish: where to cast, what to cook (or put straight on the rod), and the odds per bite. It reads Lure and Luck of the Sea from the Poké Rod in your hand or hotbar.
 - Shows form-specific sprites and lets compatible sprites cycle in the Pokémon browser.
 - Filters out Pokémon, forms, biomes, and structures that are not available in the current environment.
 - Offers calculation options for habitat fit, bite-reducer use, avoiding enchanted golden apples, and prioritizing shiny odds.

@@ -26,6 +26,7 @@ import net.fabricmc.loader.api.FabricLoader;
  * @param minimumDistanceBetweenEntities no spawn spot closer than this to a living entity (main.json)
  * @param maxVerticalSpace cap on a spawn spot's measured free height (main.json {@code maxVerticalSpace})
  * @param maxVerticalCorrectionBlocks how far the spawn zone may shift up or down to find its centre (main.json)
+ * @param fishingBuckets base rarity-bucket weights for Poké Rod fishing (best-spawner-config.json {@code fishingBuckets})
  */
 public record SnackConfig(
    Map<String, Double> pokeSnackBuckets,
@@ -36,13 +37,15 @@ public record SnackConfig(
    Map<String, Double> positionTypeWeights,
    double minimumDistanceBetweenEntities,
    int maxVerticalSpace,
-   int maxVerticalCorrectionBlocks
+   int maxVerticalCorrectionBlocks,
+   Map<String, Double> fishingBuckets
 ) {
    private static volatile SnackConfig current;
 
    public SnackConfig {
       pokeSnackBuckets = Collections.unmodifiableMap(new LinkedHashMap<>(pokeSnackBuckets));
       positionTypeWeights = Collections.unmodifiableMap(new LinkedHashMap<>(positionTypeWeights));
+      fishingBuckets = Collections.unmodifiableMap(new LinkedHashMap<>(fishingBuckets));
    }
 
    /** Cobblemon 1.8.4 defaults (BestSpawnerConfig, CobblemonConfig). */
@@ -57,7 +60,8 @@ public record SnackConfig(
       positionTypeWeights.put("submerged", 0.99);
       positionTypeWeights.put("surface", 0.01);
       positionTypeWeights.put("seafloor", 1.0);
-      return new SnackConfig(buckets, 8192.0, 2.0, 4, 2, positionTypeWeights, 8.0, 8, 64);
+      // BestSpawnerConfig.fishingBuckets has the same defaults as pokeSnackBuckets.
+      return new SnackConfig(buckets, 8192.0, 2.0, 4, 2, positionTypeWeights, 8.0, 8, 64, buckets);
    }
 
    public static SnackConfig current() {
@@ -85,11 +89,8 @@ public record SnackConfig(
       JsonObject main = readJson(cobblemonConfigDir.resolve("main.json"));
       JsonObject spawner = readJson(cobblemonConfigDir.resolve("spawning").resolve("best-spawner-config.json"));
 
-      Map<String, Double> buckets = new LinkedHashMap<>();
-      JsonElement bucketJson = spawner == null ? null : spawner.get("pokeSnackBuckets");
-      if (bucketJson != null && bucketJson.isJsonObject()) {
-         bucketJson.getAsJsonObject().entrySet().forEach(entry -> buckets.put(entry.getKey(), entry.getValue().getAsDouble()));
-      }
+      Map<String, Double> buckets = bucketWeights(spawner, "pokeSnackBuckets");
+      Map<String, Double> fishingBuckets = bucketWeights(spawner, "fishingBuckets");
 
       Map<String, Double> positionWeights = new LinkedHashMap<>();
       JsonElement positionJson = spawner == null ? null : spawner.get("spawnablePositionTypeWeights");
@@ -110,13 +111,24 @@ public record SnackConfig(
          positionWeights.isEmpty() ? defaults.positionTypeWeights() : positionWeights,
          number(main, "minimumDistanceBetweenEntities", defaults.minimumDistanceBetweenEntities()),
          (int)number(main, "maxVerticalSpace", defaults.maxVerticalSpace()),
-         (int)number(main, "maxVerticalCorrectionBlocks", defaults.maxVerticalCorrectionBlocks())
+         (int)number(main, "maxVerticalCorrectionBlocks", defaults.maxVerticalCorrectionBlocks()),
+         fishingBuckets.isEmpty() ? defaults.fishingBuckets() : fishingBuckets
       );
    }
 
    /** SpawnablePositionType.getWeight: unlisted types (lavafloor, fishing) weigh 1. */
    public double positionTypeWeight(String positionType) {
       return this.positionTypeWeights.getOrDefault(positionType, 1.0);
+   }
+
+   private static Map<String, Double> bucketWeights(JsonObject spawner, String key) {
+      Map<String, Double> buckets = new LinkedHashMap<>();
+      JsonElement bucketJson = spawner == null ? null : spawner.get(key);
+      if (bucketJson != null && bucketJson.isJsonObject()) {
+         bucketJson.getAsJsonObject().entrySet().forEach(entry -> buckets.put(entry.getKey(), entry.getValue().getAsDouble()));
+      }
+
+      return buckets;
    }
 
    private static JsonObject readJson(Path file) {

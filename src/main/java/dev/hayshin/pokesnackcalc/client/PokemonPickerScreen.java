@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
@@ -32,6 +33,7 @@ public final class PokemonPickerScreen extends FittedScreen {
    private final SpeciesInfo selected;
    private final MinimapSpriteResolver.SpriteRef selectedSprite;
    private final Consumer<SpeciesInfo> onPicked;
+   private final Predicate<SpeciesInfo> speciesFilter;
    private TextFieldWidget searchField;
    private ButtonWidget sortButton;
    private ButtonWidget namesButton;
@@ -69,7 +71,15 @@ public final class PokemonPickerScreen extends FittedScreen {
     * @param onPicked called with the clicked Pokémon before this screen returns to {@code parent}
     */
    public PokemonPickerScreen(Screen parent, SpeciesInfo selected, MinimapSpriteResolver.SpriteRef selectedSprite, Consumer<SpeciesInfo> onPicked) {
+      this(parent, selected, selectedSprite, onPicked, species -> true);
+   }
+
+   /** @param speciesFilter which Pokémon the grid may list at all, e.g. only those that can be fished */
+   public PokemonPickerScreen(
+      Screen parent, SpeciesInfo selected, MinimapSpriteResolver.SpriteRef selectedSprite, Consumer<SpeciesInfo> onPicked, Predicate<SpeciesInfo> speciesFilter
+   ) {
       super(Text.literal("Select Pokémon"));
+      this.speciesFilter = speciesFilter;
       this.parent = parent;
       this.selected = selected;
       this.selectedSprite = selectedSprite;
@@ -198,7 +208,8 @@ public final class PokemonPickerScreen extends FittedScreen {
 
       for (SpeciesInfo species : PerformanceWarmup.species()) {
          int score;
-         if ((!this.formsOnly || formSpecies.contains(species.key()))
+         if (this.speciesFilter.test(species)
+            && (!this.formsOnly || formSpecies.contains(species.key()))
             && (this.favoriteMode != PokemonFavoriteMode.ONLY || favorites.contains(species.key()))
             && (score = query.isBlank() ? 0 : matchScore(species, query)) < 1000) {
             scored.add(new ScoredPokemon(species, score));

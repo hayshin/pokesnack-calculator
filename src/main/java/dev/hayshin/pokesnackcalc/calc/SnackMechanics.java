@@ -66,8 +66,13 @@ public final class SnackMechanics {
     * @return bucket name to probability (sums to 1), in the order of {@code baseWeights}
     */
    public static Map<String, Double> bucketOdds(Map<String, Double> baseWeights, int tier) {
+      return bucketOdds(baseWeights, tier, FIRST_TIER, GRADIENT);
+   }
+
+   /** {@link #bucketOdds(Map, int)} with the influence's own firstTier and gradient. */
+   static Map<String, Double> bucketOdds(Map<String, Double> baseWeights, int tier, double firstTier, double gradient) {
       Map<String, Double> weights = new LinkedHashMap<>();
-      double factor = FIRST_TIER + GRADIENT * (tier - 1);
+      double factor = firstTier + gradient * (tier - 1);
       baseWeights.forEach((bucket, weight) -> weights.put(bucket, tier <= 0 ? weight : Math.pow(weight, 1.0 / factor)));
       double total = weights.values().stream().mapToDouble(Double::doubleValue).sum();
       Map<String, Double> odds = new LinkedHashMap<>();

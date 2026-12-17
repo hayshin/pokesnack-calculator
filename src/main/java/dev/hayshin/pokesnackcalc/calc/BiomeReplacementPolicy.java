@@ -45,6 +45,7 @@ public final class BiomeReplacementPolicy {
                state = loaded;
                BiomeCatalog.clearCache();
                BestPokeSnackOptimizer.clearCache();
+               BestBaitOptimizer.clearCache();
                SessionDiagnostics.event(
                   "biome-replacements",
                   "connection="

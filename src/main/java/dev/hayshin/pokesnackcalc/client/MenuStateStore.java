@@ -89,6 +89,17 @@ public final class MenuStateStore {
       saveConfig(settings);
    }
 
+   /** Whether the calculator last showed the Poké Bait tab instead of the PokéSnack tab. */
+   public static synchronized boolean baitTab() {
+      return Boolean.TRUE.equals(loadConfig().baitTab);
+   }
+
+   public static synchronized void setBaitTab(boolean enabled) {
+      MenuStateStore.Config settings = loadConfig();
+      settings.baitTab = enabled;
+      saveConfig(settings);
+   }
+
    public static synchronized boolean cyclePokemonSprites() {
       MenuStateStore.Config settings = loadConfig();
       return settings.cyclePokemonSprites == null || settings.cyclePokemonSprites;
@@ -231,6 +242,7 @@ public final class MenuStateStore {
       List<String> excludedIngredients = new ArrayList<>();
       Boolean onlyOwnedIngredients = Boolean.FALSE;
       Boolean maximizeShinyChance = Boolean.FALSE;
+      Boolean baitTab = Boolean.FALSE;
       Boolean cyclePokemonSprites = Boolean.TRUE;
       String pokemonSortMode = "POKEDEX";
       boolean pokemonNamesShown = false;

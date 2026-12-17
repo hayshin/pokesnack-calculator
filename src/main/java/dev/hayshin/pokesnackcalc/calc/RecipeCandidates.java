@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 
 /** Lists the snacks worth evaluating for a target, so the optimizers don't try every possible triple. */
 public final class RecipeCandidates {
@@ -58,6 +59,22 @@ public final class RecipeCandidates {
     * up bites, just the fastest is kept, since a slower one in the same snack only dilutes it.
     */
    public static List<List<Seasoning>> forTraits(Collection<SpeciesInfo.ResolvedTraits> traits, Options options) {
+      return forTraits(traits, options, Seasoning::biteSpeedup, false);
+   }
+
+   /**
+    * Candidates for Poké Bait: bite speed is measured on the Poké Rod's wait instead of the snack's, and ingredients
+    * that raise the chance a bite is a Pokémon count as useful.
+    */
+   public static List<List<Seasoning>> forFishing(
+      Collection<SpeciesInfo.ResolvedTraits> traits, Options options, ToDoubleFunction<List<Seasoning>> biteSpeedup
+   ) {
+      return forTraits(traits, options, biteSpeedup, true);
+   }
+
+   private static List<List<Seasoning>> forTraits(
+      Collection<SpeciesInfo.ResolvedTraits> traits, Options options, ToDoubleFunction<List<Seasoning>> biteSpeedup, boolean fishing
+   ) {
       List<Seasoning> pool = new ArrayList<>();
       pool.add(Seasoning.NONE);
       Seasoning fastestBite = null;
@@ -71,7 +88,7 @@ public final class RecipeCandidates {
          }
 
          if (seasoning.onlySpeedsUpBites()) {
-            double speedup = Seasoning.biteSpeedup(List.of(seasoning));
+            double speedup = biteSpeedup.applyAsDouble(List.of(seasoning));
             if (speedup > fastestSpeedup) {
                fastestBite = seasoning;
                fastestSpeedup = speedup;
@@ -85,7 +102,8 @@ public final class RecipeCandidates {
          boolean useful = favorsTarget
             || seasoning.has(SnackMechanics.RARITY_BUCKET)
             || options.shinyMode() && seasoning.has(SnackMechanics.SHINY_REROLL)
-            || !filtersOthers && seasoning.reducesBiteTime();
+            || fishing && seasoning.has(FishingMechanics.POKEMON_CHANCE)
+            || !filtersOthers && seasoning.has(SnackMechanics.BITE_TIME) && biteSpeedup.applyAsDouble(List.of(seasoning)) > 0.0;
          if (useful && (favorsTarget || !filtersOthers) && seenEffects.add(seasoning.effects())) {
             pool.add(seasoning);
          }
