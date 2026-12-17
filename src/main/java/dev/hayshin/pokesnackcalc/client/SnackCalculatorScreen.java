@@ -75,7 +75,7 @@ import net.minecraft.world.biome.Biome;
 
 public final class SnackCalculatorScreen extends FittedScreen {
    private static final String ALT_ACTION_SEPARATOR = "\u001f";
-   private static final ExecutorService OPTIMIZER_EXECUTOR = Executors.newSingleThreadExecutor(item -> {
+   static final ExecutorService OPTIMIZER_EXECUTOR = Executors.newSingleThreadExecutor(item -> {
       Thread thread = new Thread(item, "PokeSnack Calculator Optimizer");
       thread.setDaemon(true);
       thread.setPriority(1);
@@ -2214,7 +2214,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       return text;
    }
 
-   private static String roman(int level) {
+   static String roman(int level) {
       return switch (level) {
          case 1 -> "I";
          case 2 -> "II";

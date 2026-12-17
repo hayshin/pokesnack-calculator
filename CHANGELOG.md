@@ -9,6 +9,7 @@
 - Give and Copy hand out the recommended Poké Bait or raw item after a fishing result.
 - Simulation results show likely spawns and bites as a grid of Pokémon icons with their chances. Hover a tile for the name.
 - The Pokémon browser shows only the icon when names are off, so the sprite fills the tile.
+- The Campfire Pot has a calculator panel in the recipe book's place, opened with the Poké Snack button under the recipe book button. It has Poké Snack and Poké Bait tabs, a Pokémon search and the best seasonings per biome. Clicking a result shows its ingredients as ghost items in the pot's slots. The ✦ next to the Pokémon's name turns shiny priority on or off. Clicking a result fills the pot from your inventory like the recipe book (shift-click fills as many as fit). Seasonings you don't have are marked red, and biomes that share a recipe are grouped into one row. For Pokémon with regional or other spawn forms, click the form under the name to switch forms (right-click goes back). When no biome route exists, the panel suggests a snack to place inside the required structure, with its estimated chance. The Bait tab shows the rod from your hotbar next to the ✦; odds update when you swap rods, and routes that need another rod or Lure level say so. Press K on the pot for the full calculator. This replaces the launcher button beside the pot.
 - Removed the calculator button from Tom's Storage terminals. Press the calculator key (K by default) while a terminal is open instead.
 
 ## 1.0.5

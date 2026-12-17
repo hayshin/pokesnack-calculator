@@ -11,9 +11,9 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AfterInit;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil.Type;
 
@@ -66,13 +66,8 @@ public final class PokeSnackCalcClient implements ClientModInitializer {
             });
          }
 
-         if (isCobblemonPotScreen(screen)) {
-            int y = Math.max(6, scaledHeight / 2 - 84);
-            PokeSnackIconButton calculatorButton = new PokeSnackIconButton(
-               4, y, button -> client.setScreen(new SnackCalculatorScreen(screen))
-            );
-            Screens.getButtons(screen).add(calculatorButton);
-            calculatorButton.anchorRightOf(screen, scaledWidth);
+         if (isCobblemonPotScreen(screen) && screen instanceof HandledScreen<?> pot) {
+            PotCalculatorPanel.attach(client, pot, scaledWidth, scaledHeight);
          }
       });
    }

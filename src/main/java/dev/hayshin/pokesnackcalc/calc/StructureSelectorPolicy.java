@@ -443,6 +443,12 @@ public final class StructureSelectorPolicy {
          path = path.substring(slash + 1);
       }
 
+      // A tag such as #cobblemon:spawns/is_end_structure names a group: "End structures".
+      boolean tag = normalized.startsWith("#");
+      if (tag) {
+         path = path.replaceFirst("^is_", "").replaceFirst("_structures?$", "");
+      }
+
       StringBuilder builder = new StringBuilder();
       boolean capitalizeNext = true;
 
@@ -463,7 +469,11 @@ public final class StructureSelectorPolicy {
          }
       }
 
-      return builder.isEmpty() ? "Required structure" : builder.toString();
+      if (builder.isEmpty()) {
+         return "Required structure";
+      }
+
+      return tag ? builder + " structures" : builder.toString();
    }
 
    private static String normalize(String selector) {

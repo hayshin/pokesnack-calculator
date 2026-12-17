@@ -4,6 +4,8 @@ CobbleSnack is a client-side Poké Snack calculator for Cobblemon. It reads the 
 
 Press **K** in game to open CobbleSnack. The key can be changed in Minecraft's Controls menu.
 
+In a Campfire Pot, click the Poké Snack button under the recipe book button. A panel opens in the recipe book's place: search for a Pokémon, then click a result to see its ingredients as ghost items in the pot's slots. Press **K** on the pot for the full calculator.
+
 ## What it does
 
 - Calculates a Poké Snack and an accessible location for the selected Pokémon and form.
