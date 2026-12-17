@@ -9,9 +9,9 @@
   };
 
   scripts = {
-    build.exec = "./gradlew build";
-    test.exec = "./gradlew test";
-    run-client.exec = "./gradlew runClient";
+    build.exec = "bash ./gradlew build";
+    test.exec = "bash ./gradlew test";
+    run-client.exec = "bash ./gradlew runClient";
   };
 
   enterShell = ''
@@ -19,6 +19,6 @@
   '';
 
   enterTest = ''
-    ./gradlew test
+    bash ./gradlew test
   '';
 }
