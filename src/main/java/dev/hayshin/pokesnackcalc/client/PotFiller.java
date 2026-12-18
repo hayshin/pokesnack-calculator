@@ -9,12 +9,14 @@ import java.util.Map;
 import java.util.function.Predicate;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.toast.SystemToast;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.Ingredient;
 import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
@@ -39,6 +41,8 @@ final class PotFiller {
       "cobblemon:hearty_grains", "cobblemon:hearty_grains", "cobblemon:hearty_grains"
    );
    private static final List<String> BAIT_FALLBACK = List.of("minecraft:honey_bottle", "minecraft:brown_mushroom", "minecraft:wheat");
+   /** One shared type, so repeated clicks replace the toast instead of stacking new ones. */
+   private static final SystemToast.Type BLOCKED_TOAST = new SystemToast.Type();
 
    private PotFiller() {
    }
@@ -91,7 +95,7 @@ final class PotFiller {
     * into the inventory first, like the recipe book does when you pick another recipe.
     *
     * @param seasoningIds item ids for the seasoning slots, left to right
-    * @return batches placed; 0 when something is missing or the cursor holds an item
+    * @return batches placed; 0 when something is missing, the cursor holds an item, or a wrong item can't be moved out
     */
    static int fill(MinecraftClient client, HandledScreen<?> screen, boolean bait, List<String> seasoningIds, boolean all) {
       if (client.player == null || client.interactionManager == null) {
@@ -122,6 +126,21 @@ final class PotFiller {
          ItemStack current = requirement.slot.getStack();
          if (!current.isEmpty() && (requirement.accepts == null || !requirement.accepts.test(current))) {
             click(client, handler, requirement.slot.id, 0, SlotActionType.QUICK_MOVE);
+         }
+      }
+
+      // With a full inventory the quick-move does nothing. Filling on top of a wrong stack would swap stacks around
+      // and could leave one on the cursor, so stop instead.
+      for (Requirement requirement : requirements) {
+         ItemStack current = requirement.slot.getStack();
+         if (!current.isEmpty() && (requirement.accepts == null || !requirement.accepts.test(current))) {
+            SystemToast.show(
+               client.getToastManager(),
+               BLOCKED_TOAST,
+               Text.literal("Can't fill the pot"),
+               Text.literal("No room in your inventory for the items already in it.")
+            );
+            return 0;
          }
       }
 

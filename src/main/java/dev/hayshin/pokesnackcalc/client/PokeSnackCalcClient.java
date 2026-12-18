@@ -71,7 +71,7 @@ public final class PokeSnackCalcClient implements ClientModInitializer {
    }
 
    private static boolean isTypingInTextField(Screen screen) {
-      return screen.getFocused() instanceof TextFieldWidget field && field.isFocused();
+      return screen.getFocused() instanceof TextFieldWidget field && field.isFocused() || TomStorageBridge.isSearchFieldFocused(screen);
    }
 
    private static boolean isCobblemonPotScreen(Screen screen) {

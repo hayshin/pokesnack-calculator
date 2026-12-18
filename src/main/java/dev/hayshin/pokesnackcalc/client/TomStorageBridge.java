@@ -73,6 +73,18 @@ public final class TomStorageBridge {
       return false;
    }
 
+   /**
+    * Whether the terminal's search box has focus. Tom's terminal focuses it directly (its auto-focus search mode)
+    * without making it the screen's focused element, so {@code Screen.getFocused()} misses it.
+    */
+   public static boolean isSearchFieldFocused(Object screen) {
+      try {
+         return objectFieldAny(screen, "searchField") instanceof net.minecraft.client.gui.widget.TextFieldWidget field && field.isFocused();
+      } catch (Throwable error) {
+         return false;
+      }
+   }
+
    public static void installCalculatorButtons(Object screen) {
       if (screen != null) {
          try {
