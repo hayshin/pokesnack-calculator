@@ -592,31 +592,6 @@ final class PotCalculatorPanel {
 
    // --- Formatting ----------------------------------------------------------------------------------------------
 
-   /** "12/h", "3.4/h" or "1 per 2.5 h". */
-   private static String shortRate(double perHour) {
-      if (perHour <= 0.0) {
-         return "never";
-      } else if (perHour >= 10.0) {
-         return String.format(Locale.ROOT, "%.0f/h", perHour);
-      } else if (perHour >= 0.95) {
-         return String.format(Locale.ROOT, "%.1f/h", perHour);
-      } else {
-         return "1 per " + duration(3600.0 / perHour);
-      }
-   }
-
-   private static String duration(double seconds) {
-      if (seconds < 90.0) {
-         return String.format(Locale.ROOT, "%.0f s", seconds);
-      } else if (seconds < 5400.0) {
-         return String.format(Locale.ROOT, "%.0f min", seconds / 60.0);
-      } else if (seconds < 172800.0) {
-         return String.format(Locale.ROOT, "%.1f h", seconds / 3600.0);
-      } else {
-         return String.format(Locale.ROOT, "%.0f days", seconds / 86400.0);
-      }
-   }
-
    private String trim(String text, int maxWidth) {
       TextRenderer renderer = this.client.textRenderer;
       if (renderer.getWidth(text) <= maxWidth) {
@@ -713,11 +688,11 @@ final class PotCalculatorPanel {
    private static String enchantmentText(BaitRecipe.RodSetup rod) {
       List<String> enchantments = new ArrayList<>();
       if (rod.luckOfTheSea() > 0) {
-         enchantments.add("Luck of the Sea " + SnackCalculatorScreen.roman(rod.luckOfTheSea()));
+         enchantments.add("Luck of the Sea " + CalcFormat.roman(rod.luckOfTheSea()));
       }
 
       if (rod.lure() > 0) {
-         enchantments.add("Lure " + SnackCalculatorScreen.roman(rod.lure()));
+         enchantments.add("Lure " + CalcFormat.roman(rod.lure()));
       }
 
       return enchantments.isEmpty() ? "No enchantments" : String.join(", ", enchantments);
@@ -734,11 +709,7 @@ final class PotCalculatorPanel {
          return "needs " + rodName(needed.rodId());
       }
 
-      return held.lure() != needed.lure() ? "needs Lure " + SnackCalculatorScreen.roman(needed.lure()) : null;
-   }
-
-   private static String percent(double chance) {
-      return String.format(Locale.ROOT, "%.2f%%", chance * 100.0);
+      return held.lure() != needed.lure() ? "needs Lure " + CalcFormat.roman(needed.lure()) : null;
    }
 
    private static final class State {
@@ -1085,7 +1056,7 @@ final class PotCalculatorPanel {
                context.drawText(text, more, textX + text.getWidth(name), y + 1, TEXT_DIM, false);
             }
 
-            String chance = structure.estimate() == null ? "chance varies" : "~" + percent(structure.estimate().typicalChance()) + " inside";
+            String chance = structure.estimate() == null ? "chance varies" : "~" + CalcFormat.percent(structure.estimate().typicalChance()) + " inside";
             context.drawText(text, PotCalculatorPanel.this.trim(chance, textWidth), textX, y + 10, TEXT_DIM, false);
          } else {
             Place best = row.places().get(0);
@@ -1097,7 +1068,7 @@ final class PotCalculatorPanel {
                context.drawText(text, more, textX + text.getWidth(biome), y + 1, TEXT_DIM, false);
             }
 
-            String detail = (row.cooked() ? "" : items.isEmpty() ? "empty hook · " : "on rod · ") + shortRate(best.perHour());
+            String detail = (row.cooked() ? "" : items.isEmpty() ? "empty hook · " : "on rod · ") + CalcFormat.shortRate(best.perHour());
             context.drawText(text, PotCalculatorPanel.this.trim(detail, textWidth), textX, y + 10, TEXT_DIM, false);
          }
 
@@ -1121,8 +1092,8 @@ final class PotCalculatorPanel {
                estimate == null
                   ? "Chance varies by location."
                   : Math.abs(estimate.highChance() - estimate.lowChance()) < 0.00005
-                     ? "About " + percent(estimate.typicalChance()) + " per attempt (estimate)"
-                     : percent(estimate.lowChance()) + "–" + percent(estimate.highChance()) + " per attempt (estimate)"
+                     ? "About " + CalcFormat.percent(estimate.typicalChance()) + " per attempt (estimate)"
+                     : CalcFormat.percent(estimate.lowChance()) + "–" + CalcFormat.percent(estimate.highChance()) + " per attempt (estimate)"
             ).formatted(Formatting.GRAY));
          }
 
@@ -1131,7 +1102,7 @@ final class PotCalculatorPanel {
          for (int i = 0; i < shown; i++) {
             Place place = row.places().get(i);
             net.minecraft.text.MutableText line = Text.literal(BiomeCatalog.friendlyName(place.biomeId()))
-               .append(Text.literal("  " + shortRate(place.perHour())).formatted(Formatting.GRAY));
+               .append(Text.literal("  " + CalcFormat.shortRate(place.perHour())).formatted(Formatting.GRAY));
             String need = rodNeed(place.rod(), held);
             if (need != null) {
                line.append(Text.literal("  " + need).formatted(Formatting.RED));

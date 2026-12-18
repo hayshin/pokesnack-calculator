@@ -68,6 +68,7 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList.Named;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.text.MutableText;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
@@ -1107,12 +1108,14 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private List<SnackCalculatorScreen.ResultVisualLine> resultVisualLines(int width) {
-      ArrayList lines = new ArrayList();
+      List<SnackCalculatorScreen.ResultVisualLine> lines = new ArrayList<>();
       this.addResultWrapped(lines, this.statusLine, 10551200, width);
       if (!this.statusLine.isBlank() && !this.outputLines.isEmpty()) {
-         lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
+         lines.add(blankLine());
       }
 
+      // Rows under a result card start after its sprite, so they line up with the title.
+      int indent = 0;
       List<SnackCalculatorScreen.SpawnTile> pendingTiles = new ArrayList<>();
       for (String line : this.outputLines) {
          if (line != null) {
@@ -1125,173 +1128,84 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
             this.addSpawnTileRows(lines, pendingTiles, width);
             switch (kind) {
-               case "TARGET":
-                  this.addResultWrapped(lines, "Target: " + part(parts, 1), 5636095, width);
+               case "CARD": {
+                  SpeciesInfo species = part(parts, 1).isBlank() ? null : DataIndex.get().species().get(part(parts, 1));
+                  List<RowPart> row = new ArrayList<>();
+                  if (species != null) {
+                     row.add(RowPart.sprite(species));
+                  }
+
+                  row.add(RowPart.text(part(parts, 2), TEXT_WHITE));
+                  if (!part(parts, 3).isBlank()) {
+                     row.add(RowPart.text("  " + part(parts, 3), TEXT_RATE));
+                  }
+
+                  indent = species == null ? 0 : CARD_INDENT;
+                  addRow(lines, new ResultRow(row, 2, tooltipLines(part(parts, 4)), null));
                   break;
-               case "BIOME":
-                  this.addResultWrapped(lines, "Go to: " + part(parts, 1), 8454016, width, 1.1F, List.of());
+               }
+               case "STATS": {
+                  List<RowPart> row = new ArrayList<>();
+                  row.add(RowPart.gap(indent));
+                  List<RowPart> icons = itemParts(part(parts, 1));
+                  row.addAll(icons);
+                  if (!icons.isEmpty()) {
+                     row.add(RowPart.gap(4));
+                  }
+
+                  row.add(RowPart.text(part(parts, 2), TEXT_GRAY).withTooltip(tooltipLines(part(parts, 3))));
+                  if (!part(parts, 4).isBlank()) {
+                     row.add(RowPart.gap(6));
+                     row.add(RowPart.text(part(parts, 4), TEXT_WARN).withTooltip(tooltipLines(part(parts, 5))));
+                  }
+
+                  addRow(lines, new ResultRow(row, icons.isEmpty() ? 1 : 2, List.of(), null));
                   break;
-               case "CHANCE":
-                  this.addResultWrappedTextTooltip(
-                     lines,
-                     "Target odds: " + part(parts, 1),
-                     16777045,
-                     width,
-                     1.1F,
-                     List.of("Chance that one spawn attempt is this Pokémon.")
-                  );
+               }
+               case "ROUTE":
+                  this.addRouteRow(lines, parts, indent);
                   break;
-               case "STRUCTURECHANCE":
-                  this.addResultWrappedTextTooltip(
-                     lines, "Target odds: " + part(parts, 1), 16777045, width, 1.1F, List.of("Actual odds depend on the biome and where you place the snack.")
-                  );
+               case "ALT":
+                  addRow(lines, altRow(parts));
                   break;
-               case "RECIPE":
-                  this.addResultWrapped(lines, "Use: " + part(parts, 1), 16755200, width, 1.1F, List.of());
+               case "LINK": {
+                  List<RowPart> row = new ArrayList<>(itemParts(part(parts, 1)));
+                  row.add(RowPart.gap(4));
+                  row.add(RowPart.text(part(parts, 2), TEXT_WHITE));
+                  row.add(RowPart.text(" ›", TEXT_GRAY));
+                  addRow(lines, new ResultRow(row, 2, List.of(), part(parts, 3)));
                   break;
-               case "CATCH":
-                  this.addResultWrapped(lines, "Catch by: " + part(parts, 1), 8454016, width, 1.1F, List.of());
+               }
+               case "HERE": {
+                  List<RowPart> row = new ArrayList<>();
+                  row.add(RowPart.text(part(parts, 1), TEXT_WHITE).withTooltip(tooltipLines(part(parts, 2))));
+                  if (!part(parts, 3).isBlank()) {
+                     row.add(RowPart.gap(8));
+                     row.add(RowPart.text(part(parts, 3), TEXT_WARN).withTooltip(tooltipLines(part(parts, 4))));
+                  }
+
+                  addRow(lines, new ResultRow(row, 1, List.of(), null));
+                  break;
+               }
+               case "GAP":
+                  lines.add(blankLine());
                   break;
                case "FISHROUTE":
-                  lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
+                  lines.add(blankLine());
                   this.addResultWrapped(lines, "#" + part(parts, 1), 16777130, width);
-                  break;
-               case "FISHAT":
-                  this.addResultWrapped(lines, "Fish in: " + part(parts, 1), 8454016, width, 1.1F, List.of());
-                  break;
-               case "BAIT": {
-                  String baitLabel = part(parts, 1);
-                  List baitItemStacks = selectorsFromPart(part(parts, 2))
-                     .stream()
-                     .map(SnackCalculatorScreen::registeredItemStack)
-                     .filter(item -> !item.isEmpty())
-                     .toList();
-                  this.addResultWrappedTooltipSpan(lines, "Bait: " + baitLabel, 16755200, width, 1.1F, baitLabel, baitItemStacks);
-                  break;
-               }
-               case "ROD": {
-                  String rodLabel = part(parts, 1);
-                  List rodStacks = selectorsFromPart(part(parts, 2))
-                     .stream()
-                     .map(SnackCalculatorScreen::registeredItemStack)
-                     .filter(item -> !item.isEmpty())
-                     .toList();
-                  this.addResultWrappedTooltipSpan(lines, "Rod: " + rodLabel, 14737632, width, 1.0F, rodLabel, rodStacks);
-                  break;
-               }
-               case "FISHCHANCE":
-                  this.addResultWrappedTextTooltip(
-                     lines,
-                     "Target odds: " + part(parts, 1),
-                     16777045,
-                     width,
-                     1.1F,
-                     List.of("Chance that one bite is this Pokémon. Includes the chance a bite is an item instead.")
-                  );
-                  break;
-               case "FISHALT":
-                  this.addResultWrapped(lines, "#" + part(parts, 1) + "  " + part(parts, 2) + "  •  " + part(parts, 4), 16777130, width);
-                  this.addResultWrapped(lines, "   " + part(parts, 3), 14211288, width);
                   break;
                case "FISHUSE":
                   String bait = part(parts, 1);
-                  List baitStacks = selectorsFromPart(part(parts, 2))
+                  List<ItemStack> baitStacks = selectorsFromPart(part(parts, 2))
                      .stream()
                      .map(SnackCalculatorScreen::registeredItemStack)
                      .filter(item -> !item.isEmpty())
                      .toList();
                   this.addResultWrappedTooltipSpan(lines, "Use: Poké Bait + " + bait, 16755200, width, 1.1F, bait, baitStacks);
                   break;
-               case "RATE":
-                  this.addResultWrappedTextTooltip(
-                     lines,
-                     "Expect: " + part(parts, 1),
-                     16777045,
-                     width,
-                     1.1F,
-                     List.of("Chance per attempt ÷ time between attempts. Real results vary a lot.")
-                  );
-                  break;
-               case "ASSUME":
-                  this.addResultWrapped(lines, part(parts, 1), 9474192, width);
-                  break;
-               case "BITE":
-                  this.addResultWrapped(lines, "Bite speed: " + part(parts, 1), 10551200, width);
-                  break;
-               case "SHINY":
-                  this.addResultWrapped(lines, "Shiny odds: " + part(parts, 1), 16777215, width);
-                  break;
-               case "ROUTE":
-                  String summary = part(parts, 1);
-                  String conditions = cleanLegacyRouteSummary(summary);
-                  List fluids = selectorsFromPart(part(parts, 4));
-                  String fluidLabel = "";
-                  if (!fluids.isEmpty()) {
-                     fluidLabel = "Fluid: " + friendlySelectorSummary(fluids);
-                     conditions = !conditions.isBlank() && !"No extra conditions".equals(conditions) ? conditions + " • " + fluidLabel : fluidLabel;
-                  } else if (conditions.contains("Fluid: Water")) {
-                     fluids = List.of("minecraft:water");
-                     fluidLabel = "Fluid: Water";
-                  } else if (conditions.contains("Fluid: Lava")) {
-                     fluids = List.of("minecraft:lava");
-                     fluidLabel = "Fluid: Lava";
-                  }
-
-                  List fluidStacks = this.fluidSourceTooltip(fluids);
-                  if (fluidStacks.isEmpty()) {
-                     this.addResultWrapped(lines, "Conditions: " + conditions, 14737632, width, 1.1F, List.of());
-                  } else {
-                     this.addResultWrappedTooltipSpan(lines, "Conditions: " + conditions, 14737632, width, 1.1F, fluidLabel, fluidStacks);
-                  }
-
-                  List baseBlocks = selectorsFromPart(part(parts, 2));
-                  if (!baseBlocks.isEmpty()) {
-                     this.addResultWrapped(lines, "On: " + friendlySelectorSummary(baseBlocks), 12114104, width, 1.0F, this.selectorTooltip(baseBlocks, true));
-                  }
-
-                  List nearbyBlocks = selectorsFromPart(part(parts, 3));
-                  if (!nearbyBlocks.isEmpty()) {
-                     this.addResultWrapped(lines, "Near: " + friendlySelectorSummary(nearbyBlocks), 12114175, width, 1.0F, this.selectorTooltip(nearbyBlocks, false));
-                  }
-
-                  String boosts = part(parts, 5);
-                  if (!boosts.isBlank()) {
-                     this.addResultWrappedTextTooltip(
-                        lines,
-                        "Better chance: " + boosts,
-                        8454016,
-                        width,
-                        1.0F,
-                        List.of("Spawns more often when these hold. Not counted in the odds.")
-                     );
-                  }
-
-                  String penalties = part(parts, 6);
-                  if (!penalties.isBlank()) {
-                     this.addResultWrappedTextTooltip(
-                        lines,
-                        "Lower chance: " + penalties,
-                        16755200,
-                        width,
-                        1.0F,
-                        List.of("Spawns less often when these hold.")
-                     );
-                  }
-                  break;
-               case "FORMNOTE":
-                  this.addResultWrapped(lines, part(parts, 1), 16755455, width);
-                  break;
                case "HEADER":
-                  lines.add(new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of()));
+                  lines.add(blankLine());
                   this.addResultWrapped(lines, part(parts, 1) + ":", 16777215, width);
-                  break;
-               case "ALT":
-                  String altLabel = "#" + part(parts, 1) + "  " + part(parts, 2) + "  •  " + part(parts, 3);
-                  String action = !part(parts, 6).isBlank()
-                     ? String.join("\u001f", part(parts, 1), part(parts, 5), part(parts, 6))
-                     : null;
-                  this.addResultWrappedAction(lines, altLabel, 16777130, width, action);
-                  this.addResultWrapped(lines, "   " + part(parts, 4), 14211288, width);
                   break;
                case "STALE":
                   this.addResultWrapped(lines, "⚠ " + part(parts, 1), 16755200, width);
@@ -1307,6 +1221,158 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
       this.addSpawnTileRows(lines, pendingTiles, width);
       return lines;
+   }
+
+   private static final int TEXT_WHITE = 0xFFFFFF;
+   private static final int TEXT_GRAY = 0xA0A0A0;
+   private static final int TEXT_RATE = 0xFFFF55;
+   private static final int TEXT_WARN = 0xFF5555;
+   /** Sprite width plus its gap: where the rows under a card start. */
+   private static final int CARD_INDENT = 24;
+   /** Width of the "#2" column and of the three-ingredient column in alternative rows, so their text lines up. */
+   private static final int ALT_RANK_WIDTH = 18;
+   private static final int ALT_ITEMS_WIDTH = 3 * 17 + 4;
+
+   private static SnackCalculatorScreen.ResultVisualLine blankLine() {
+      return new SnackCalculatorScreen.ResultVisualLine("", 16777215, 1.0F, List.of());
+   }
+
+   /** One row plus blank lines for the rest of its height, like the spawn tiles. */
+   private static void addRow(List<SnackCalculatorScreen.ResultVisualLine> lines, ResultRow row) {
+      lines.add(SnackCalculatorScreen.ResultVisualLine.row(row));
+      for (int i = 1; i < row.lines(); i++) {
+         lines.add(blankLine());
+      }
+   }
+
+   /** Tooltip lines stored in one tag field, separated by newlines. */
+   private static List<String> tooltipLines(String field) {
+      return field.isBlank() ? List.of() : List.of(field.split("\n"));
+   }
+
+   /** Item icons for comma-separated item ids; an empty id is a small gap. */
+   private static List<RowPart> itemParts(String ids) {
+      List<RowPart> parts = new ArrayList<>();
+      if (ids.isBlank()) {
+         return parts;
+      }
+
+      for (String id : ids.split(",", -1)) {
+         ItemStack stack = id.isBlank() ? ItemStack.EMPTY : registeredItemStack(id.trim());
+         parts.add(stack.isEmpty() ? RowPart.gap(4) : RowPart.item(stack));
+      }
+
+      return parts;
+   }
+
+   /**
+    * {@code ALT|rank|rate|place|chance|biomeId|recipe|mode|tooltip}: "#2 [icons] Swamp  1 per 6.2 h · 0.31%". Clicking it
+    * loads the recipe (and biome); {@code mode} is COOKED or RAW for bait, blank for a snack.
+    */
+   private static ResultRow altRow(String[] parts) {
+      String rank = part(parts, 1);
+      String recipe = part(parts, 6);
+      String mode = part(parts, 7);
+      List<RowPart> row = new ArrayList<>();
+      row.add(RowPart.text("#" + rank, TEXT_GRAY).withWidth(ALT_RANK_WIDTH));
+      List<RowPart> icons = new ArrayList<>();
+      for (String name : recipe.isBlank() ? new String[0] : recipe.split(",")) {
+         Seasoning seasoning = Seasoning.findOrNone(name);
+         if (seasoning != Seasoning.NONE) {
+            icons.add(RowPart.item(registeredItemStack(seasoning.itemId())));
+         }
+      }
+
+      if (icons.isEmpty() && "RAW".equals(mode)) {
+         icons.add(RowPart.item(registeredItemStack(BestBaitOptimizer.DEFAULT_ROD_ID)).withTooltip(List.of("Empty hook")));
+      }
+
+      row.addAll(icons);
+      row.add(RowPart.gap(Math.max(4, ALT_ITEMS_WIDTH - icons.size() * 17)));
+      String place = part(parts, 3);
+      if (!place.isBlank()) {
+         row.add(RowPart.text(place + "  ", TEXT_WHITE));
+      }
+
+      row.add(RowPart.text(part(parts, 2) + " · " + part(parts, 4), TEXT_GRAY));
+      List<String> tooltip = new ArrayList<>();
+      tooltip.add("Click to use.");
+      tooltip.addAll(tooltipLines(part(parts, 8)));
+      String action = String.join("\u001f", rank, part(parts, 5), recipe.isBlank() ? "none" : recipe, mode);
+      return new ResultRow(row, 2, tooltip, action);
+   }
+
+   /**
+    * {@code ROUTE|summary|baseBlocks|nearbyBlocks|fluids|better|lower} as one row: fluid icon, conditions, then the blocks
+    * to stand on and be near as icons. The full wording is in the tooltip. Nothing to show means no row.
+    */
+   private void addRouteRow(List<SnackCalculatorScreen.ResultVisualLine> lines, String[] parts, int indent) {
+      String summary = cleanLegacyRouteSummary(part(parts, 1)).replace(" • ", " · ");
+      boolean noConditions = summary.isBlank() || "No extra conditions".equals(summary);
+      List<String> baseBlocks = selectorsFromPart(part(parts, 2));
+      List<String> nearbyBlocks = selectorsFromPart(part(parts, 3));
+      List<String> fluids = selectorsFromPart(part(parts, 4));
+      List<String> tooltip = new ArrayList<>();
+      if (!noConditions) {
+         tooltip.add(summary);
+      }
+
+      if (!fluids.isEmpty()) {
+         tooltip.add("Fluid: " + friendlySelectorSummary(fluids));
+      }
+
+      if (!baseBlocks.isEmpty()) {
+         tooltip.add("On: " + friendlySelectorSummary(baseBlocks));
+      }
+
+      if (!nearbyBlocks.isEmpty()) {
+         tooltip.add("Near: " + friendlySelectorSummary(nearbyBlocks));
+      }
+
+      if (!part(parts, 5).isBlank()) {
+         tooltip.add("Better chance: " + part(parts, 5) + " (not counted in the odds)");
+      }
+
+      if (!part(parts, 6).isBlank()) {
+         tooltip.add("Lower chance: " + part(parts, 6));
+      }
+
+      if (tooltip.isEmpty()) {
+         return;
+      }
+
+      List<RowPart> row = new ArrayList<>();
+      row.add(RowPart.gap(indent));
+      boolean icons = false;
+      List<ItemStack> fluidStacks = this.fluidSourceTooltip(fluids);
+      if (!fluidStacks.isEmpty()) {
+         row.add(RowPart.item(fluidStacks.get(0)).withTooltip(List.of("Fluid: " + friendlySelectorSummary(fluids))));
+         row.add(RowPart.gap(4));
+         icons = true;
+      }
+
+      row.add(RowPart.text(noConditions ? "Conditions" : summary, TEXT_GRAY).withTooltip(tooltip));
+      icons |= this.addBlockIcons(row, " · on ", this.selectorTooltip(baseBlocks, true));
+      icons |= this.addBlockIcons(row, " · near ", this.selectorTooltip(nearbyBlocks, false));
+      addRow(lines, new ResultRow(row, icons ? 2 : 1, List.of(), null));
+   }
+
+   /** Up to three block icons after a label; hovering any of them shows all the blocks. */
+   private boolean addBlockIcons(List<RowPart> row, String label, List<ItemStack> stacks) {
+      if (stacks.isEmpty()) {
+         return false;
+      }
+
+      row.add(RowPart.text(label, TEXT_GRAY));
+      for (ItemStack stack : stacks.subList(0, Math.min(3, stacks.size()))) {
+         row.add(RowPart.item(stack).withBlocks(stacks));
+      }
+
+      if (stacks.size() > 3) {
+         row.add(RowPart.text("+" + (stacks.size() - 3), TEXT_GRAY).withBlocks(stacks));
+      }
+
+      return true;
    }
 
    /** One {@code SPAWN|rank|percent|name|speciesKey} line as a tile; older saved results lack the key and fall back to the name. */
@@ -1395,32 +1461,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
       for (String wrapped : this.wrapToPixelWidth(text == null ? "" : text, scaledWidth)) {
          lines.add(new SnackCalculatorScreen.ResultVisualLine(wrapped, color, scale, stacks == null ? List.of() : stacks));
-      }
-   }
-
-   private void addResultWrappedTextTooltip(List<SnackCalculatorScreen.ResultVisualLine> lines, String text, int color, int width, float scale, List<String> tooltip) {
-      int scaledWidth = Math.max(12, (int)Math.floor((double)width / Math.max(0.1F, scale)));
-
-      for (String wrapped : this.wrapToPixelWidth(text == null ? "" : text, scaledWidth)) {
-         lines.add(new SnackCalculatorScreen.ResultVisualLine(wrapped, color, scale, List.of(), -1, -1, tooltip == null ? List.of() : List.copyOf(tooltip), null, -1, -1));
-      }
-   }
-
-   private void addResultWrappedAction(List<SnackCalculatorScreen.ResultVisualLine> lines, String text, int color, int width, String action) {
-      String safeText = text == null ? "" : text;
-      int space = safeText.indexOf(32);
-      String clickable = space < 0 ? safeText : safeText.substring(0, space);
-      boolean placed = false;
-
-      for (String wrapped : this.wrapToPixelWidth(safeText, Math.max(12, width))) {
-         int start = action != null && !placed && !clickable.isEmpty() ? wrapped.indexOf(clickable) : -1;
-         int end = start < 0 ? -1 : start + clickable.length();
-         if (start >= 0) {
-            placed = true;
-         }
-
-         List tooltip = start < 0 ? List.of() : List.of("Click the number to use it.");
-         lines.add(new SnackCalculatorScreen.ResultVisualLine(wrapped, color, 1.0F, List.of(), -1, -1, tooltip, start < 0 ? null : action, start, end));
       }
    }
 
@@ -1568,7 +1608,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private boolean hasComputedResults() {
       return this.outputLines
          .stream()
-         .anyMatch(item -> item != null && (item.startsWith("CHANCE|") || item.startsWith("STRUCTURECHANCE|") || item.startsWith("SPAWN|")));
+         .anyMatch(item -> item != null && (item.startsWith("STATS|") || item.startsWith("SPAWN|")));
    }
 
    private void rememberCurrentResultIngredients() {
@@ -1589,7 +1629,17 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
+   /**
+    * Runs a clicked result row: {@code FISH} opens the Poké Bait tab and finds the best bait; anything else is
+    * {@code rank␟biomeId␟recipe␟mode} from an alternative row, which loads that recipe (and biome).
+    */
    private void applyAlternativeAction(String action) {
+      if ("FISH".equals(action)) {
+         this.switchTab(true);
+         this.calculateBestBait();
+         return;
+      }
+
       if (action != null && !action.isBlank()) {
          String[] parts = action.split("\u001f", -1);
          if (parts.length >= 3) {
@@ -1615,6 +1665,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
                }
 
                System.arraycopy(seasonings, 0, this.selected, 0, this.selected.length);
+               String mode = parts.length > 3 ? parts[3] : "";
+               if (!mode.isBlank()) {
+                  this.resultBaitMode = "RAW".equals(mode) ? BaitMode.RAW : BaitMode.COOKED;
+               }
+
                this.rememberCurrentResultIngredients();
                this.outputLines = this.outputLines.stream().filter(item -> item == null || !item.startsWith("STALE|")).toList();
                this.statusLine = keepBiome
@@ -1748,10 +1803,20 @@ public final class SnackCalculatorScreen extends FittedScreen {
             this.statusLine = "No spawn route";
          } else {
             List<String> lines = new ArrayList<>();
-            lines.add("HEADER|Simulation");
-            lines.add("BIOME|" + BiomeCatalog.friendlyName(this.selectedBiomeId));
+            boolean shinyMode = MenuStateStore.maximizeShinyChance();
+            String biomeName = BiomeCatalog.friendlyName(this.selectedBiomeId);
+            List<String> tooltip = new ArrayList<>();
             if (this.selectedPokemon != null) {
-               lines.add("TARGET|" + this.selectedTargetDisplayName());
+               double chance = simulation.chanceOf(this.selectedPokemon.key());
+               double perHour = snackPerHour(seasonings, chance);
+               tooltip.addAll(rateTooltip(perHour, Seasoning.shinyChance(seasonings), shinyMode));
+               tooltip.add(BIOME_MODEL_ASSUMPTIONS);
+               lines.add(card(this.selectedPokemon, this.selectedTargetDisplayName() + " · " + biomeName, CalcFormat.shortRate(perHour), tooltip));
+               lines.add(snackStats(seasonings, CalcFormat.percent(chance) + " per try", shinyMode));
+            } else {
+               tooltip.add(BIOME_MODEL_ASSUMPTIONS);
+               lines.add(card(null, biomeName, "", tooltip));
+               lines.add(snackStats(seasonings, null, shinyMode));
             }
 
             if (profile != null) {
@@ -1759,7 +1824,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
             }
 
             lines.add("HEADER|Likely spawns");
-
             for (int i = 0; i < Math.min(20, simulation.results().size()); i++) {
                SpawnCalculator.SpeciesChance chance = simulation.results().get(i);
                lines.add(String.format(Locale.ROOT, "SPAWN|%d|%.2f%%|%s|%s", i + 1, chance.chance() * 100.0, chance.displayName(), chance.speciesKey()));
@@ -1773,17 +1837,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
                lines.add(String.format(Locale.ROOT, "SPAWN|-|%.2f%%|Nothing", simulation.emptyAttemptChance() * 100.0));
             }
 
-            lines.add("HEADER|This snack");
-            if (this.selectedPokemon != null) {
-               lines.addAll(snackOutcomeLines(seasonings, simulation.chanceOf(this.selectedPokemon.key()), MenuStateStore.maximizeShinyChance(), true));
-            } else {
-               lines.addAll(snackOutcomeLines(seasonings, 0.0, MenuStateStore.maximizeShinyChance(), false));
-            }
-
-            lines.add("ASSUME|" + BIOME_MODEL_ASSUMPTIONS);
-
             this.outputLines = List.copyOf(lines);
-            this.statusLine = "Simulated in " + BiomeCatalog.friendlyName(this.selectedBiomeId);
+            this.statusLine = "";
             this.rememberCurrentResultIngredients();
             this.resultsScrollOffset = 0;
          }
@@ -1930,29 +1985,21 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
 
       BaitRecipe recipe = simulation.recipe();
+      boolean shinyMode = MenuStateStore.maximizeShinyChance();
+      String biomeName = BiomeCatalog.friendlyName(this.selectedBiomeId);
       List<String> lines = new ArrayList<>();
-      lines.add("HEADER|Simulation");
-      lines.add("FISHAT|" + BiomeCatalog.friendlyName(this.selectedBiomeId));
+      List<String> tooltip = new ArrayList<>();
       if (targetName != null) {
-         lines.add("TARGET|" + targetName);
+         double perHour = recipe.catchesPerHour(simulation.targetChance(), false);
+         tooltip.addAll(rateTooltip(perHour, recipe.shinyChance(), shinyMode));
+         tooltip.add(BAIT_MODEL_ASSUMPTIONS);
+         lines.add(card(this.selectedPokemon, targetName + " · " + biomeName, CalcFormat.shortRate(perHour), tooltip));
+      } else {
+         tooltip.add(BAIT_MODEL_ASSUMPTIONS);
+         lines.add(card(null, biomeName, "", tooltip));
       }
 
-      lines.add("BAIT|" + baitText(recipe) + "|" + recipe.ingredients().stream().map(Seasoning::itemId).collect(Collectors.joining(",")));
-      lines.add("ROD|" + rodText(simulation.rod(), heldRod) + "|" + simulation.rod().rodId());
-      if (targetName != null) {
-         lines.add(String.format(Locale.ROOT, "FISHCHANCE|%.2f%% per bite", simulation.targetChance() * 100.0));
-         if (simulation.targetChance() > 0.0) {
-            lines.add("RATE|" + rateText(recipe.catchesPerHour(simulation.targetChance(), false)));
-         }
-      }
-
-      double speedup = FishingMechanics.biteSpeedup(Seasoning.effectsOf(recipe.seasonings()), simulation.rod().lure());
-      lines.add("BITE|1 bite every " + durationText(recipe.secondsPerBite()) + (speedup > 0.005 ? String.format(Locale.ROOT, " (%.0f%% faster)", speedup * 100.0) : ""));
-      double multiplier = Seasoning.shinyMultiplier(recipe.seasonings());
-      if (multiplier > 1.0001) {
-         lines.add(String.format(Locale.ROOT, "SHINY|1 in %.0f per catch (×%.1f)", recipe.shinyChance() <= 0.0 ? 0.0 : 1.0 / recipe.shinyChance(), multiplier));
-      }
-
+      lines.add(baitStats(recipe, simulation.rod(), heldRod, targetName == null ? null : simulation.targetChance(), shinyMode));
       if (simulation.route() != null) {
          lines.add(this.fishingConditionsOutputLine(simulation.route()));
       }
@@ -1968,7 +2015,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
 
       this.outputLines = List.copyOf(lines);
-      this.statusLine = "Bait simulated";
+      this.statusLine = "";
       this.rememberCurrentResultIngredients();
       this.refreshButtonLabels();
       this.saveRememberedState();
@@ -2053,7 +2100,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
          }
 
          if (alsoFishing) {
-            lines.add("NOTE|Can also be fished. See the Poké Bait tab.");
+            lines.add("GAP|");
+            lines.add("LINK|" + BestBaitOptimizer.DEFAULT_ROD_ID + "|Can also be fished: find the best bait|FISH");
          }
 
          if (options.onlyItems() != null && options.onlyItems().isEmpty()) {
@@ -2101,64 +2149,55 @@ public final class SnackCalculatorScreen extends FittedScreen {
          this.selectedBiomeId = best.biomeId();
          this.rememberCurrentResultIngredients();
          this.resultBaitMode = best.recipe().cooked() ? BaitMode.COOKED : BaitMode.RAW;
-         List<String> lines = new ArrayList<>();
-         lines.add("TARGET|" + targetName);
-         lines.add("CATCH|Fishing");
-         lines.addAll(this.baitResultLines(result, heldRod, options));
+         List<String> lines = new ArrayList<>(this.baitResultLines(result, targetName, heldRod, options));
          if (options.onlyItems() != null && options.onlyItems().isEmpty()) {
             lines.add("NOTE|\"Only ingredients I own\" is on, but you don't have any.");
          }
 
          this.outputLines = List.copyOf(lines);
-         this.statusLine = "Best bait found";
+         this.statusLine = "";
          this.resultsScrollOffset = 0;
          this.refreshButtonLabels();
          this.saveRememberedState();
       }));
    }
 
-   /** Result lines for the best bait: where to fish, what to put on the rod, which rod, and the odds. */
-   private List<String> baitResultLines(BestBaitOptimizer.Result result, BaitRecipe.RodSetup heldRod, RecipeCandidates.Options options) {
+   /** Result lines for the best bait: where to fish, what to put on the rod, which rod, the odds and the other spots. */
+   private List<String> baitResultLines(
+      BestBaitOptimizer.Result result, String targetName, BaitRecipe.RodSetup heldRod, RecipeCandidates.Options options
+   ) {
       List<String> lines = new ArrayList<>();
       BestBaitOptimizer.BiomeResult best = result.biomes().get(0);
       BaitRecipe recipe = best.recipe();
-      lines.add("FISHAT|" + BiomeCatalog.friendlyName(best.biomeId()));
-      lines.add("BAIT|" + baitText(recipe) + "|" + recipe.ingredients().stream().map(Seasoning::itemId).collect(Collectors.joining(",")));
-      lines.add("ROD|" + rodText(best.rod(), heldRod) + "|" + best.rod().rodId());
-      lines.add(String.format(Locale.ROOT, "FISHCHANCE|%.2f%% per bite", best.chancePerBite() * 100.0));
-      if (best.catchesPerHour() > 0.0) {
-         double perHour = recipe.catchesPerHour(best.chancePerBite(), false);
-         lines.add("RATE|" + rateText(perHour) + (options.shinyMode() ? " • shiny: " + rateText(recipe.catchesPerHour(best.chancePerBite(), true)) : ""));
-      }
-
-      double speedup = FishingMechanics.biteSpeedup(Seasoning.effectsOf(recipe.seasonings()), best.rod().lure());
-      lines.add("BITE|1 bite every " + durationText(recipe.secondsPerBite()) + (speedup > 0.005 ? String.format(Locale.ROOT, " (%.0f%% faster)", speedup * 100.0) : ""));
-      double multiplier = Seasoning.shinyMultiplier(recipe.seasonings());
-      if (options.shinyMode() || multiplier > 1.0001) {
-         lines.add(String.format(Locale.ROOT, "SHINY|1 in %.0f per catch (×%.1f)", recipe.shinyChance() <= 0.0 ? 0.0 : 1.0 / recipe.shinyChance(), multiplier));
-      }
-
+      double perHour = recipe.catchesPerHour(best.chancePerBite(), false);
+      List<String> tooltip = new ArrayList<>(rateTooltip(perHour, recipe.shinyChance(), options.shinyMode()));
       if (best.rawAlternative() != null && best.rawAlternativePerHour() >= best.catchesPerHour() * 0.8) {
-         lines.add(String.format(
-            Locale.ROOT, "NOTE|%s gets %.0f%% of that without cooking.", baitText(best.rawAlternative()), best.rawAlternativePerHour() / best.catchesPerHour() * 100.0
+         tooltip.add(String.format(
+            Locale.ROOT, "%s gets %.0f%% of that without cooking.", baitText(best.rawAlternative()), best.rawAlternativePerHour() / best.catchesPerHour() * 100.0
          ));
       }
 
+      tooltip.add(BAIT_MODEL_ASSUMPTIONS);
+      lines.add(card(this.selectedPokemon, targetName + " · " + BiomeCatalog.friendlyName(best.biomeId()), CalcFormat.shortRate(perHour), tooltip));
+      lines.add(baitStats(recipe, best.rod(), heldRod, best.chancePerBite(), options.shinyMode()));
       lines.add(this.fishingConditionsOutputLine(best.route()));
-      lines.add("ASSUME|" + BAIT_MODEL_ASSUMPTIONS);
       if (result.biomes().size() > 1) {
-         lines.add("HEADER|Other fishing spots");
+         lines.add("GAP|");
       }
 
       for (int i = 1; i < result.biomes().size(); i++) {
          BestBaitOptimizer.BiomeResult other = result.biomes().get(i);
-         lines.add(String.format(
-            Locale.ROOT,
-            "FISHALT|%d|%s|%s|%s",
+         BaitRecipe otherRecipe = other.recipe();
+         String need = rodNeed(other.rod(), heldRod);
+         lines.add(altLine(
             i + 1,
+            CalcFormat.shortRate(otherRecipe.catchesPerHour(other.chancePerBite(), false)),
             BiomeCatalog.friendlyName(other.biomeId()),
-            baitText(other.recipe()),
-            String.format(Locale.ROOT, "%.2f%% per bite", other.chancePerBite() * 100.0)
+            CalcFormat.percent(other.chancePerBite()) + " per bite",
+            other.biomeId(),
+            otherRecipe.seasonings(),
+            otherRecipe.cooked() ? "COOKED" : "RAW",
+            List.of(baitText(otherRecipe), rodText(other.rod()) + (need == null ? "" : " (" + need + ")"))
          ));
       }
 
@@ -2181,6 +2220,38 @@ public final class SnackCalculatorScreen extends FittedScreen {
       return lines;
    }
 
+   /**
+    * The row under a bait card: the bait and rod as icons, then "1.71% per bite · every 7 s · ✦ 1/1639", and a red
+    * warning when the held rod doesn't fit.
+    *
+    * @param chancePerBite null when there is no target
+    */
+   private static String baitStats(BaitRecipe recipe, BaitRecipe.RodSetup rod, BaitRecipe.RodSetup held, Double chancePerBite, boolean shinyMode) {
+      List<String> items = new ArrayList<>();
+      if (recipe.cooked()) {
+         items.add(BestBaitOptimizer.POKE_BAIT_ID);
+      }
+
+      items.addAll(recipeItemIds(recipe.ingredients()));
+      items.add("");
+      items.add(rod.rodId() == null ? BestBaitOptimizer.DEFAULT_ROD_ID : rod.rodId());
+      List<String> text = new ArrayList<>();
+      List<String> tooltip = new ArrayList<>();
+      tooltip.add(baitText(recipe) + " on " + rodText(rod));
+      if (chancePerBite != null) {
+         text.add(CalcFormat.percent(chancePerBite) + " per bite");
+         tooltip.add(CalcFormat.percent(chancePerBite) + ": chance that one bite is this Pokémon. Includes the chance a bite is an item instead.");
+      }
+
+      double speedup = FishingMechanics.biteSpeedup(Seasoning.effectsOf(recipe.seasonings()), rod.lure());
+      text.add("every " + CalcFormat.duration(recipe.secondsPerBite()));
+      tooltip.add("One bite every " + CalcFormat.duration(recipe.secondsPerBite())
+         + (speedup > 0.005 ? String.format(Locale.ROOT, " (%.0f%% faster).", speedup * 100.0) : "."));
+      addShiny(text, tooltip, recipe.shinyChance(), Seasoning.shinyMultiplier(recipe.seasonings()), shinyMode, "catch");
+      String need = rodNeed(rod, held);
+      return stats(items, String.join(" · ", text), tooltip, need == null ? "" : "⚠ " + need, need == null ? List.of() : List.of("Use " + rodText(rod) + "."));
+   }
+
    /** "Poké Bait (Oran + Razz)", "Oran Berry on the rod" or "Empty hook". */
    private static String baitText(BaitRecipe recipe) {
       if (recipe.cooked()) {
@@ -2190,39 +2261,38 @@ public final class SnackCalculatorScreen extends FittedScreen {
       return recipe.ingredients().isEmpty() ? "Empty hook" : shortName(recipe.ingredients().get(0)) + " on the rod";
    }
 
-   /** "Poké Rod • Luck of the Sea II, Lure I", plus what the route needs that the held rod lacks. */
-   private static String rodText(BaitRecipe.RodSetup rod, BaitRecipe.RodSetup held) {
-      String name = BestBaitOptimizer.DEFAULT_ROD_ID.equals(rod.rodId()) ? "Poké Rod" : FishingRoutePresentation.friendlyRodName(rod.rodId());
+   /** "Poké Rod with Luck of the Sea II, Lure I" or "Poké Rod with no enchantments". */
+   private static String rodText(BaitRecipe.RodSetup rod) {
+      String name = rod.rodId() == null || BestBaitOptimizer.DEFAULT_ROD_ID.equals(rod.rodId()) ? "Poké Rod" : FishingRoutePresentation.friendlyRodName(rod.rodId());
       List<String> enchantments = new ArrayList<>();
       if (rod.luckOfTheSea() > 0) {
-         enchantments.add("Luck of the Sea " + roman(rod.luckOfTheSea()));
+         enchantments.add("Luck of the Sea " + CalcFormat.roman(rod.luckOfTheSea()));
       }
 
       if (rod.lure() > 0) {
-         enchantments.add("Lure " + roman(rod.lure()));
+         enchantments.add("Lure " + CalcFormat.roman(rod.lure()));
       }
 
-      String text = name + " • " + (enchantments.isEmpty() ? "no enchantments" : String.join(", ", enchantments));
-      if (held.rodId() == null) {
-         text += " (no rod in your hotbar)";
-      } else if (!SpawnEnvironmentProfile.sameRod(held.rodId(), rod.rodId())) {
-         text += " (needs this rod)";
-      } else if (held.lure() != rod.lure()) {
-         text += " (needs Lure " + roman(rod.lure()) + ")";
-      }
-
-      return text;
+      return name + " with " + (enchantments.isEmpty() ? "no enchantments" : String.join(", ", enchantments));
    }
 
-   static String roman(int level) {
-      return switch (level) {
-         case 1 -> "I";
-         case 2 -> "II";
-         case 3 -> "III";
-         case 4 -> "IV";
-         case 5 -> "V";
-         default -> String.valueOf(level);
-      };
+   /** What the held rod lacks for this setup: "no rod in your hotbar", "needs this rod", "needs Lure II"; null when it fits. */
+   private static String rodNeed(BaitRecipe.RodSetup rod, BaitRecipe.RodSetup held) {
+      if (held.rodId() == null) {
+         return "no rod in your hotbar";
+      } else if (!SpawnEnvironmentProfile.sameRod(held.rodId(), rod.rodId())) {
+         return "needs this rod";
+      } else if (held.lure() != rod.lure()) {
+         return "needs Lure " + CalcFormat.roman(rod.lure());
+      }
+
+      return null;
+   }
+
+   /** One {@code ALT} line; see {@link #altRow}. */
+   private static String altLine(int rank, String rate, String place, String chance, String biomeId, List<Seasoning> recipe, String mode, List<String> tooltip) {
+      return "ALT|" + rank + "|" + rate + "|" + place + "|" + chance + "|" + (biomeId == null ? "" : biomeId) + "|" + recipeIds(recipe) + "|" + mode + "|"
+         + String.join("\n", tooltip);
    }
 
    private void showBiomeResult(
@@ -2233,15 +2303,21 @@ public final class SnackCalculatorScreen extends FittedScreen {
       this.applyRecipe(best.seasonings());
 
       this.rememberCurrentResultIngredients();
-      lines.add("TARGET|" + targetName);
-      lines.add("BIOME|" + BiomeCatalog.friendlyName(best.biomeId()));
-      lines.add("RECIPE|" + comboText(best.seasonings()));
-      lines.addAll(snackOutcomeLines(best.seasonings(), best.chance(), options.shinyMode(), true));
+      double perHour = snackPerHour(best.seasonings(), best.chance());
+      List<String> tooltip = new ArrayList<>(rateTooltip(perHour, Seasoning.shinyChance(best.seasonings()), options.shinyMode()));
+      tooltip.add("Best of " + result.biomeCount() + " biomes checked.");
       long ingredientCount = best.seasonings().stream().filter(seasoning -> seasoning != null && seasoning != Seasoning.NONE).count();
       if (ingredientCount == 1L || ingredientCount == 2L) {
-         lines.add("NOTE|More seasonings wouldn't help.");
+         tooltip.add("More seasonings wouldn't help.");
       }
 
+      if (this.selectedSpawnForm != null && this.selectedSpawnFilter() == null) {
+         tooltip.add("This form spawns like the base species.");
+      }
+
+      tooltip.add(BIOME_MODEL_ASSUMPTIONS);
+      lines.add(card(this.selectedPokemon, targetName + " · " + BiomeCatalog.friendlyName(best.biomeId()), CalcFormat.shortRate(perHour), tooltip));
+      lines.add(snackStats(best.seasonings(), CalcFormat.percent(best.chance()) + " per try", options.shinyMode()));
       for (int i = 0; i < result.combinations().size(); i++) {
          BestPokeSnackOptimizer.GlobalCombinationResult combination = result.combinations().get(i);
          SessionDiagnostics.event(
@@ -2261,30 +2337,25 @@ public final class SnackCalculatorScreen extends FittedScreen {
          );
       }
 
-      if (this.selectedSpawnForm != null && this.selectedSpawnFilter() == null) {
-         lines.add("FORMNOTE|This form spawns like the base species.");
-      }
-
       lines.add(this.routeOutputLineForSummary(best.routeSummary(), best.habitatRank()));
-      lines.add("ASSUME|" + BIOME_MODEL_ASSUMPTIONS);
       if (result.combinations().size() > 1) {
-         lines.add("HEADER|Alternatives");
+         lines.add("GAP|");
          for (int i = 1; i < result.combinations().size(); i++) {
             BestPokeSnackOptimizer.GlobalCombinationResult combination = result.combinations().get(i);
-            lines.add(String.format(
-               Locale.ROOT,
-               "ALT|%d|%s|%s|%s|%s|%s",
+            lines.add(altLine(
                i + 1,
-               rateText(combination.spawnsPerHour()),
+               CalcFormat.shortRate(combination.spawnsPerHour()),
                BiomeCatalog.friendlyName(combination.biomeId()),
-               comboText(combination.seasonings()) + String.format(Locale.ROOT, " • %.2f%% per attempt", combination.chance() * 100.0),
+               CalcFormat.percent(combination.chance()) + " per try",
                combination.biomeId(),
-               recipeIds(combination.seasonings())
+               combination.seasonings(),
+               "",
+               List.of(comboText(combination.seasonings()))
             ));
          }
       }
 
-      this.statusLine = (options.shinyMode() ? "Best shiny snack" : "Best snack") + " • " + result.biomeCount() + " biomes checked";
+      this.statusLine = "";
    }
 
    private void showStructureResult(
@@ -2294,12 +2365,12 @@ public final class SnackCalculatorScreen extends FittedScreen {
       Arrays.fill(this.selected, Seasoning.NONE);
       this.selectedBiomeId = null;
       this.resultSeasoningSignature = List.of();
-      lines.add("TARGET|" + targetName);
       boolean estimated = estimate != null && estimate.available();
       List<SpawnEntry> structureRoutes = this.selectedStructureFallbackRoutes(estimated);
       if (structureRoutes.isEmpty()) {
+         lines.add(card(this.selectedPokemon, targetName, "", List.of()));
          lines.add("NOTE|No snack can spawn this Pokémon in this world.");
-         this.statusLine = "No spawn route";
+         this.statusLine = "";
          SessionDiagnostics.event("optimizer-no-result", "pokemon=" + pokemonKey + " recipe=not-calculated clearedIngredients=" + replacedIngredients + " " + options.cacheKey());
          return;
       }
@@ -2308,13 +2379,15 @@ public final class SnackCalculatorScreen extends FittedScreen {
       List<Seasoning> recipe = estimated ? estimate.recipe() : StructureSnackAdvisor.recommend(this.selectedPokemon, structureRoutes, options);
       this.applyRecipe(recipe);
       this.rememberCurrentResultIngredients();
-      lines.add("BIOME|" + structureDestination(structureRoutes));
-      lines.add("RECIPE|" + comboText(recipe));
-      lines.add("STRUCTURECHANCE|" + (estimated ? structureEstimateText(estimate) : "Varies by location"));
-      lines.addAll(snackOutcomeLines(recipe, estimated ? estimate.typicalChance() : 0.0, options.shinyMode(), false));
-      lines.add("NOTE|Place this snack inside the required structure.");
+      double typical = estimated ? estimate.typicalChance() : 0.0;
+      double perHour = snackPerHour(recipe, typical);
+      List<String> tooltip = new ArrayList<>(rateTooltip(perHour, Seasoning.shinyChance(recipe), options.shinyMode()));
+      tooltip.add("Place this snack inside the structure.");
+      tooltip.add(estimated ? structureEstimateText(estimate) + " • " + estimate.biomeCount() + " biomes checked" : "The chance depends on the biome and where you place the snack.");
+      lines.add(card(this.selectedPokemon, targetName + " · " + structureDestination(structureRoutes), estimated ? CalcFormat.shortRate(perHour) : "", tooltip));
+      lines.add(snackStats(recipe, estimated ? "~" + CalcFormat.percent(typical) + " inside" : "chance varies", options.shinyMode()));
       lines.add(this.routeOutputLine(route));
-      this.statusLine = estimated ? "Best structure snack • " + estimate.biomeCount() + " biomes checked" : "Best structure snack";
+      this.statusLine = "";
       SessionDiagnostics.event(
          "structure-only-route",
          "pokemon=" + pokemonKey
@@ -2406,9 +2479,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
             this.outputLines = List.of(error.getMessage() == null ? "Unknown simulation error." : error.getMessage());
          } else {
             this.outputLines = List.copyOf(localResultLines(calculation, anchor, targetName, targetEntries, seasonings, shinyMode, nearbyPokemon, config));
-            this.statusLine = calculation.snapshot().fullyBlocked()
-               ? "Simulated here • all " + calculation.snapshot().blockedByEntities() + " spawn spots blocked by nearby mobs"
-               : "Simulated here • " + calculation.snapshot().positions().size() + " spawn spots, " + calculation.current().bySpecies().size() + " species";
+            this.statusLine = "";
             this.rememberCurrentResultIngredients();
          }
 
@@ -2432,39 +2503,60 @@ public final class SnackCalculatorScreen extends FittedScreen {
       boolean ifClear = modelled != snapshot;
       LocalSpawnModel.Outcome current = calculation.current();
       List<String> lines = new ArrayList<>();
-      lines.add("HEADER|Simulate here");
-      String where = !anchor.virtualSnack() ? "looked-at snack" : anchor.fromCrosshair() ? "looked-at block" : "your feet";
-      lines.add(String.format(Locale.ROOT, "NOTE|Snack at %d, %d, %d (%s)", anchor.pos().getX(), anchor.pos().getY(), anchor.pos().getZ(), where));
       int total = modelled.positions().size();
+      String where = !anchor.virtualSnack() ? "looked-at snack" : anchor.fromCrosshair() ? "looked-at block" : "your feet";
+      List<String> info = new ArrayList<>();
+      info.add(String.format(Locale.ROOT, "Snack at %d, %d, %d (%s)", anchor.pos().getX(), anchor.pos().getY(), anchor.pos().getZ(), where));
+      String biomes = modelled.biomeCounts()
+         .entrySet()
+         .stream()
+         .map(entry -> String.format(Locale.ROOT, "%s %.0f%%", BiomeCatalog.friendlyName(entry.getKey()), 100.0 * entry.getValue() / Math.max(1, total)))
+         .collect(Collectors.joining(", "));
       if (total > 0) {
-         lines.add("NOTE|Biomes in range: " + modelled.biomeCounts()
-            .entrySet()
-            .stream()
-            .map(entry -> String.format(Locale.ROOT, "%s %.0f%%", BiomeCatalog.friendlyName(entry.getKey()), 100.0 * entry.getValue() / total))
-            .collect(Collectors.joining(", ")));
+         info.add("Biomes in range: " + biomes);
       }
 
       String spots = snapshot.positionCounts().entrySet().stream().map(entry -> entry.getValue() + " " + entry.getKey().id()).collect(Collectors.joining(", "));
-      lines.add("NOTE|Spawn spots: " + (spots.isEmpty() ? "none" : spots)
-         + (snapshot.blockedByEntities() > 0 ? " • " + snapshot.blockedByEntities() + " blocked by nearby mobs" : ""));
-      if (snapshot.blockedByEntities() > 0) {
-         lines.add("NOTE|" + blockerText(snapshot, config));
+      info.add("Spawn spots: " + (spots.isEmpty() ? "none" : spots));
+      if (!StructureChoices.NONE.equals(this.localStructure)) {
+         info.add("Inside: " + StructureChoices.label(this.localStructure));
       }
 
-      if (!StructureChoices.NONE.equals(this.localStructure)) {
-         lines.add("NOTE|Inside: " + StructureChoices.label(this.localStructure));
+      info.add(LOCAL_MODEL_NOTES);
+      List<String> warnings = new ArrayList<>();
+      List<String> warningTooltip = new ArrayList<>();
+      if (snapshot.blockedByEntities() > 0) {
+         warnings.add("⚠ " + snapshot.blockedByEntities() + " spots blocked");
+         warningTooltip.add(blockerText(snapshot, config));
       }
+
       int spawnCap = (int)Math.ceil(9 * Math.max(1.0, config.pokemonPerChunk()));
       if (nearbyPokemon >= spawnCap) {
-         lines.add("NOTE|" + nearbyPokemon + " Pokémon nearby. Snacks stop at " + spawnCap
-            + " within ~24 blocks, counting your sent-out ones." + SKY_PLATFORM_TIP);
+         warnings.add("⚠ " + nearbyPokemon + " Pokémon nearby");
+         warningTooltip.add("Snacks stop at " + spawnCap + " Pokémon within ~24 blocks, counting your sent-out ones.");
       }
 
+      if (!warningTooltip.isEmpty()) {
+         warningTooltip.add(SKY_PLATFORM_TIP.trim());
+      }
+
+      String place = total == 0 ? "Here" : "Here · " + biomes.replaceAll(" 100%$", "");
+      lines.add("HERE|" + place + " · " + snapshot.positions().size() + " spots · " + current.bySpecies().size() + " species|"
+         + String.join("\n", info) + "|" + String.join("  ", warnings) + "|" + String.join("\n", warningTooltip));
       if (targetName != null) {
-         lines.add("TARGET|" + targetName);
+         double chance = current.chanceOf(targetEntries);
+         double perHour = snackPerHour(seasonings, chance);
+         List<String> tooltip = new ArrayList<>(rateTooltip(perHour, Seasoning.shinyChance(seasonings), shinyMode));
+         if (ifClear) {
+            tooltip.add("Once the mobs are gone.");
+         }
+
+         lines.add("GAP|");
+         lines.add(card(this.selectedPokemon, targetName + " · here", CalcFormat.shortRate(perHour), tooltip));
+         lines.add(snackStats(seasonings, CalcFormat.percent(chance) + " per try", shinyMode));
       }
 
-      lines.add(ifClear ? "HEADER|Likely spawns once the mobs are gone" : "HEADER|Likely spawns with this snack");
+      lines.add(ifClear ? "HEADER|Likely spawns once the mobs are gone" : "HEADER|Likely spawns");
       List<LocalSpawnModel.SpeciesChance> chances = current.bySpecies();
       for (int i = 0; i < Math.min(20, chances.size()); i++) {
          LocalSpawnModel.SpeciesChance chance = chances.get(i);
@@ -2483,30 +2575,27 @@ public final class SnackCalculatorScreen extends FittedScreen {
          lines.add("NOTE|Nothing can spawn from a snack here" + (ifClear ? ", even with the mobs gone." : " right now."));
       }
 
-      lines.add("HEADER|This snack");
-      lines.addAll(snackOutcomeLines(seasonings, targetName == null ? 0.0 : current.chanceOf(targetEntries), shinyMode, targetName != null));
-
       if (targetName != null) {
          if (calculation.best().isEmpty()) {
             lines.add("NOTE|" + targetName + " can't spawn from a snack here" + (ifClear ? ", even with the mobs gone." : " right now."));
          } else {
-            lines.add(ifClear ? "HEADER|Best snacks here once the mobs are gone (click to use)" : "HEADER|Best snacks here (click to use)");
+            lines.add(ifClear ? "HEADER|Best snacks here once the mobs are gone" : "HEADER|Best snacks here");
             for (int i = 0; i < calculation.best().size(); i++) {
                LocalSpawnModel.RankedRecipe ranked = calculation.best().get(i);
-               lines.add(String.format(
-                  Locale.ROOT,
-                  "ALT|%d|%s|%s|%s||%s",
+               lines.add(altLine(
                   i + 1,
-                  rateText(ranked.perHour()),
-                  comboText(ranked.seasonings()),
-                  String.format(Locale.ROOT, "%.2f%% per attempt • nothing %.0f%% of attempts", ranked.chance() * 100.0, ranked.outcome().emptyChance() * 100.0),
-                  recipeIds(ranked.seasonings()).isEmpty() ? "none" : recipeIds(ranked.seasonings())
+                  CalcFormat.shortRate(ranked.perHour()),
+                  "",
+                  CalcFormat.percent(ranked.chance()) + " per try",
+                  "",
+                  ranked.seasonings(),
+                  "",
+                  List.of(comboText(ranked.seasonings()), String.format(Locale.ROOT, "Nothing spawns on %.0f%% of attempts.", ranked.outcome().emptyChance() * 100.0))
                ));
             }
          }
       }
 
-      lines.add("ASSUME|" + LOCAL_MODEL_NOTES);
       return lines;
    }
 
@@ -2572,60 +2661,73 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private static final String BIOME_MODEL_ASSUMPTIONS =
       "Assumes the snack is fully in this biome, outside structures, with no water nearby for land routes and no special blocks.";
 
-   /**
-    * Result lines for a snack: chance per attempt, expected rate, attempt interval and shiny odds.
-    *
-    * @param showChance false when there's no target, or the caller shows its own chance line
-    */
-   private static List<String> snackOutcomeLines(List<Seasoning> seasonings, double chancePerAttempt, boolean shinyMode, boolean showChance) {
-      List<String> lines = new ArrayList<>();
+   /** Expected spawns of the target per hour: chance per attempt ÷ time between attempts. */
+   private static double snackPerHour(List<Seasoning> seasonings, double chancePerAttempt) {
       double seconds = Seasoning.secondsBetweenAttempts(seasonings);
-      double shinyChance = Seasoning.shinyChance(seasonings);
-      if (showChance) {
-         lines.add(String.format(Locale.ROOT, "CHANCE|%.2f%% per spawn attempt", chancePerAttempt * 100.0));
+      return chancePerAttempt > 0.0 && seconds > 0.0 ? chancePerAttempt * 3600.0 / seconds : 0.0;
+   }
+
+   /**
+    * The row under a snack card: recipe icons, then "0.31% per try · every 68 s · ✦ 1/1639", with the wording in the
+    * tooltip.
+    *
+    * @param chance "0.31% per try", "~0.34% inside" and so on; null when there is no target
+    */
+   private static String snackStats(List<Seasoning> seasonings, String chance, boolean shinyMode) {
+      List<String> text = new ArrayList<>();
+      List<String> tooltip = new ArrayList<>();
+      if (chance != null) {
+         text.add(chance);
+         tooltip.add(chance.contains("%") ? chance + ": chance that one spawn attempt is this Pokémon." : "The chance depends on where you place the snack.");
       }
 
-      if (chancePerAttempt > 0.0 && seconds > 0.0) {
-         double perHour = chancePerAttempt * 3600.0 / seconds;
-         lines.add("RATE|" + rateText(perHour) + (shinyMode ? " • shiny: " + rateText(perHour * shinyChance) : ""));
-      }
-
+      double seconds = Seasoning.secondsBetweenAttempts(seasonings);
       double speedup = Seasoning.biteSpeedup(seasonings);
-      lines.add("BITE|1 attempt every " + durationText(seconds) + (speedup > 0.0 ? String.format(Locale.ROOT, " (%.0f%% faster)", speedup * 100.0) : ""));
+      text.add("every " + CalcFormat.duration(seconds));
+      tooltip.add("One spawn attempt every " + CalcFormat.duration(seconds)
+         + (speedup > 0.0 ? String.format(Locale.ROOT, " (%.0f%% faster).", speedup * 100.0) : "."));
       if (Seasoning.hasIneffectiveBiteEffects(seasonings)) {
-        lines.add("NOTE|Bite effects under 50% (Oran Berry, Glow Berries) don't shorten the wait and weaken stronger ones in the same snack.");
+         tooltip.add("Bite effects under 50% (Oran Berry, Glow Berries) don't shorten the wait and weaken stronger ones in the same snack.");
       }
 
-      double multiplier = Seasoning.shinyMultiplier(seasonings);
+      addShiny(text, tooltip, Seasoning.shinyChance(seasonings), Seasoning.shinyMultiplier(seasonings), shinyMode, "spawn");
+      return stats(recipeItemIds(seasonings), String.join(" · ", text), tooltip, "", List.of());
+   }
+
+   /** "✦ 1/1639" when shiny odds are raised or shiny mode is on. */
+   private static void addShiny(List<String> text, List<String> tooltip, double shinyChance, double multiplier, boolean shinyMode, String per) {
       if (shinyMode || multiplier > 1.0001) {
-         lines.add(String.format(Locale.ROOT, "SHINY|1 in %.0f per spawn (×%.1f)", shinyChance <= 0.0 ? 0.0 : 1.0 / shinyChance, multiplier));
+         long odds = shinyChance <= 0.0 ? 0L : Math.round(1.0 / shinyChance);
+         text.add("✦ 1/" + odds);
+         tooltip.add(String.format(Locale.ROOT, "Shiny: 1 in %d per %s (×%.1f).", odds, per, multiplier));
+      }
+   }
+
+   /** {@code CARD|speciesKey|title|rate|tooltip}: sprite, title and rate; the tooltip covers the whole row. */
+   private static String card(SpeciesInfo species, String title, String rate, List<String> tooltip) {
+      return "CARD|" + (species == null ? "" : species.key()) + "|" + title + "|" + rate + "|" + String.join("\n", tooltip);
+   }
+
+   /** {@code STATS|itemIds|text|tooltip|warning|warningTooltip}: item icons, a gray detail line and an optional red warning. */
+   private static String stats(List<String> itemIds, String text, List<String> tooltip, String warning, List<String> warningTooltip) {
+      return "STATS|" + String.join(",", itemIds) + "|" + text + "|" + String.join("\n", tooltip) + "|" + warning + "|" + String.join("\n", warningTooltip);
+   }
+
+   /** The rate tooltip line under a card: per hour, plus the shiny rate in shiny mode. */
+   private static List<String> rateTooltip(double perHour, double shinyChance, boolean shinyMode) {
+      List<String> lines = new ArrayList<>();
+      if (perHour > 0.0) {
+         lines.add(String.format(Locale.ROOT, "%.2f per hour on average. Real results vary a lot.", perHour));
+         if (shinyMode) {
+            lines.add("Shiny: " + CalcFormat.shortRate(perHour * shinyChance));
+         }
       }
 
       return lines;
    }
 
-   /** "about 1 every 12 min (5.0 per hour)". */
-   private static String rateText(double perHour) {
-      if (perHour <= 0.0) {
-         return "never";
-      }
-
-      String every = durationText(3600.0 / perHour);
-      return perHour >= 0.1
-         ? String.format(Locale.ROOT, "about 1 every %s (%.1f per hour)", every, perHour)
-         : "about 1 every " + every;
-   }
-
-   private static String durationText(double seconds) {
-      if (seconds < 90.0) {
-         return String.format(Locale.ROOT, "%.0f s", seconds);
-      } else if (seconds < 5400.0) {
-         return String.format(Locale.ROOT, "%.0f min", seconds / 60.0);
-      } else if (seconds < 172800.0) {
-         return String.format(Locale.ROOT, "%.1f h", seconds / 3600.0);
-      } else {
-         return String.format(Locale.ROOT, "%.0f days", seconds / 86400.0);
-      }
+   private static List<String> recipeItemIds(List<Seasoning> seasonings) {
+      return seasonings.stream().filter(seasoning -> seasoning != null && seasoning != Seasoning.NONE).map(Seasoning::itemId).toList();
    }
 
    private static String recipeIds(List<Seasoning> seasonings) {
@@ -2654,8 +2756,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       Arrays.fill(this.selected, Seasoning.NONE);
       this.resultSeasoningSignature = List.of();
       ArrayList lines = new ArrayList();
-      lines.add("TARGET|" + targetName);
-      lines.add("CATCH|Fishing");
+      lines.add(card(this.selectedPokemon, targetName + " · fishing", "", List.of()));
       lines.add("NOTE|No bait or biome could be worked out for these routes. Seasonings cleared.");
 
       for (int i = 0; i < entries.size(); i++) {
@@ -3018,6 +3119,15 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
+   private static final Set<String> LEGACY_RESULT_TAGS = Set.of(
+      "TARGET", "BIOME", "CHANCE", "STRUCTURECHANCE", "RECIPE", "CATCH", "FISHAT", "BAIT", "ROD", "FISHCHANCE", "FISHALT", "RATE", "ASSUME", "BITE", "SHINY", "FORMNOTE"
+   );
+
+   private static boolean isLegacyResultLine(String line) {
+      int bar = line == null ? -1 : line.indexOf('|');
+      return bar > 0 && LEGACY_RESULT_TAGS.contains(line.substring(0, bar));
+   }
+
    private void restoreRememberedState() {
       if (MenuStateStore.rememberEnabled()) {
          MenuStateStore.Snapshot snapshot = MenuStateStore.loadSnapshot();
@@ -3038,10 +3148,14 @@ public final class SnackCalculatorScreen extends FittedScreen {
                }
             }
 
+            // Results saved before the icon layout use tags this screen no longer draws: calculate them again.
+            if (snapshot.outputLines != null && snapshot.outputLines.stream().anyMatch(SnackCalculatorScreen::isLegacyResultLine)) {
+               snapshot.outputLines = null;
+               snapshot.statusLine = "";
+            }
+
             boolean hasLocationResults = snapshot.outputLines != null
-               && snapshot.outputLines
-                  .stream()
-                  .anyMatch(item -> item != null && (item.startsWith("CHANCE|") || item.startsWith("BIOME|") || item.startsWith("ALT|")));
+               && snapshot.outputLines.stream().anyMatch(item -> item != null && (item.startsWith("CARD|") || item.startsWith("ALT|")));
             boolean sameWorld = snapshot.environmentIdentity != null && snapshot.environmentIdentity.equals(BiomeReplacementPolicy.cacheIdentity());
             if ((!hasLocationResults || sameWorld) && snapshot.outputLines != null && !snapshot.outputLines.isEmpty()) {
                this.outputLines = List.copyOf(snapshot.outputLines);
@@ -3491,14 +3605,25 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
       // Tile rows span several lines, so start a few lines early: a row scrolled half out of view still draws its lower part.
       context.enableScissor(this.resultsX, this.resultsY, this.resultsX + this.resultsWidth, this.resultsY + this.resultsHeight);
+      ItemStack itemTooltip = ItemStack.EMPTY;
+      int rowRight = this.resultsX + this.resultsWidth - 7;
       for (int i = Math.max(0, this.resultsScrollOffset - (SPAWN_TILE_LINES - 1)); i < this.resultsScrollOffset; i++) {
          SnackCalculatorScreen.ResultVisualLine line = (SnackCalculatorScreen.ResultVisualLine)lines.get(i);
+         int partialY = lineY - (this.resultsScrollOffset - i) * RESULT_LINE_HEIGHT;
          if (!line.spawnTiles().isEmpty()) {
-            List<String> tileTooltip = this.renderSpawnTiles(
-               context, line.spawnTiles(), textX, lineY - (this.resultsScrollOffset - i) * RESULT_LINE_HEIGHT, mouseX, mouseY
-            );
+            List<String> tileTooltip = this.renderSpawnTiles(context, line.spawnTiles(), textX, partialY, mouseX, mouseY);
             if (!tileTooltip.isEmpty()) {
                textTooltip = tileTooltip;
+            }
+         }
+
+         if (line.row() != null) {
+            RowHover hover = this.renderResultRow(context, line.row(), textX, partialY, rowRight, mouseX, mouseY);
+            if (hover != RowHover.NONE) {
+               textTooltip = hover.text();
+               iconTooltip = hover.blocks();
+               itemTooltip = hover.item();
+               this.hoveredResultAction = hover.action();
             }
          }
       }
@@ -3509,6 +3634,16 @@ public final class SnackCalculatorScreen extends FittedScreen {
             List<String> tileTooltip = this.renderSpawnTiles(context, line.spawnTiles(), textX, lineY, mouseX, mouseY);
             if (!tileTooltip.isEmpty()) {
                textTooltip = tileTooltip;
+            }
+         }
+
+         if (line.row() != null) {
+            RowHover hover = this.renderResultRow(context, line.row(), textX, lineY, rowRight, mouseX, mouseY);
+            if (hover != RowHover.NONE) {
+               textTooltip = hover.text();
+               iconTooltip = hover.blocks();
+               itemTooltip = hover.item();
+               this.hoveredResultAction = hover.action();
             }
          }
 
@@ -3556,6 +3691,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
       SeasoningUiHelper.afterCalculatorRender(this, context, mouseX, mouseY);
       if (snackPreviewHovered && !this.snackPreviewStack.isEmpty()) {
          context.drawItemTooltip(this.textRenderer, this.snackPreviewStack, mouseX, mouseY);
+      } else if (!itemTooltip.isEmpty()) {
+         context.drawItemTooltip(this.textRenderer, itemTooltip, mouseX, mouseY);
       } else if (!iconTooltip.isEmpty()) {
          this.renderBlockIconTooltip(context, iconTooltip, mouseX, mouseY);
       } else if (!textTooltip.isEmpty()) {
@@ -3586,16 +3723,81 @@ public final class SnackCalculatorScreen extends FittedScreen {
       context.drawTextWithShadow(this.textRenderer, Text.literal("›"), chip.getX() + chip.getWidth() - 9, chip.getY() + 6, 12105912);
    }
 
+   /** Draws text lines as a tooltip, wrapping long ones; lines after the first are gray, like vanilla item tooltips. */
    private void renderTextTooltip(DrawContext context, List<String> lines, int mouseX, int mouseY) {
-      ArrayList texts = new ArrayList();
-
-      for (String line : lines) {
-         texts.add(Text.literal(line));
+      List<OrderedText> texts = new ArrayList<>();
+      for (int i = 0; i < lines.size(); i++) {
+         Text line = i == 0 ? Text.literal(lines.get(i)) : Text.literal(lines.get(i)).formatted(Formatting.GRAY);
+         texts.addAll(this.textRenderer.wrapLines(line, TOOLTIP_WIDTH));
       }
 
       if (!texts.isEmpty()) {
-         context.drawTooltip(this.textRenderer, texts, mouseX, mouseY);
+         context.drawOrderedTooltip(this.textRenderer, texts, mouseX, mouseY);
       }
+   }
+
+   private static final int TOOLTIP_WIDTH = 240;
+
+   /** Draws one result row at {@code y}, left to right from {@code x}, and returns what the mouse is over. */
+   private RowHover renderResultRow(DrawContext context, ResultRow row, int x, int y, int right, int mouseX, int mouseY) {
+      int height = row.lines() * RESULT_LINE_HEIGHT - 2;
+      boolean mouseIn = mouseY >= Math.max(y, this.resultsY) && mouseY < Math.min(y + height, this.resultsY + this.resultsHeight);
+      boolean rowHovered = mouseIn && mouseX >= x - 2 && mouseX < right;
+      if (rowHovered && row.action() != null) {
+         context.fill(x - 2, y - 1, right, y + height, 0x20FFFFFF);
+      }
+
+      int textY = row.lines() == 1 ? y : y + (height - 8) / 2;
+      RowHover hover = null;
+      int cursor = x;
+      for (RowPart part : row.parts()) {
+         if (cursor >= right) {
+            break;
+         }
+
+         int drawn = 0;
+         if (part.species() != null) {
+            int size = Math.min(20, height);
+            PokemonPickerScreen.drawPokemonIcon(context, part.species(), MinimapSpriteResolver.spriteFor(part.species()), cursor, y + (height - size) / 2, size);
+            drawn = size + 4;
+         } else if (!part.item().isEmpty()) {
+            int itemY = y + (height - 16) / 2;
+            String fluidId = fluidIdForSourceIcon(part.item());
+            if (fluidId != null) {
+               renderFluidSourceIcon(context, cursor, itemY, fluidId);
+            } else {
+               context.drawItem(part.item(), cursor, itemY);
+            }
+
+            drawn = 17;
+         } else if (!part.text().isEmpty()) {
+            String text = part.text();
+            if (this.textRenderer.getWidth(text) > right - cursor) {
+               text = this.textRenderer.trimToWidth(text, Math.max(0, right - cursor - this.textRenderer.getWidth("…"))) + "…";
+            }
+
+            context.drawTextWithShadow(this.textRenderer, text, cursor, textY, part.color());
+            drawn = this.textRenderer.getWidth(text);
+         }
+
+         if (hover == null && rowHovered && drawn > 0 && mouseX >= cursor && mouseX < cursor + drawn) {
+            if (!part.blocks().isEmpty()) {
+               hover = new RowHover(List.of(), part.blocks(), ItemStack.EMPTY, row.action());
+            } else if (!part.tooltip().isEmpty()) {
+               hover = new RowHover(part.tooltip(), List.of(), ItemStack.EMPTY, row.action());
+            } else if (!part.item().isEmpty()) {
+               hover = new RowHover(List.of(), List.of(), part.item(), row.action());
+            }
+         }
+
+         cursor += part.width() >= 0 ? part.width() : drawn;
+      }
+
+      if (hover == null && rowHovered) {
+         hover = new RowHover(row.tooltip(), List.of(), ItemStack.EMPTY, row.action());
+      }
+
+      return hover == null ? RowHover.NONE : hover;
    }
 
    private void renderBlockIconTooltip(DrawContext context, List<ItemStack> stacks, int mouseX, int mouseY) {
@@ -3997,6 +4199,46 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private record SpawnTile(String rank, String percent, String name, SpeciesInfo species) {
    }
 
+   /** One piece of a result row: text, an item, a Pokémon sprite or a gap, with its own hover tooltip. */
+   private record RowPart(String text, int color, ItemStack item, SpeciesInfo species, int width, List<String> tooltip, List<ItemStack> blocks) {
+      static RowPart text(String text, int color) {
+         return new RowPart(text, color, ItemStack.EMPTY, null, -1, List.of(), List.of());
+      }
+
+      static RowPart item(ItemStack item) {
+         return new RowPart("", 0, item, null, -1, List.of(), List.of());
+      }
+
+      static RowPart sprite(SpeciesInfo species) {
+         return new RowPart("", 0, ItemStack.EMPTY, species, -1, List.of(), List.of());
+      }
+
+      static RowPart gap(int width) {
+         return new RowPart("", 0, ItemStack.EMPTY, null, width, List.of(), List.of());
+      }
+
+      RowPart withTooltip(List<String> tooltip) {
+         return new RowPart(this.text, this.color, this.item, this.species, this.width, List.copyOf(tooltip), this.blocks);
+      }
+
+      RowPart withBlocks(List<ItemStack> blocks) {
+         return new RowPart(this.text, this.color, this.item, this.species, this.width, this.tooltip, List.copyOf(blocks));
+      }
+
+      RowPart withWidth(int width) {
+         return new RowPart(this.text, this.color, this.item, this.species, width, this.tooltip, this.blocks);
+      }
+   }
+
+   /** A result line drawn as icons and text, {@code lines} result lines tall; hovering shows {@code tooltip}, clicking runs {@code action}. */
+   private record ResultRow(List<RowPart> parts, int lines, List<String> tooltip, String action) {
+   }
+
+   /** What the mouse is over in a result row. */
+   private record RowHover(List<String> text, List<ItemStack> blocks, ItemStack item, String action) {
+      static final RowHover NONE = new RowHover(List.of(), List.of(), ItemStack.EMPTY, null);
+   }
+
    private record ResultVisualLine(
       String text,
       int color,
@@ -4008,16 +4250,21 @@ public final class SnackCalculatorScreen extends FittedScreen {
       String actionKey,
       int actionStart,
       int actionEnd,
-      List<SnackCalculatorScreen.SpawnTile> spawnTiles
+      List<SnackCalculatorScreen.SpawnTile> spawnTiles,
+      ResultRow row
    ) {
       ResultVisualLine(
          String text, int color, float scale, List<ItemStack> tooltip, int tooltipStart, int tooltipEnd, List<String> textTooltip, String actionKey, int actionStart, int actionEnd
       ) {
-         this(text, color, scale, tooltip, tooltipStart, tooltipEnd, textTooltip, actionKey, actionStart, actionEnd, List.of());
+         this(text, color, scale, tooltip, tooltipStart, tooltipEnd, textTooltip, actionKey, actionStart, actionEnd, List.of(), null);
       }
 
       static ResultVisualLine tiles(List<SnackCalculatorScreen.SpawnTile> tiles) {
-         return new ResultVisualLine("", 16777215, 1.0F, List.of(), -1, -1, List.of(), null, -1, -1, tiles);
+         return new ResultVisualLine("", 16777215, 1.0F, List.of(), -1, -1, List.of(), null, -1, -1, tiles, null);
+      }
+
+      static ResultVisualLine row(ResultRow row) {
+         return new ResultVisualLine("", 16777215, 1.0F, List.of(), -1, -1, List.of(), null, -1, -1, List.of(), row);
       }
 
       ResultVisualLine(String text, int color, float scale, List<ItemStack> tooltip) {
