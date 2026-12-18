@@ -30,6 +30,19 @@ public abstract class FittedScreen extends Screen {
    /** The smallest height, in GUI pixels, the layout works at. */
    protected abstract int minLayoutHeight();
 
+   /**
+    * The larger of {@code own} and {@code parent}'s minimum width, for a screen opened over another fitted screen. Both
+    * then step down to the same scale, so switching between them doesn't change the window's size or the text size.
+    */
+   protected static int minWidthWithParent(Screen parent, int own) {
+      return parent instanceof FittedScreen fitted ? Math.max(own, fitted.minLayoutWidth()) : own;
+   }
+
+   /** The height counterpart of {@link #minWidthWithParent}. */
+   protected static int minHeightWithParent(Screen parent, int own) {
+      return parent instanceof FittedScreen fitted ? Math.max(own, fitted.minLayoutHeight()) : own;
+   }
+
    protected abstract void initLayout();
 
    protected abstract void renderLayout(DrawContext context, int mouseX, int mouseY, float delta);

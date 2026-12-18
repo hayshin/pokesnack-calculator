@@ -16,6 +16,11 @@ import net.minecraft.text.Text;
 public final class BiomeSelectionScreen extends FittedScreen {
    private static final int ROW_HEIGHT = 18;
    private static final int BUTTON_HEIGHT = 16;
+   private static final int WINDOW_PADDING = GuiPanels.WINDOW_PADDING;
+   /** Space between the inset's edge and the rows inside it. */
+   private static final int INSET_MARGIN = 3;
+   private static final int BACK_WIDTH = 56;
+   private static final int BACK_HEIGHT = 18;
    private final Screen parent;
    private final List<String> sourceBiomes;
    private final String selectedBiome;
@@ -35,6 +40,15 @@ public final class BiomeSelectionScreen extends FittedScreen {
    private int searchClearY;
    private static final int SEARCH_CLEAR_SIZE = 14;
    private boolean draggingScrollbar;
+   private int windowX;
+   private int windowY;
+   private int windowWidth;
+   private int windowHeight;
+   private int insetX;
+   private int insetY;
+   private int insetWidth;
+   private int insetHeight;
+   private int bottomRowY;
 
    public BiomeSelectionScreen(Screen parent, List<String> biomes, String selectedBiome, Consumer<String> onSelected) {
       this(parent, "biome", biomes, selectedBiome, BiomeCatalog::friendlyName, onSelected);
@@ -58,22 +72,30 @@ public final class BiomeSelectionScreen extends FittedScreen {
 
    @Override
    protected int minLayoutWidth() {
-      return 220;
+      return minWidthWithParent(this.parent, 220);
    }
 
    @Override
    protected int minLayoutHeight() {
-      return 200;
+      return minHeightWithParent(this.parent, 200);
    }
 
    @Override
    protected void initLayout() {
+      // A narrow window, as tall as the calculator's and with the same top edge: title, search, the list in a dark
+      // inset, then the count and Back along the bottom.
       int widestLabel = this.sourceBiomes.stream().map(this.labeler).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(120);
-      int width = Math.min(this.width - 24, Math.max(180, widestLabel + 22));
-      int x = (this.width - width) / 2;
-      this.boxWidth = width;
-      this.left = x;
-      this.searchField = new TextFieldWidget(this.textRenderer, x, 34, width, 18, Text.literal("Search " + this.noun + "s"));
+      int listWidth = Math.max(180, widestLabel + 22);
+      int footerWidth = this.textRenderer.getWidth(this.footerText(this.sourceBiomes.size()));
+      int needed = Math.max(Math.max(listWidth + 2 * INSET_MARGIN, footerWidth + 6 + BACK_WIDTH), this.textRenderer.getWidth(this.title));
+      int innerWidth = Math.min(GuiPanels.maxWindowWidth(this.width) - 2 * WINDOW_PADDING, needed);
+      this.windowWidth = innerWidth + 2 * WINDOW_PADDING;
+      this.windowHeight = GuiPanels.windowHeight(this.height);
+      this.windowX = (this.width - this.windowWidth) / 2;
+      this.windowY = GuiPanels.windowY(this.height, this.windowHeight);
+      int x = this.windowX + WINDOW_PADDING;
+      int searchY = this.windowY + GuiPanels.CONTENT_OFFSET;
+      this.searchField = new TextFieldWidget(this.textRenderer, x, searchY, innerWidth, 18, Text.literal("Search " + this.noun + "s"));
       this.searchField.setMaxLength(100);
       this.searchField.setPlaceholder(Text.literal("Search " + this.noun + " names..."));
       this.searchField.setChangedListener(item -> {
@@ -81,27 +103,48 @@ public final class BiomeSelectionScreen extends FittedScreen {
          this.rebuildFilter();
       });
       this.addDrawableChild(this.searchField);
-      this.searchClearX = x + width - 14 - 2;
-      this.searchClearY = 36;
-      byte rowsTop = 58;
-      int rowsBottom = Math.max(rowsTop + 18, this.height - 58);
-      this.listTop = rowsTop;
-      this.listBottom = rowsBottom;
-      this.visibleRows = Math.max(1, (rowsBottom - rowsTop) / 18);
+      this.searchClearX = x + innerWidth - 14 - 2;
+      this.searchClearY = searchY + 2;
+      this.bottomRowY = this.windowY + this.windowHeight - WINDOW_PADDING - BACK_HEIGHT;
+      this.insetX = x;
+      this.insetY = searchY + 18 + 4;
+      this.insetWidth = innerWidth;
+      this.insetHeight = this.bottomRowY - 4 - this.insetY;
+      this.left = x + INSET_MARGIN;
+      this.boxWidth = innerWidth - 2 * INSET_MARGIN;
+      this.listTop = this.insetY + INSET_MARGIN;
+      this.listBottom = this.insetY + this.insetHeight - INSET_MARGIN;
+      this.visibleRows = Math.max(1, (this.listBottom - this.listTop + ROW_HEIGHT - BUTTON_HEIGHT) / ROW_HEIGHT);
       this.rowButtons.clear();
 
       for (int i = 0; i < this.visibleRows; i++) {
          int row = i;
          ButtonWidget button = ButtonWidget.builder(Text.empty(), item -> this.selectRow(row))
-            .dimensions(x, rowsTop + i * 18, Math.max(20, width - 7), 16)
+            .dimensions(this.left, this.listTop + i * ROW_HEIGHT, Math.max(20, this.boxWidth - 7), BUTTON_HEIGHT)
             .build();
          this.rowButtons.add(button);
          this.addDrawableChild(button);
       }
 
-      this.addDrawableChild(ButtonWidget.builder(Text.literal("Back"), item -> this.close()).dimensions(this.width / 2 - 40, this.height - 27, 80, 18).build());
+      this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("Back"), item -> this.close())
+            .dimensions(this.windowX + this.windowWidth - WINDOW_PADDING - BACK_WIDTH, this.bottomRowY, BACK_WIDTH, BACK_HEIGHT)
+            .build()
+      );
       this.rebuildFilter();
       this.setInitialFocus(this.searchField);
+   }
+
+   private String footerText(int count) {
+      return count + " " + this.noun + (count == 1 ? "" : "s") + " available";
+   }
+
+   /** The blurred background, then the window panel and the list's inset, under the widgets. */
+   @Override
+   public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+      super.renderBackground(context, mouseX, mouseY, delta);
+      GuiPanels.drawPanel(context, this.windowX, this.windowY, this.windowWidth, this.windowHeight);
+      GuiPanels.drawInset(context, this.insetX, this.insetY, this.insetWidth, this.insetHeight, GuiPanels.DARK_INSET_COLOR);
    }
 
    private void rebuildFilter() {
@@ -198,25 +241,26 @@ public final class BiomeSelectionScreen extends FittedScreen {
    @Override
    protected void renderLayout(DrawContext context, int mouseX, int mouseY, float delta) {
       this.renderWidgets(context, mouseX, mouseY, delta);
-      context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, 16777215);
+      context.drawText(this.textRenderer, this.title, this.windowX + WINDOW_PADDING, this.windowY + GuiPanels.TITLE_OFFSET, GuiPanels.PANEL_TEXT_COLOR, false);
       this.renderSearchClear(context, mouseX, mouseY);
       this.renderScrollbar(context);
       if (this.filtered.isEmpty()) {
          context.drawCenteredTextWithShadow(
             this.textRenderer,
             Text.literal("No matching " + this.noun + "s"),
-            this.width / 2,
+            this.insetX + this.insetWidth / 2,
             this.listTop + Math.max(8, (this.listBottom - this.listTop) / 2 - 4),
             10526880
          );
       }
 
-      context.drawCenteredTextWithShadow(
+      context.drawText(
          this.textRenderer,
-         Text.literal(this.filtered.size() + " " + this.noun + (this.filtered.size() == 1 ? "" : "s") + " available"),
-         this.width / 2,
-         this.height - 42,
-         10526880
+         this.footerText(this.filtered.size()),
+         this.windowX + WINDOW_PADDING,
+         this.bottomRowY + (BACK_HEIGHT - 8) / 2,
+         GuiPanels.PANEL_TEXT_COLOR,
+         false
       );
    }
 
@@ -258,10 +302,10 @@ public final class BiomeSelectionScreen extends FittedScreen {
    }
 
    private void renderScrollbar(DrawContext context) {
-      int barX = this.left + this.boxWidth - 5;
-      context.fill(barX, this.listTop, barX + 4, this.listBottom, 1345664309);
       int maxScrollOffset = this.maxScrollOffset();
       if (maxScrollOffset > 0) {
+         int barX = this.left + this.boxWidth - 5;
+         context.fill(barX, this.listTop, barX + 4, this.listBottom, 1345664309);
          int scrollbarThumbHeight = this.scrollbarThumbHeight();
          int thumbY = this.listTop + (int)Math.round((this.listBottom - this.listTop - scrollbarThumbHeight) * ((double)this.scrollOffset / maxScrollOffset));
          context.fill(barX, thumbY, barX + 4, thumbY + scrollbarThumbHeight, this.draggingScrollbar ? -2039584 : -5592406);

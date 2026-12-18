@@ -1,5 +1,14 @@
 package dev.hayshin.pokesnackcalc.client;
 
+import static dev.hayshin.pokesnackcalc.client.GuiPanels.DARK_INSET_COLOR;
+import static dev.hayshin.pokesnackcalc.client.GuiPanels.PANEL_COLOR;
+import static dev.hayshin.pokesnackcalc.client.GuiPanels.PANEL_TEXT_COLOR;
+import static dev.hayshin.pokesnackcalc.client.GuiPanels.TAB_HEIGHT;
+import static dev.hayshin.pokesnackcalc.client.GuiPanels.WINDOW_MARGIN;
+import static dev.hayshin.pokesnackcalc.client.GuiPanels.WINDOW_PADDING;
+import static dev.hayshin.pokesnackcalc.client.GuiPanels.drawInset;
+import static dev.hayshin.pokesnackcalc.client.GuiPanels.drawPanel;
+
 import dev.hayshin.pokesnackcalc.cache.DiskCacheStore;
 import dev.hayshin.pokesnackcalc.cache.SessionDiagnostics;
 import dev.hayshin.pokesnackcalc.calc.BaitRecipe;
@@ -136,21 +145,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private static final int INPUTS_ROW_MIN_WIDTH = 24 + 3 * 22 - 2 + GROUP_GAP + 80 + 48;
    /** Width of the form arrows at the right end of the Pokémon chip. */
    private static final int FORM_ARROWS_WIDTH = 22;
-   /** Vanilla panel art, 9-sliced to the window's size: the panel is 248×166 in a 256×256 texture with 4px corners. */
-   private static final Identifier PANEL_TEXTURE = Identifier.ofVanilla("textures/gui/demo_background.png");
-   private static final int PANEL_TEXTURE_WIDTH = 248;
-   private static final int PANEL_TEXTURE_HEIGHT = 166;
-   private static final int PANEL_CORNER = 4;
-   /** Space between the panel's border and its controls. */
-   private static final int WINDOW_PADDING = 7;
-   private static final int WINDOW_MAX_WIDTH = 520;
-   private static final int WINDOW_MAX_HEIGHT = 300;
-   /** Margin kept between the window (tabs included) and the screen edge. */
-   private static final int WINDOW_MARGIN = 4;
-   /** How far the Snack/Bait tabs stick out above the window. */
-   private static final int TAB_HEIGHT = 16;
-   private static final int PANEL_COLOR = 0xFFC6C6C6;
-   private static final int PANEL_TEXT_COLOR = 0x404040;
    private static final int CHIP_ICON_SIZE = 16;
    private static final int RESULT_LINE_HEIGHT = 12;
    private static final int SPAWN_TILE_WIDTH = 46;
@@ -218,11 +212,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
    @Override
    protected void initLayout() {
-      // A centered window: as wide as the rows need, growing up to WINDOW_MAX_WIDTH, with the tabs on its top edge.
-      this.windowWidth = Math.max(this.minWindowWidth(), Math.min(WINDOW_MAX_WIDTH, this.width - 2 * WINDOW_MARGIN));
-      this.windowHeight = Math.max(160, Math.min(WINDOW_MAX_HEIGHT, this.height - 2 * WINDOW_MARGIN - TAB_HEIGHT));
+      // A centered window: as wide as the rows need, growing up to GuiPanels.WINDOW_MAX_WIDTH, with the tabs on its top edge.
+      this.windowWidth = Math.max(this.minWindowWidth(), GuiPanels.maxWindowWidth(this.width));
+      this.windowHeight = GuiPanels.windowHeight(this.height);
       this.windowX = (this.width - this.windowWidth) / 2;
-      this.windowY = (this.height - this.windowHeight + TAB_HEIGHT) / 2;
+      this.windowY = GuiPanels.windowY(this.height, this.windowHeight);
       this.uiLeft = this.windowX + WINDOW_PADDING;
       this.uiWidth = this.windowWidth - 2 * WINDOW_PADDING;
       this.uiTop = this.windowY + WINDOW_PADDING;
@@ -3154,7 +3148,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
                context.setShaderColor(0.82F, 0.82F, 0.82F, 1.0F);
             }
 
-            screen.drawPanel(context, x, top, this.getWidth(), joinY - top + 8);
+            drawPanel(context, x, top, this.getWidth(), joinY - top + 8);
             context.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             context.disableScissor();
             if (open) {
@@ -3166,41 +3160,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
             context.drawText(screen.textRenderer, this.getMessage(), textX, top + 5, color, false);
          }
       };
-   }
-
-   /** The vanilla panel (as in the demo screen), 9-sliced: corners stay as they are, edges and middle stretch. */
-   private void drawPanel(DrawContext context, int x, int y, int width, int height) {
-      int c = PANEL_CORNER;
-      int midWidth = width - 2 * c;
-      int midHeight = height - 2 * c;
-      int texMidWidth = PANEL_TEXTURE_WIDTH - 2 * c;
-      int texMidHeight = PANEL_TEXTURE_HEIGHT - 2 * c;
-      int rightU = PANEL_TEXTURE_WIDTH - c;
-      int bottomV = PANEL_TEXTURE_HEIGHT - c;
-      this.panelPiece(context, x, y, c, c, 0, 0, c, c);
-      this.panelPiece(context, x + c, y, midWidth, c, c, 0, texMidWidth, c);
-      this.panelPiece(context, x + width - c, y, c, c, rightU, 0, c, c);
-      this.panelPiece(context, x, y + c, c, midHeight, 0, c, c, texMidHeight);
-      this.panelPiece(context, x + c, y + c, midWidth, midHeight, c, c, texMidWidth, texMidHeight);
-      this.panelPiece(context, x + width - c, y + c, c, midHeight, rightU, c, c, texMidHeight);
-      this.panelPiece(context, x, y + height - c, c, c, 0, bottomV, c, c);
-      this.panelPiece(context, x + c, y + height - c, midWidth, c, c, bottomV, texMidWidth, c);
-      this.panelPiece(context, x + width - c, y + height - c, c, c, rightU, bottomV, c, c);
-   }
-
-   private void panelPiece(DrawContext context, int x, int y, int width, int height, int u, int v, int regionWidth, int regionHeight) {
-      if (width > 0 && height > 0) {
-         context.drawTexture(PANEL_TEXTURE, x, y, width, height, u, v, regionWidth, regionHeight, 256, 256);
-      }
-   }
-
-   /** A sunken box like an inventory slot's: dark top and left edge, white bottom and right edge. */
-   private static void drawInset(DrawContext context, int x, int y, int width, int height, int fillColor) {
-      context.fill(x, y, x + width, y + height, fillColor);
-      context.fill(x, y, x + width - 1, y + 1, 0xFF373737);
-      context.fill(x, y, x + 1, y + height - 1, 0xFF373737);
-      context.fill(x + 1, y + height - 1, x + width, y + height, 0xFFFFFFFF);
-      context.fill(x + width - 1, y + 1, x + width, y + height, 0xFFFFFFFF);
    }
 
    private List<FormSelectionScreen$FormOption> allFormChoices(SpeciesInfo species) {
@@ -3581,8 +3540,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
    @Override
    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
       super.renderBackground(context, mouseX, mouseY, delta);
-      this.drawPanel(context, this.windowX, this.windowY, this.windowWidth, this.windowHeight);
-      drawInset(context, this.resultsX, this.resultsY, this.resultsWidth, this.resultsHeight, 0xFF262626);
+      drawPanel(context, this.windowX, this.windowY, this.windowWidth, this.windowHeight);
+      drawInset(context, this.resultsX, this.resultsY, this.resultsWidth, this.resultsHeight, DARK_INSET_COLOR);
    }
 
    @Override

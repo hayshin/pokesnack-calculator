@@ -45,6 +45,22 @@ public final class SeasoningSelectionScreen extends FittedScreen {
    private int searchClearX;
    private int searchClearY;
    private static final int SEARCH_CLEAR_SIZE = 14;
+   private static final int WINDOW_PADDING = GuiPanels.WINDOW_PADDING;
+   /** Space between the inset's edge and the rows inside it. */
+   private static final int INSET_MARGIN = 3;
+   /** Extra space left of the icons, so the gold "current seasoning" arrow stays inside the inset. */
+   private static final int MARKER_SPACE = 8;
+   private static final int BACK_WIDTH = 56;
+   private static final int BACK_HEIGHT = 18;
+   private int windowX;
+   private int windowY;
+   private int windowWidth;
+   private int windowHeight;
+   private int insetX;
+   private int insetY;
+   private int insetWidth;
+   private int insetHeight;
+   private int bottomRowY;
 
    public SeasoningSelectionScreen(Screen parent, Seasoning seasoning, Consumer<Seasoning> onSelected) {
       super(Text.literal("Select seasoning"));
@@ -75,21 +91,43 @@ public final class SeasoningSelectionScreen extends FittedScreen {
 
    @Override
    protected int minLayoutWidth() {
-      return 250;
+      return minWidthWithParent(this.parent, 250);
    }
 
    @Override
    protected int minLayoutHeight() {
-      return 220;
+      return minHeightWithParent(this.parent, 220);
    }
 
    @Override
    protected void initLayout() {
+      // A narrow window, as tall as the calculator's and with the same top edge: title, search, group tabs, the list
+      // in a dark inset, then the count and Back along the bottom.
+      Seasoning.PickerGroup[] groups = Seasoning.PickerGroup.values();
+      int tabGap = 3;
+      int[] tabWidths = new int[groups.length];
+      int tabsWidth = tabGap * (groups.length - 1);
+
+      for (int i = 0; i < groups.length; i++) {
+         tabWidths[i] = this.textRenderer.getWidth("• " + tabLabel(groups[i])) + 8;
+         tabsWidth += tabWidths[i];
+      }
+
       int widestName = Arrays.stream(Seasoning.values()).map(item -> item.displayName).mapToInt(text -> this.textRenderer.getWidth(text)).max().orElse(160);
-      this.rowButtonWidth = Math.min(this.width - 76, Math.max(190, widestName + 22));
-      this.boxWidth = Math.min(this.width - 20, this.rowButtonWidth + 16 + 18);
-      this.left = (this.width - this.boxWidth) / 2;
-      this.searchField = new TextFieldWidget(this.textRenderer, this.left, 32, this.boxWidth, 18, Text.literal("Search seasonings"));
+      int listWidth = MARKER_SPACE + Math.max(190, widestName + 22) + ICON_BOX + 4 + 14;
+      int total = Seasoning.values().length;
+      int footerWidth = this.textRenderer.getWidth(this.footerText(total, "Nature", total));
+      int needed = Math.max(
+         Math.max(listWidth + 2 * INSET_MARGIN, tabsWidth), Math.max(footerWidth + 6 + BACK_WIDTH, this.textRenderer.getWidth(this.title))
+      );
+      int innerWidth = Math.min(GuiPanels.maxWindowWidth(this.width) - 2 * WINDOW_PADDING, needed);
+      this.windowWidth = innerWidth + 2 * WINDOW_PADDING;
+      this.windowHeight = GuiPanels.windowHeight(this.height);
+      this.windowX = (this.width - this.windowWidth) / 2;
+      this.windowY = GuiPanels.windowY(this.height, this.windowHeight);
+      int x = this.windowX + WINDOW_PADDING;
+      int searchY = this.windowY + GuiPanels.CONTENT_OFFSET;
+      this.searchField = new TextFieldWidget(this.textRenderer, x, searchY, innerWidth, 18, Text.literal("Search seasonings"));
       this.searchField.setMaxLength(100);
       this.searchField.setPlaceholder(Text.literal("Search berry or effect..."));
       this.searchField.setChangedListener(item -> {
@@ -97,41 +135,73 @@ public final class SeasoningSelectionScreen extends FittedScreen {
          this.rebuildFilter();
       });
       this.addDrawableChild(this.searchField);
-      this.searchClearX = this.left + this.boxWidth - 14 - 2;
-      this.searchClearY = 34;
-      Seasoning.PickerGroup[] groups = Seasoning.PickerGroup.values();
-      byte gap = 3;
-      int tabWidth = Math.max(44, (this.boxWidth - gap * (groups.length - 1)) / groups.length);
+      this.searchClearX = x + innerWidth - SEARCH_CLEAR_SIZE - 2;
+      this.searchClearY = searchY + 2;
+      // Each tab fits its label; spare width is shared out evenly, or on a cramped screen all tabs get equal widths.
+      int tabsY = searchY + 22;
+      int spare = innerWidth - tabsWidth;
+      int tabX = x;
       this.tabButtons.clear();
 
       for (int i = 0; i < groups.length; i++) {
          Seasoning.PickerGroup pickerGroup = groups[i];
-         int tabX = this.left + i * (tabWidth + gap);
+         int tabWidth;
+         if (spare >= 0) {
+            tabWidth = tabWidths[i] + spare / groups.length + (i < spare % groups.length ? 1 : 0);
+         } else {
+            tabWidth = (innerWidth - tabGap * (groups.length - 1)) / groups.length;
+         }
+
          ButtonWidget tab = this.addDrawableChild(ButtonWidget.builder(Text.literal(tabLabel(pickerGroup)), item -> {
             lastGroup = pickerGroup;
             this.scrollOffset = 0;
             this.rebuildFilter();
-         }).dimensions(tabX, 56, tabWidth, 17).build());
+         }).dimensions(tabX, tabsY, tabWidth, 17).build());
          this.tabButtons.add(tab);
+         tabX += tabWidth + tabGap;
       }
 
-      this.listTop = 79;
-      this.listBottom = Math.max(this.listTop + 18, this.height - 56);
-      this.visibleRows = Math.max(1, (this.listBottom - this.listTop) / 18);
+      this.bottomRowY = this.windowY + this.windowHeight - WINDOW_PADDING - BACK_HEIGHT;
+      this.insetX = x;
+      this.insetY = tabsY + 17 + 4;
+      this.insetWidth = innerWidth;
+      this.insetHeight = this.bottomRowY - 4 - this.insetY;
+      this.left = x + INSET_MARGIN + MARKER_SPACE;
+      this.boxWidth = innerWidth - 2 * INSET_MARGIN - MARKER_SPACE;
+      this.rowButtonWidth = Math.max(40, this.boxWidth - ICON_BOX - 4 - 14);
+      this.listTop = this.insetY + INSET_MARGIN;
+      this.listBottom = this.insetY + this.insetHeight - INSET_MARGIN;
+      this.visibleRows = Math.max(1, (this.listBottom - this.listTop + ROW_HEIGHT - BUTTON_HEIGHT) / ROW_HEIGHT);
       this.rowButtons.clear();
 
       for (int i = 0; i < this.visibleRows; i++) {
          int row = i;
          ButtonWidget button = ButtonWidget.builder(Text.empty(), item -> this.selectRow(row))
-            .dimensions(this.left + 16 + 4, this.listTop + i * 18, this.rowButtonWidth, 16)
+            .dimensions(this.left + ICON_BOX + 4, this.listTop + i * ROW_HEIGHT, this.rowButtonWidth, BUTTON_HEIGHT)
             .build();
          this.rowButtons.add(button);
          this.addDrawableChild(button);
       }
 
-      this.addDrawableChild(ButtonWidget.builder(Text.literal("Back"), item -> this.close()).dimensions(this.width / 2 - 40, this.height - 25, 80, 17).build());
+      this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("Back"), item -> this.close())
+            .dimensions(this.windowX + this.windowWidth - WINDOW_PADDING - BACK_WIDTH, this.bottomRowY, BACK_WIDTH, BACK_HEIGHT)
+            .build()
+      );
       this.rebuildFilter();
       this.setInitialFocus(this.searchField);
+   }
+
+   private String footerText(int count, String groupLabel, int excludedCount) {
+      return count + " seasoning" + (count == 1 ? "" : "s") + " • " + groupLabel + (this.exclusionMode() ? " • " + excludedCount + " excluded" : "");
+   }
+
+   /** The blurred background, then the window panel and the list's inset, under the widgets. */
+   @Override
+   public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+      super.renderBackground(context, mouseX, mouseY, delta);
+      GuiPanels.drawPanel(context, this.windowX, this.windowY, this.windowWidth, this.windowHeight);
+      GuiPanels.drawInset(context, this.insetX, this.insetY, this.insetWidth, this.insetHeight, GuiPanels.DARK_INSET_COLOR);
    }
 
    private static String tabLabel(Seasoning.PickerGroup pickerGroup) {
@@ -287,7 +357,7 @@ public final class SeasoningSelectionScreen extends FittedScreen {
    @Override
    protected void renderLayout(DrawContext context, int mouseX, int mouseY, float delta) {
       this.renderWidgets(context, mouseX, mouseY, delta);
-      context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, 16777215);
+      context.drawText(this.textRenderer, this.title, this.windowX + WINDOW_PADDING, this.windowY + GuiPanels.TITLE_OFFSET, GuiPanels.PANEL_TEXT_COLOR, false);
       this.renderSearchClear(context, mouseX, mouseY);
       this.renderRowIcons(context);
       this.renderScrollbar(context);
@@ -295,15 +365,14 @@ public final class SeasoningSelectionScreen extends FittedScreen {
          context.drawCenteredTextWithShadow(
             this.textRenderer,
             Text.literal("No matching seasonings"),
-            this.width / 2,
+            this.insetX + this.insetWidth / 2,
             this.listTop + Math.max(8, (this.listBottom - this.listTop) / 2 - 4),
             10526880
          );
       }
 
-      String footer = this.filtered.size() + " seasoning" + (this.filtered.size() == 1 ? "" : "s") + " • " + tabLabel(lastGroup)
-         + (this.exclusionMode() ? " • " + this.excluded.size() + " excluded" : "");
-      context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(footer), this.width / 2, this.height - 42, 10526880);
+      String footer = this.footerText(this.filtered.size(), tabLabel(lastGroup), this.exclusionMode() ? this.excluded.size() : 0);
+      context.drawText(this.textRenderer, footer, this.windowX + WINDOW_PADDING, this.bottomRowY + (BACK_HEIGHT - 8) / 2, GuiPanels.PANEL_TEXT_COLOR, false);
       SeasoningUiHelper.afterPickerRender(this, context, mouseX, mouseY);
    }
 

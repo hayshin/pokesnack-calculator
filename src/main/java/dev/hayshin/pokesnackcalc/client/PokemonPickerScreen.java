@@ -22,14 +22,18 @@ import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
-/** Full-screen Pokémon browser: search, sort, filters, favorites and the icon grid. */
+/** Pokémon browser in a window the calculator's size: search, sort, filters, favorites and the icon grid. */
 public final class PokemonPickerScreen extends FittedScreen {
    private static final int CELL_SIZE = 48;
    private static final int CELL_GAP = 2;
    private static final int ICON_PADDING = 2;
    private static final int LABEL_HEIGHT = 10;
    private static final int REGION_HEADER_HEIGHT = 20;
-   private static final int MAX_GRID_WIDTH = 900;
+   private static final int WINDOW_PADDING = GuiPanels.WINDOW_PADDING;
+   /** Space between the grid inset's edge and the cells inside it. */
+   private static final int INSET_MARGIN = 3;
+   private static final int BACK_WIDTH = 56;
+   private static final int BACK_HEIGHT = 18;
    private final Screen parent;
    private final SpeciesInfo selected;
    private final MinimapSpriteResolver.SpriteRef selectedSprite;
@@ -52,6 +56,14 @@ public final class PokemonPickerScreen extends FittedScreen {
    private List<SpeciesInfo> filtered = List.of();
    private List<LayoutRow> layoutRows = List.of();
    private final List<RenderedCell> renderedCells = new ArrayList<>();
+   private int windowX;
+   private int windowY;
+   private int windowWidth;
+   private int windowHeight;
+   private int insetX;
+   private int insetY;
+   private int insetWidth;
+   private int insetHeight;
    private int gridX;
    private int gridTop;
    private int gridBottom;
@@ -101,12 +113,13 @@ public final class PokemonPickerScreen extends FittedScreen {
 
    @Override
    protected int minLayoutWidth() {
-      return 260;
+      // The toolbar at its narrowest (80-wide search, sort, four toggles), inside the window's padding and margin.
+      return minWidthWithParent(this.parent, 80 + 68 + 4 * 20 + 5 * 4 + 2 * WINDOW_PADDING + 2 * GuiPanels.WINDOW_MARGIN);
    }
 
    @Override
    protected int minLayoutHeight() {
-      return 200;
+      return minHeightWithParent(this.parent, 200);
    }
 
    @Override
@@ -115,20 +128,31 @@ public final class PokemonPickerScreen extends FittedScreen {
          this.searchText = this.searchField.getText();
       }
 
-      int boxWidth = Math.min(MAX_GRID_WIDTH, this.width - 16);
-      int left = (this.width - boxWidth) / 2;
+      // The calculator's window: same width, height and top edge, so switching screens does not move it. Title, then
+      // the toolbar, then the grid in a dark inset, then Back at the bottom right.
+      this.windowWidth = GuiPanels.maxWindowWidth(this.width);
+      this.windowHeight = GuiPanels.windowHeight(this.height);
+      this.windowX = (this.width - this.windowWidth) / 2;
+      this.windowY = GuiPanels.windowY(this.height, this.windowHeight);
+      int contentX = this.windowX + WINDOW_PADDING;
+      int innerWidth = this.windowWidth - 2 * WINDOW_PADDING;
+      int toolbarY = this.windowY + GuiPanels.CONTENT_OFFSET;
+      int bottomRowY = this.windowY + this.windowHeight - WINDOW_PADDING - BACK_HEIGHT;
+      this.insetX = contentX;
+      this.insetY = toolbarY + 20 + 4;
+      this.insetWidth = innerWidth;
+      this.insetHeight = bottomRowY - 4 - this.insetY;
+      int boxWidth = innerWidth - 2 * INSET_MARGIN;
       int scrollbarSpace = 7;
       int usableGridWidth = Math.max(CELL_SIZE, boxWidth - scrollbarSpace);
       this.columns = Math.max(1, (usableGridWidth + CELL_GAP) / (CELL_SIZE + CELL_GAP));
       this.gridWidth = this.columns * (CELL_SIZE + CELL_GAP) - CELL_GAP;
-      this.gridX = left + (boxWidth - this.gridWidth - scrollbarSpace) / 2;
-      int toolbarY = 22;
+      this.gridX = contentX + INSET_MARGIN + (boxWidth - this.gridWidth - scrollbarSpace) / 2;
       byte sortWidth = 68;
       byte toggleWidth = 20;
       byte gap = 4;
-      int toolbarWidth = this.gridWidth + scrollbarSpace;
-      int searchWidth = Math.max(80, toolbarWidth - sortWidth - toggleWidth * 4 - gap * 5);
-      this.searchField = new TextFieldWidget(this.textRenderer, this.gridX, toolbarY, searchWidth, 20, Text.literal("Search Pokémon"));
+      int searchWidth = Math.max(80, innerWidth - sortWidth - toggleWidth * 4 - gap * 5);
+      this.searchField = new TextFieldWidget(this.textRenderer, contentX, toolbarY, searchWidth, 20, Text.literal("Search Pokémon"));
       this.searchField.setMaxLength(100);
       this.searchField.setPlaceholder(Text.literal("Search Pokémon..."));
       this.searchField.setText(this.searchText);
@@ -139,9 +163,9 @@ public final class PokemonPickerScreen extends FittedScreen {
       });
       this.addDrawableChild(this.searchField);
       this.searchClearSize = 16;
-      this.searchClearX = this.gridX + searchWidth - this.searchClearSize - 2;
+      this.searchClearX = contentX + searchWidth - this.searchClearSize - 2;
       this.searchClearY = toolbarY + 2;
-      int sortX = this.gridX + searchWidth + gap;
+      int sortX = contentX + searchWidth + gap;
       this.sortButton = this.addDrawableChild(
          ButtonWidget.builder(Text.empty(), button -> this.sortMenuOpen = !this.sortMenuOpen).dimensions(sortX, toolbarY, sortWidth, 20).build()
       );
@@ -170,11 +194,23 @@ public final class PokemonPickerScreen extends FittedScreen {
          this.resetScroll();
          this.rebuildFilter();
       }).dimensions(favoritesX, toolbarY, toggleWidth, 20).build());
-      this.gridTop = toolbarY + 26;
-      this.gridBottom = Math.max(this.gridTop + CELL_SIZE, this.height - 34);
-      this.addDrawableChild(ButtonWidget.builder(Text.literal("Back"), button -> this.close()).dimensions(this.width / 2 - 50, this.height - 27, 100, 20).build());
+      this.gridTop = this.insetY + INSET_MARGIN;
+      this.gridBottom = Math.max(this.gridTop + CELL_SIZE, this.insetY + this.insetHeight - INSET_MARGIN);
+      this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("Back"), button -> this.close())
+            .dimensions(this.windowX + this.windowWidth - WINDOW_PADDING - BACK_WIDTH, bottomRowY, BACK_WIDTH, BACK_HEIGHT)
+            .build()
+      );
       this.rebuildFilter();
       this.setInitialFocus(this.searchField);
+   }
+
+   /** The blurred background, then the window panel and the grid's inset, under the widgets. */
+   @Override
+   public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+      super.renderBackground(context, mouseX, mouseY, delta);
+      GuiPanels.drawPanel(context, this.windowX, this.windowY, this.windowWidth, this.windowHeight);
+      GuiPanels.drawInset(context, this.insetX, this.insetY, this.insetWidth, this.insetHeight, GuiPanels.DARK_INSET_COLOR);
    }
 
    private void savePreferences() {
@@ -557,9 +593,8 @@ public final class PokemonPickerScreen extends FittedScreen {
    @Override
    protected void renderLayout(DrawContext context, int mouseX, int mouseY, float delta) {
       this.animateScroll();
-      context.fill(this.gridX - 4, this.gridTop - 30, this.gridX + this.gridWidth + 10, this.gridBottom + 4, 1478694198);
       this.renderWidgets(context, mouseX, mouseY, delta);
-      context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 16777215);
+      context.drawText(this.textRenderer, this.title, this.windowX + WINDOW_PADDING, this.windowY + GuiPanels.TITLE_OFFSET, GuiPanels.PANEL_TEXT_COLOR, false);
       if (this.sortButton != null) {
          this.sortButton.setMessage(Text.literal(this.sortMode.label + " ▾"));
       }
@@ -590,9 +625,7 @@ public final class PokemonPickerScreen extends FittedScreen {
       this.renderedCells.clear();
       RenderedCell hovered = null;
       int rowY = this.gridTop - (int)Math.round(this.scrollPixels);
-      context.enableScissor(
-         this.toWindowFloor(this.gridX), this.toWindowFloor(this.gridTop), this.toWindowCeil(this.gridX + this.gridWidth), this.toWindowCeil(this.gridBottom)
-      );
+      this.enableLayoutScissor(context, this.gridX, this.gridTop, this.gridX + this.gridWidth, this.gridBottom);
 
       try {
          for (LayoutRow row : this.layoutRows) {
@@ -737,7 +770,7 @@ public final class PokemonPickerScreen extends FittedScreen {
 
    private void renderToggleHighlights(DrawContext context) {
       if (this.namesShown) {
-         drawButtonBorder(context, this.namesButton, -171);
+         drawButtonBorder(context, this.namesButton, 0xFFE0B000);
       }
 
       if (this.formsOnly) {
