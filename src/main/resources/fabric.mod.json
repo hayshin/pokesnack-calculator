@@ -29,6 +29,8 @@
     "Arseeus2 (original CobbleSnack)"
   ],
   "contact": {
-    "sources": "https://git.hayshin.dev/hayshin/pokesnack-calculator"
+    "homepage": "https://github.com/hayshin/pokesnack-calculator",
+    "sources": "https://github.com/hayshin/pokesnack-calculator",
+    "issues": "https://github.com/hayshin/pokesnack-calculator/issues"
   }
 }

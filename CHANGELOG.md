@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
+First release of PokeSnack Calculator, a fork of CobbleSnack 1.0.5.
+
+- Renamed the mod to PokeSnack Calculator Cobblemon (mod id `pokesnack_calculator`). On first launch it copies your CobbleSnack settings and favourites.
+- Snacks are ranked with Cobblemon's own snack and spawn mechanics: spawn buckets, bite time, shiny rerolls and weight multipliers, by expected target spawns per hour. Ingredients and their effects are read from the installed data instead of a fixed table.
+- Weight multipliers apply the way Cobblemon applies them, including biome-gated, time-of-day, Lure-level and rod-type multipliers. Night-only multipliers no longer apply all day.
+- Competitors that need special nearby blocks or a specific structure or dimension only count where they can actually spawn.
+- Simulate here: simulates a snack at the block you're looking at, lists what can spawn there, and names nearby mobs that block spawn spots.
 - Added a Poké Bait tab for fishing next to the PokéSnack tab. It finds the best bait, biome and odds per bite, and Simulate bait lists the likely bites for the chosen ingredients. Each tab keeps its own results, ingredients and biome.
 - Calculating a snack for a Pokémon that can only be fished switches to the Poké Bait tab. Pokémon that can also be fished point to it.
 - The bait search compares cooked Poké Bait with a single raw item on the rod and says when cooking isn't worth it.
@@ -14,6 +21,9 @@
 - Removed the calculator button from Tom's Storage terminals. Press the calculator key (K by default) while a terminal is open instead.
 
 ## 1.0.5
+
+Releases 1.0.5 and earlier are CobbleSnack by Arseeus2.
+
 
 - Anchored the CobbleSnack launcher to the right side of the Campfire Pot and supported Tom's Storage terminals.
 - Kept the launcher visible and correctly positioned when a Tom's Storage terminal changes size.
