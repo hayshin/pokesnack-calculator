@@ -43,9 +43,7 @@ public final class PokeSnackCalcClient implements ClientModInitializer {
          while (openCalculatorKey.wasPressed()) {
             if (client.world != null) {
                if (client.currentScreen instanceof SnackCalculatorScreen snackScreen) {
-                  if (!snackScreen.isTypingInSearch()) {
-                     snackScreen.close();
-                  }
+                  snackScreen.close();
                } else if (client.currentScreen == null) {
                   client.setScreen(new SnackCalculatorScreen(null));
                }

@@ -48,14 +48,17 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.block.Block;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
@@ -87,7 +90,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private String selectedSpawnForm;
    private String selectedBiomeId;
    private List<String> availableBiomes = List.of();
-   private ButtonWidget pokemonButton;
    private ButtonWidget calculateButton;
    private ButtonWidget biomeButton;
    private ButtonWidget currentBiomeButton;
@@ -101,10 +103,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private ButtonWidget shinyChanceButton;
    private ButtonWidget giveSnackButton;
    private ButtonWidget copyItemButton;
-   private ButtonWidget giveMinusButton;
-   private TextFieldWidget giveAmountField;
-   private ButtonWidget givePlusButton;
-   private final List<ButtonWidget> givePresetButtons = new ArrayList<>();
    private ButtonWidget simulateButton;
    private ButtonWidget simulateHereButton;
    private ButtonWidget structureButton;
@@ -116,7 +114,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private List<Object> snackPreviewSignature = List.of();
    private int snackPreviewX;
    private int snackPreviewY;
-   private int biomeHeaderX;
    private final Seasoning[] selected = new Seasoning[]{Seasoning.NONE, Seasoning.NONE, Seasoning.NONE};
    private final List<ButtonWidget> seasoningButtons = new ArrayList<>();
    private List<String> outputLines = List.of();
@@ -134,7 +131,15 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private boolean calculating;
    private boolean restoredRememberedState;
    private int giveAmount = 1;
-   private static final int ROW_STEP = 28;
+   private static final int ROW_HEIGHT = 24;
+   private static final int GROUP_GAP = 8;
+   /** Seasoning clear button and slots, a usable biome button, current biome and structure. */
+   private static final int INPUTS_ROW_MIN_WIDTH = 24 + 3 * 22 - 2 + GROUP_GAP + 80 + 48;
+   /** Width of the form arrows at the right end of the Pokémon chip. */
+   private static final int FORM_ARROWS_WIDTH = 22;
+   private static final Identifier TAB_TEXTURE = Identifier.ofVanilla("widget/button");
+   private static final Identifier TAB_TEXTURE_SELECTED = Identifier.ofVanilla("widget/button_highlighted");
+   private static final Identifier TAB_TEXTURE_DISABLED = Identifier.ofVanilla("widget/button_disabled");
    private static final int CHIP_ICON_SIZE = 16;
    private static final int RESULT_LINE_HEIGHT = 12;
    private static final int SPAWN_TILE_WIDTH = 46;
@@ -148,11 +153,12 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private int uiLeft;
    private int uiTop;
    private int uiWidth;
-   private int seasoningTop;
-   private int leftPanelWidth;
-   private int rightPanelX;
-   private int rightPanelWidth;
    private int inputPanelBottom;
+   private int biomeX;
+   private int biomeWidth;
+   private SpeciesInfo formChoicesSpecies;
+   private DataIndex formChoicesIndex;
+   private List<FormSelectionScreen$FormOption> formChoices = List.of();
    private int resultsX;
    private int resultsY;
    private int resultsWidth;
@@ -174,35 +180,21 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
    @Override
    protected int minLayoutWidth() {
-      return 16 + this.pokemonColumnMinWidth() + 12 + this.rightPanelMinWidth();
+      return 16 + this.leftColumnMinWidth() + GROUP_GAP + INPUTS_ROW_MIN_WIDTH;
    }
 
    @Override
    protected int minLayoutHeight() {
-      return 300;
+      return 260;
    }
 
    private int calculateButtonMinWidth() {
       return Math.max(112, Math.max(this.textRenderer.getWidth(SNACK_CALCULATE_LABEL), this.textRenderer.getWidth(BAIT_CALCULATE_LABEL)) + 14);
    }
 
-   private int simulateButtonWidth() {
-      return Math.max(this.textRenderer.getWidth("Simulate snack"), this.textRenderer.getWidth("Simulate bait")) + 14;
-   }
-
-   private int simulateHereButtonWidth() {
-      return this.textRenderer.getWidth("Simulate here") + 14;
-   }
-
-   /** Calculate plus its four 20-wide toggles, or the simulate row, whichever is wider. */
-   private int pokemonColumnMinWidth() {
-      int calculateRow = this.calculateButtonMinWidth() + 4 * 24;
-      int simulateRow = this.simulateButtonWidth() + 4 + this.simulateHereButtonWidth() + 4 + 70;
-      return Math.max(calculateRow, simulateRow);
-   }
-
-   private int rightPanelMinWidth() {
-      return 30 + Math.min(140, Math.max(72, this.longestSeasoningButtonWidth())) + 10 + 120;
+   /** Calculate plus its four 20-wide toggles; the Pokémon chip above it gets the same width. */
+   private int leftColumnMinWidth() {
+      return this.calculateButtonMinWidth() + 4 * 24;
    }
 
    @Override
@@ -210,13 +202,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
       this.uiLeft = 8;
       this.uiWidth = Math.max(280, this.width - 16);
       this.uiTop = 20;
-      this.seasoningTop = this.uiTop + 14;
+      int right = this.uiLeft + this.uiWidth;
       boolean fromTomTerminal = TomStorageBridge.isTomTerminalScreen(this.parent);
-      int pokemonMin = this.pokemonColumnMinWidth();
-      int spare = Math.max(0, this.uiWidth - 12 - pokemonMin - this.rightPanelMinWidth());
-      this.leftPanelWidth = pokemonMin + Math.min(spare / 3, 120);
-      this.rightPanelX = this.uiLeft + this.leftPanelWidth + 12;
-      this.rightPanelWidth = Math.max(1, this.uiLeft + this.uiWidth - this.rightPanelX);
+      int spare = Math.max(0, this.uiWidth - GROUP_GAP - this.leftColumnMinWidth() - INPUTS_ROW_MIN_WIDTH);
+      int leftWidth = this.leftColumnMinWidth() + Math.min(spare / 3, 80);
+      int columnX = this.uiLeft + leftWidth + GROUP_GAP;
       if (this.outputLines.isEmpty()) {
          this.statusLine = PerformanceWarmup.species().size() + " Pokémon detected";
          this.outputLines = List.of(this.tabHint());
@@ -225,179 +215,108 @@ public final class SnackCalculatorScreen extends FittedScreen {
       // Tabs in the title row.
       int tabWidth = Math.max(this.textRenderer.getWidth(SNACK_TAB_LABEL), this.textRenderer.getWidth(BAIT_TAB_LABEL)) + 24;
       int tabsX = this.width / 2 - tabWidth - 2;
-      this.snackTabButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal(SNACK_TAB_LABEL), item -> this.switchTab(false)).dimensions(tabsX, 1, tabWidth, 16).build()
-      );
-      this.baitTabButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal(BAIT_TAB_LABEL), item -> this.switchTab(true)).dimensions(tabsX + tabWidth + 4, 1, tabWidth, 16).build()
-      );
+      this.snackTabButton = this.addDrawableChild(this.tabButton(SNACK_TAB_LABEL, false, tabsX, tabWidth));
+      this.baitTabButton = this.addDrawableChild(this.tabButton(BAIT_TAB_LABEL, true, tabsX + tabWidth + 4, tabWidth));
 
-      // Pokémon column: one row per seasoning row, so both columns line up.
-      int pokemonRowY = this.seasoningTop;
+      // Row 1: Pokémon chip (form arrows inside it), seasoning slots, biome.
+      int rowY = this.uiTop;
       this.deselectPokemonButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("×"), item -> this.deselectPokemon()).dimensions(this.uiLeft, pokemonRowY, 20, 20).build()
+         ButtonWidget.builder(Text.literal("×"), item -> this.deselectPokemon()).dimensions(this.uiLeft, rowY, 20, 20).build()
       );
       this.deselectPokemonButton.active = this.selectedPokemon != null;
       this.choosePokemonButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.openPokemonPicker()).dimensions(this.uiLeft + 24, pokemonRowY, this.leftPanelWidth - 24, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.openPokemonPicker()).dimensions(this.uiLeft + 24, rowY, leftWidth - 24, 20).build()
       );
-      this.pokemonButton = this.addDrawableChild(
-         ButtonWidget.builder(this.formButtonText(), item -> this.openSelectedFormPicker())
-            .dimensions(this.uiLeft, pokemonRowY + ROW_STEP, this.leftPanelWidth, 20)
-            .build()
-      );
-      this.pokemonButton.active = this.selectedPokemon != null && this.allFormChoices(this.selectedPokemon).size() > 1;
-      int calculateY = pokemonRowY + ROW_STEP * 2;
-      int calculateWidth = this.leftPanelWidth - 4 * 24;
-      this.calculateButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal(this.calculateLabel()), item -> this.calculateForTab())
-            .dimensions(this.uiLeft, calculateY, calculateWidth, 20)
-            .build()
-      );
-      this.calculateButton.active = !this.calculating;
-      int ownedX = this.uiLeft + calculateWidth + 4;
-      this.ownedOnlyButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleOnlyOwnedIngredients()).dimensions(ownedX, calculateY, 20, 20).build()
-      );
-      int habitatX = ownedX + 24;
-      this.habitatButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.togglePracticalHabitats()).dimensions(habitatX, calculateY, 20, 20).build()
-      );
-      int exclusionsX = habitatX + 24;
-      this.exclusionsButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.openIngredientExclusions()).dimensions(exclusionsX, calculateY, 20, 20).build()
-      );
-      int shinyX = exclusionsX + 24;
-      this.shinyChanceButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleMaximizeShinyChance()).dimensions(shinyX, calculateY, 20, 20).build()
-      );
-
-      // Seasonings and biome.
-      int seasoningLabelWidth = this.longestSeasoningButtonWidth();
-      int seasoningButtonWidth = Math.max(72, Math.min(seasoningLabelWidth, this.rightPanelWidth - 30 - 10 - 120));
+      this.clearInputsButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("×"), item -> {
+         TomStorageBridge.clearInputs(this);
+         this.refreshButtonLabels();
+      }).dimensions(columnX, rowY, 20, 20).build());
       this.seasoningButtons.clear();
-
       for (int i = 0; i < 3; i++) {
          int slot = i;
-         ButtonWidget button = ButtonWidget.builder(Text.literal(shortName(this.selected[i])), item -> this.openSeasoningPicker(slot))
-            .dimensions(this.rightPanelX + 30, this.seasoningTop + i * ROW_STEP, seasoningButtonWidth, 20)
+         ButtonWidget button = ButtonWidget.builder(Text.empty(), item -> this.openSeasoningPicker(slot))
+            .dimensions(columnX + 24 + i * 22, rowY, 20, 20)
             .build();
          this.seasoningButtons.add(button);
          this.addDrawableChild(button);
       }
 
-      int biomeX = this.rightPanelX + 30 + seasoningButtonWidth + 10;
-      int biomeWidth = Math.max(44, this.rightPanelX + this.rightPanelWidth - biomeX);
-      this.biomeHeaderX = biomeX + 4;
+      this.biomeX = columnX + 24 + 3 * 22 - 2 + GROUP_GAP;
+      this.biomeWidth = Math.max(60, right - 48 - this.biomeX);
       this.biomeButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal(this.biomeButtonText()), item -> this.openBiomePicker()).dimensions(biomeX, this.seasoningTop, biomeWidth, 20).build()
+         ButtonWidget.builder(Text.literal(this.biomeButtonText()), item -> this.openBiomePicker()).dimensions(this.biomeX, rowY, this.biomeWidth, 20).build()
       );
       this.currentBiomeButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Current biome"), item -> this.useCurrentBiome())
-            .dimensions(biomeX, this.seasoningTop + ROW_STEP, Math.max(20, biomeWidth - 26), 20)
-            .build()
+         ButtonWidget.builder(Text.empty(), item -> this.useCurrentBiome()).dimensions(this.biomeX + this.biomeWidth + 4, rowY, 20, 20).build()
       );
-      this.clearInputsButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("×"), item -> {
-         TomStorageBridge.clearInputs(this);
-         this.refreshButtonLabels();
-      }).dimensions(biomeX + biomeWidth - 22, this.seasoningTop + ROW_STEP, 22, 20).build());
-
-      // Action bar: simulate under the Pokémon column, give under the seasonings.
-      int actionY = this.seasoningTop + ROW_STEP * 3 + 6;
-      int simulateWidth = this.simulateButtonWidth();
-      this.simulateButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal(this.baitTab ? "Simulate bait" : "Simulate snack"), item -> this.simulateForTab())
-            .dimensions(this.uiLeft, actionY, simulateWidth, 20)
-            .build()
-      );
-      int simulateHereX = this.uiLeft + simulateWidth + 4;
-      int simulateHereWidth = this.simulateHereButtonWidth();
-      this.simulateHereButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Simulate here"), item -> this.simulateHere()).dimensions(simulateHereX, actionY, simulateHereWidth, 20).build()
-      );
-      int structureX = simulateHereX + simulateHereWidth + 4;
       this.structureButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.openStructurePicker())
-            .dimensions(structureX, actionY, Math.max(40, this.uiLeft + this.leftPanelWidth - structureX), 20)
+         ButtonWidget.builder(Text.empty(), item -> this.openStructurePicker()).dimensions(this.biomeX + this.biomeWidth + 28, rowY, 20, 20).build()
+      );
+
+      // Row 2: calculate and its toggles, simulate, then the give group on the right.
+      int actionY = rowY + ROW_HEIGHT;
+      int calculateWidth = leftWidth - 4 * 24;
+      this.calculateButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal(this.calculateLabel()), item -> this.calculateForTab())
+            .dimensions(this.uiLeft, actionY, calculateWidth, 20)
             .build()
       );
-      int rightEdge = this.rightPanelX + this.rightPanelWidth;
-      this.snackPreviewX = this.rightPanelX + 6;
-      this.snackPreviewY = actionY;
-      int giveX = this.snackPreviewX + 24;
-      int giveWidth = this.textRenderer.getWidth("Give") + 12;
+      this.calculateButton.active = !this.calculating;
+      int ownedX = this.uiLeft + calculateWidth + 4;
+      this.ownedOnlyButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.toggleOnlyOwnedIngredients()).dimensions(ownedX, actionY, 20, 20).build()
+      );
+      this.habitatButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.togglePracticalHabitats()).dimensions(ownedX + 24, actionY, 20, 20).build()
+      );
+      this.exclusionsButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.openIngredientExclusions()).dimensions(ownedX + 48, actionY, 20, 20).build()
+      );
+      this.shinyChanceButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.empty(), item -> this.toggleMaximizeShinyChance()).dimensions(ownedX + 72, actionY, 20, 20).build()
+      );
+      int simulateWidth = this.textRenderer.getWidth("Simulate") + 14;
+      this.simulateButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("Simulate"), item -> this.simulateForTab()).dimensions(columnX, actionY, simulateWidth, 20).build()
+      );
+      int simulateHereX = columnX + simulateWidth + 4;
+      int simulateHereWidth = this.textRenderer.getWidth("Here") + 14;
+      this.simulateHereButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("Here"), item -> this.simulateHere()).dimensions(simulateHereX, actionY, simulateHereWidth, 20).build()
+      );
+
+      // Give group: preview slot, Give, copy, and in a Tom's Storage terminal Pull and Full. Wraps to a third row when narrow.
+      int giveWidth = this.textRenderer.getWidth("Give ×64") + 12;
+      int pullWidth = this.textRenderer.getWidth("Pull") + 12;
+      int fullWidth = this.textRenderer.getWidth("Full") + 12;
+      int groupWidth = 23 + giveWidth + 3 + 20 + (fromTomTerminal ? 3 + pullWidth + 3 + fullWidth : 0);
+      int groupX = right - groupWidth;
+      int giveY = groupX >= simulateHereX + simulateHereWidth + GROUP_GAP ? actionY : actionY + ROW_HEIGHT;
+      this.snackPreviewX = groupX;
+      this.snackPreviewY = giveY;
+      int x = groupX + 23;
       this.giveSnackButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Give"), item -> this.giveSelectedSnack()).dimensions(giveX, actionY, giveWidth, 20).build()
+         ButtonWidget.builder(Text.literal("Give"), item -> this.giveSelectedSnack()).dimensions(x, giveY, giveWidth, 20).build()
       );
-      int copyX = giveX + giveWidth + 3;
+      x += giveWidth + 3;
       this.copyItemButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.copySelectedSnackItem()).dimensions(copyX, actionY, 20, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.copySelectedSnackItem()).dimensions(x, giveY, 20, 20).build()
       );
-      int afterCopyX = copyX + 23;
+      x += 23;
       if (fromTomTerminal) {
-         int pullWidth = this.textRenderer.getWidth("Pull") + 12;
          this.pullIngredientsButton = this.addDrawableChild(
-            ButtonWidget.builder(Text.literal("Pull"), item -> TomStorageBridge.beginPull(this)).dimensions(afterCopyX, actionY, pullWidth, 20).build()
+            ButtonWidget.builder(Text.literal("Pull"), item -> TomStorageBridge.beginPull(this)).dimensions(x, giveY, pullWidth, 20).build()
          );
-         afterCopyX += pullWidth + 3;
+         x += pullWidth + 3;
+         this.pullFullRecipeButton = this.addDrawableChild(
+            ButtonWidget.builder(Text.literal("Full"), item -> this.togglePullFullRecipeAmount()).dimensions(x, giveY, fullWidth, 20).build()
+         );
       } else {
          this.pullIngredientsButton = null;
          this.pullFullRecipeButton = null;
       }
 
-      int[] presetAmounts = new int[]{1, 16, 32, 64};
-      int[] presetWidths = new int[]{18, 24, 24, 24};
-      int presetGap = 3;
-      int amountControlsWidth = 18 + 3 + 24 + 3 + 18 + 6 + 18 + 24 * 3 + presetGap * 3;
-      boolean wrapAmountRow = afterCopyX + 3 + amountControlsWidth > rightEdge;
-      int amountY = wrapAmountRow ? actionY + 24 : actionY;
-      int minusX = wrapAmountRow ? this.snackPreviewX : afterCopyX + 3;
-      this.giveMinusButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("-"), item -> this.changeGiveAmount(-1)).dimensions(minusX, amountY, 18, 20).build()
-      );
-      int amountFieldX = minusX + 21;
-      this.giveAmountField = new TextFieldWidget(this.textRenderer, amountFieldX, amountY, 24, 20, Text.literal("Give amount"));
-      this.giveAmountField.setMaxLength(2);
-      this.giveAmountField.setText(String.valueOf(this.giveAmount));
-      this.giveAmountField.setChangedListener(this::onGiveAmountTyped);
-      this.addDrawableChild(this.giveAmountField);
-      int plusX = amountFieldX + 27;
-      this.givePlusButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("+"), item -> this.changeGiveAmount(1)).dimensions(plusX, amountY, 18, 20).build()
-      );
-      int presetX = plusX + 24;
-      this.givePresetButtons.clear();
-
-      for (int i = 0; i < presetAmounts.length; i++) {
-         int presetAmount = presetAmounts[i];
-         ButtonWidget presetButton = this.addDrawableChild(
-            ButtonWidget.builder(Text.literal(String.valueOf(presetAmount)), item -> this.setGiveAmount(presetAmount))
-               .dimensions(presetX, amountY + 1, presetWidths[i], 18)
-               .build()
-         );
-         this.givePresetButtons.add(presetButton);
-         presetX += presetWidths[i] + presetGap;
-      }
-
-      int actionBottom = amountY + 20;
-      if (fromTomTerminal) {
-         int fullRecipeWidth = 126;
-         int fullRecipeX = presetX + 3;
-         int fullRecipeY = amountY;
-         if (fullRecipeX + 70 > rightEdge) {
-            fullRecipeX = this.snackPreviewX;
-            fullRecipeY = amountY + 24;
-            actionBottom = fullRecipeY + 20;
-         }
-
-         this.pullFullRecipeButton = this.addDrawableChild(
-            ButtonWidget.builder(Text.empty(), item -> this.togglePullFullRecipeAmount())
-               .dimensions(fullRecipeX, fullRecipeY, Math.max(70, Math.min(fullRecipeWidth, rightEdge - fullRecipeX)), 20)
-               .build()
-         );
-      }
-
-      this.inputPanelBottom = actionBottom;
+      this.inputPanelBottom = giveY + 20;
       this.resultsX = this.uiLeft;
       this.resultsY = this.inputPanelBottom + 12;
       this.resultsWidth = this.uiWidth;
@@ -1552,7 +1471,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private void refreshAvailableBiomes() {
-      InlineFormDropdown.ensureSelectedForm(this);
+      this.ensureSelectedForm();
       MinecraftClient client = MinecraftClient.getInstance();
       if (client.world == null) {
          this.availableBiomes = List.of();
@@ -1692,8 +1611,10 @@ public final class SnackCalculatorScreen extends FittedScreen {
       return this.resultBaitMode == BaitMode.RAW && ingredients == 1L ? PokeSnackGiver.Product.RAW : PokeSnackGiver.Product.BAIT;
    }
 
+   /** Gives the chosen amount, or a full stack on shift-click. */
    private void giveSelectedSnack() {
-      PokeSnackGiver.GiveResult result = PokeSnackGiver.giveSelected(MinecraftClient.getInstance(), this.selected, this.giveAmount, this.giveProduct());
+      int amount = Screen.hasShiftDown() ? 64 : this.giveAmount;
+      PokeSnackGiver.GiveResult result = PokeSnackGiver.giveSelected(MinecraftClient.getInstance(), this.selected, amount, this.giveProduct());
       this.statusLine = result.message();
       this.saveRememberedState();
       this.refreshGiveControls();
@@ -1705,58 +1626,18 @@ public final class SnackCalculatorScreen extends FittedScreen {
       this.saveRememberedState();
    }
 
-   private void changeGiveAmount(int delta) {
-      this.giveAmount = Math.max(1, Math.min(64, this.giveAmount + delta));
-      this.refreshGiveControls();
-      this.saveRememberedState();
-   }
+   /** Scroll over Give: one at a time, or with Shift through 1, 16, 32, 48, 64. */
+   private void scrollGiveAmount(boolean up) {
+      int amount = this.giveAmount;
+      if (Screen.hasShiftDown()) {
+         amount = up ? (amount / 16 + 1) * 16 : (amount - 1) / 16 * 16;
+      } else {
+         amount += up ? 1 : -1;
+      }
 
-   private void setGiveAmount(int amount) {
       this.giveAmount = Math.max(1, Math.min(64, amount));
-      if (this.giveAmountField != null) {
-         this.giveAmountField.setText(String.valueOf(this.giveAmount));
-      }
-
       this.refreshGiveControls();
       this.saveRememberedState();
-   }
-
-   private void commitGiveAmountField() {
-      if (this.giveAmountField != null) {
-         String digits = this.giveAmountField.getText().replaceAll("[^0-9]", "");
-         int amount = 1;
-         if (!digits.isBlank()) {
-            try {
-               amount = Integer.parseInt(digits);
-            } catch (NumberFormatException error) {
-               amount = 1;
-            }
-         }
-
-         this.giveAmount = Math.max(1, Math.min(64, amount));
-         this.giveAmountField.setText(String.valueOf(this.giveAmount));
-         this.refreshGiveControls();
-         this.saveRememberedState();
-      }
-   }
-
-   private void onGiveAmountTyped(String text) {
-      if (text == null) {
-         text = "";
-      }
-
-      String digits;
-      if (!(digits = text.replaceAll("[^0-9]", "")).equals(text) && this.giveAmountField != null) {
-         this.giveAmountField.setText(digits);
-      } else if (!digits.isBlank()) {
-         try {
-            int amount = Integer.parseInt(digits);
-            this.giveAmount = Math.max(1, Math.min(64, amount));
-            this.refreshGiveControls();
-            this.saveRememberedState();
-         } catch (NumberFormatException error) {
-         }
-      }
    }
 
    private Optional<BiomeMatcher> resolveBiome() {
@@ -2845,17 +2726,16 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
    private void refreshButtonLabels() {
       this.invalidateResultsForInputChange();
-      if (this.pokemonButton != null) {
-         this.pokemonButton.setMessage(this.formButtonText());
-         this.pokemonButton.active = this.selectedPokemon != null && this.allFormChoices(this.selectedPokemon).size() > 1;
-      }
-
       if (this.deselectPokemonButton != null) {
          this.deselectPokemonButton.active = this.selectedPokemon != null;
       }
 
       if (this.biomeButton != null) {
-         this.biomeButton.setMessage(Text.literal(this.biomeButtonText()));
+         // The Bait tab has no structure button, so the biome button takes its place.
+         int width = this.baitTab ? this.biomeWidth + 24 : this.biomeWidth;
+         this.biomeButton.setWidth(width);
+         this.biomeButton.setMessage(Text.literal(this.trimToPixelWidth(this.biomeButtonText(), width - 8)));
+         this.currentBiomeButton.setX(this.biomeX + width + 4);
       }
 
       this.refreshCurrentBiomeButtonState();
@@ -2865,12 +2745,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
 
       if (this.snackTabButton != null) {
-         this.snackTabButton.active = this.baitTab && !this.calculating;
-         this.baitTabButton.active = !this.baitTab && !this.calculating;
-      }
-
-      if (this.simulateButton != null) {
-         this.simulateButton.setMessage(Text.literal(this.baitTab ? "Simulate bait" : "Simulate snack"));
+         this.snackTabButton.active = !this.calculating;
+         this.baitTabButton.active = !this.calculating;
       }
 
       if (this.simulateHereButton != null) {
@@ -2884,11 +2760,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
       if (this.structureButton != null) {
          this.structureButton.visible = !this.baitTab;
-         this.structureButton.setMessage(Text.literal(this.trimToPixelWidth("Inside: " + StructureChoices.label(this.localStructure), this.structureButton.getWidth() - 8)));
-      }
-
-      for (int i = 0; i < this.seasoningButtons.size(); i++) {
-         this.seasoningButtons.get(i).setMessage(Text.literal(shortName(this.selected[i])));
       }
 
       if (this.rememberButton != null) {
@@ -2915,13 +2786,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
          this.shinyChanceButton.setMessage(Text.empty());
       }
 
-      if (this.pullFullRecipeButton != null) {
-         this.pullFullRecipeButton.setMessage(Text.literal("Full recipe: " + (this.pullFullRecipeAmount() ? "ON" : "OFF")));
-      }
-
       this.refreshSnackPreview();
       this.refreshGiveControls();
-      InlineFormDropdown.updateButtonState(this);
    }
 
    private void refreshSnackPreview() {
@@ -2966,27 +2832,12 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private void refreshGiveControls() {
       MinecraftClient client = MinecraftClient.getInstance();
       if (this.giveSnackButton != null) {
-         this.giveSnackButton.setMessage(Text.literal("Give"));
+         this.giveSnackButton.setMessage(Text.literal("Give ×" + this.giveAmount));
          this.giveSnackButton.active = PokeSnackGiver.canGive(client);
       }
 
       if (this.copyItemButton != null) {
          this.copyItemButton.active = client != null;
-      }
-
-      if (this.giveMinusButton != null) {
-         this.giveMinusButton.active = this.giveAmount > 1;
-      }
-
-      String amountText;
-      if (this.giveAmountField != null && !this.giveAmountField.isFocused() && !(amountText = String.valueOf(this.giveAmount)).equals(this.giveAmountField.getText())
-         )
-       {
-         this.giveAmountField.setText(amountText);
-      }
-
-      if (this.givePlusButton != null) {
-         this.givePlusButton.active = this.giveAmount < 64;
       }
    }
 
@@ -3195,21 +3046,88 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
-   /** Label for the form button under the Pokémon chip; the chip itself is drawn in {@link #renderPokemonChip}. */
-   private Text formButtonText() {
-      if (this.selectedPokemon == null) {
-         return Text.literal("Form").formatted(Formatting.GRAY);
-      }
-
-      if (this.allFormChoices(this.selectedPokemon).size() <= 1) {
-         return Text.literal("No other forms").formatted(Formatting.GRAY);
-      }
-
-      return Text.literal("Form: ").append(Text.literal(this.selectedFormLabel()).formatted(Formatting.YELLOW)).append(Text.literal(" ▾"));
+   private boolean hasOtherForms() {
+      return this.selectedPokemon != null && this.allFormChoices(this.selectedPokemon).size() > 1;
    }
 
-   private void openSelectedFormPicker() {
-      InlineFormDropdown.toggle(this);
+   /** Index of the selected form among {@code forms}, or -1. */
+   private int selectedFormIndex(List<FormSelectionScreen$FormOption> forms) {
+      for (int i = 0; i < forms.size(); i++) {
+         if (this.selectedSpawnForm != null && formKeysMatch(forms.get(i).key(), this.selectedSpawnForm)) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   /** Keeps {@link #selectedSpawnForm} one of the selected Pokémon's forms: the base form, else the first one. */
+   private void ensureSelectedForm() {
+      List<FormSelectionScreen$FormOption> forms = this.allFormChoices(this.selectedPokemon);
+      if (forms.isEmpty()) {
+         this.selectedSpawnForm = null;
+      } else if (this.selectedFormIndex(forms) < 0) {
+         this.selectedSpawnForm = forms.stream()
+            .map(FormSelectionScreen$FormOption::key)
+            .filter("__base__"::equalsIgnoreCase)
+            .findFirst()
+            .orElse(forms.get(0).key());
+      }
+   }
+
+   /** Steps to the previous or next form with the chip's ‹ › arrows or the scroll wheel. */
+   private void cycleForm(int step) {
+      List<FormSelectionScreen$FormOption> forms = this.allFormChoices(this.selectedPokemon);
+      if (forms.size() <= 1) {
+         return;
+      }
+
+      int index = Math.floorMod(Math.max(0, this.selectedFormIndex(forms)) + step, forms.size());
+      this.selectedSpawnForm = forms.get(index).key();
+      this.refreshAvailableBiomes();
+      if (this.selectedBiomeId != null && !this.availableBiomes.contains(this.selectedBiomeId)) {
+         this.selectedBiomeId = null;
+      }
+
+      this.statusLine = this.selectedTargetDisplayName();
+      this.outputLines = List.of("This form has its own spawn routes.");
+      this.resultsScrollOffset = 0;
+      this.refreshButtonLabels();
+      this.saveRememberedState();
+   }
+
+   /** -1 or 1 when the mouse is over the chip's ‹ or › form arrow, else 0. */
+   private int formArrowAt(double mouseX, double mouseY) {
+      ButtonWidget chip = this.choosePokemonButton;
+      if (!isInsideButton(chip, mouseX, mouseY) || !this.hasOtherForms()) {
+         return 0;
+      }
+
+      int arrowsX = chip.getX() + chip.getWidth() - FORM_ARROWS_WIDTH;
+      if (mouseX < arrowsX) {
+         return 0;
+      }
+
+      return mouseX < arrowsX + FORM_ARROWS_WIDTH / 2 ? -1 : 1;
+   }
+
+   /**
+    * A Snack/Bait tab. The open tab is drawn highlighted with white text and the other one plain with gray text, so the
+    * open tab no longer looks disabled.
+    */
+   private ButtonWidget tabButton(String label, boolean bait, int x, int width) {
+      return new ButtonWidget(x, 1, width, 16, Text.literal(label), item -> this.switchTab(bait), Supplier::get) {
+         @Override
+         protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+            boolean open = SnackCalculatorScreen.this.baitTab == bait;
+            Identifier texture = open || this.active && this.isSelected() ? TAB_TEXTURE_SELECTED : this.active ? TAB_TEXTURE : TAB_TEXTURE_DISABLED;
+            RenderSystem.enableBlend();
+            RenderSystem.enableDepthTest();
+            context.drawGuiTexture(texture, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+            int color = open || this.active && this.isHovered() ? 0xFFFFFF : 0xA0A0A0;
+            this.drawMessage(context, SnackCalculatorScreen.this.textRenderer, color | 0xFF000000);
+         }
+      };
    }
 
    private List<FormSelectionScreen$FormOption> allFormChoices(SpeciesInfo species) {
@@ -3221,8 +3139,16 @@ public final class SnackCalculatorScreen extends FittedScreen {
          return List.of();
       }
 
+      // The chip asks several times a frame, so keep the last answer until the species or the data changes.
+      DataIndex index = DataIndex.get();
+      if (species == this.formChoicesSpecies && index == this.formChoicesIndex) {
+         return this.formChoices;
+      }
+
       boolean isMinior = "minior".equals(SpeciesInfo.normalize(species.key()));
-      return DataIndex.get()
+      this.formChoicesSpecies = species;
+      this.formChoicesIndex = index;
+      return this.formChoices = index
          .spawnFormOptions(species.key())
          .stream()
          .map(
@@ -3470,16 +3396,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
       return index > 0 ? displayName.substring(0, index) : displayName;
    }
 
-   private int longestSeasoningButtonWidth() {
-      int widest = this.textRenderer.getWidth("No seasoning");
-
-      for (Seasoning seasoning : Seasoning.values()) {
-         widest = Math.max(widest, this.textRenderer.getWidth(shortName(seasoning)));
-      }
-
-      return widest + 14;
-   }
-
    private static String trim(String text, int maxLength) {
       if (text == null) {
          return "";
@@ -3490,7 +3406,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
    @Override
    protected boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-      if (InlineFormDropdown.mouseScrolled(this, mouseX, mouseY, horizontalAmount, verticalAmount)) {
+      if (verticalAmount != 0.0 && isInsideButton(this.giveSnackButton, mouseX, mouseY)) {
+         this.scrollGiveAmount(verticalAmount > 0.0);
+         return true;
+      } else if (verticalAmount != 0.0 && isInsideButton(this.choosePokemonButton, mouseX, mouseY) && this.hasOtherForms()) {
+         this.cycleForm(verticalAmount < 0.0 ? 1 : -1);
          return true;
       } else if (mouseX >= this.resultsX
          && mouseX <= this.resultsX + this.resultsWidth
@@ -3507,12 +3427,10 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
    @Override
    protected boolean onMouseClicked(double mouseX, double mouseY, int button) {
-      if (button == 0 && this.giveAmountField != null && this.giveAmountField.isFocused() && !isInsideWidget(this.giveAmountField, mouseX, mouseY)) {
-         this.commitGiveAmountField();
-         this.giveAmountField.setFocused(false);
-      }
-
-      if (InlineFormDropdown.mouseClicked(this, mouseX, mouseY, button)) {
+      int formStep = button == 0 ? this.formArrowAt(mouseX, mouseY) : 0;
+      if (formStep != 0) {
+         this.client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+         this.cycleForm(formStep);
          return true;
       }
 
@@ -3536,14 +3454,19 @@ public final class SnackCalculatorScreen extends FittedScreen {
          }
 
          for (int i = 0; i < this.seasoningButtons.size(); i++) {
-            int slotY = this.seasoningTop + i * ROW_STEP;
-            boolean onIcon = mouseX >= this.rightPanelX + 6 && mouseX < this.rightPanelX + 26 && mouseY >= slotY && mouseY < slotY + 20;
-            if (onIcon || isInsideButton(this.seasoningButtons.get(i), mouseX, mouseY)) {
+            if (isInsideButton(this.seasoningButtons.get(i), mouseX, mouseY)) {
                this.selected[i] = Seasoning.NONE;
                this.refreshButtonLabels();
                this.saveRememberedState();
                return true;
             }
+         }
+
+         if (this.structureButton != null && this.structureButton.visible && isInsideButton(this.structureButton, mouseX, mouseY)) {
+            this.localStructure = StructureChoices.NONE;
+            this.statusLine = "Inside: " + StructureChoices.label(this.localStructure);
+            this.refreshButtonLabels();
+            return true;
          }
       }
 
@@ -3587,10 +3510,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       context.fill(this.resultsX - 5, this.resultsY - 5, this.resultsX + this.resultsWidth + 5, this.resultsY + this.resultsHeight + 5, 1880625693);
       this.renderWidgets(context, mouseX, mouseY, delta);
       this.renderMainControlHighlights(context);
-      context.drawTextWithShadow(this.textRenderer, Text.literal("Pokémon:"), this.uiLeft + 2, this.uiTop + 2, 15921906);
-      context.drawTextWithShadow(this.textRenderer, Text.literal("Seasonings:"), this.rightPanelX + 4, this.uiTop + 2, 15921906);
-      context.drawTextWithShadow(this.textRenderer, Text.literal("Biome:"), this.biomeHeaderX, this.uiTop + 2, 15921906);
-      this.renderPokemonChip(context);
+      this.renderPokemonChip(context, mouseX, mouseY);
       this.renderSeasoningIcons(context);
       boolean snackPreviewHovered = this.renderSnackPreview(context, mouseX, mouseY);
       int textX = this.resultsX + 7;
@@ -3687,10 +3607,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
          context.fill(barX, thumbY, barX + 4, thumbY + thumbHeight, this.draggingResultsScrollbar ? -1644826 : -4671304);
       }
 
-      InlineFormDropdown.render(this, context, mouseX, mouseY);
-      SeasoningUiHelper.afterCalculatorRender(this, context, mouseX, mouseY);
+      ItemStack seasoningTooltip = this.hoveredSeasoningStack(mouseX, mouseY);
       if (snackPreviewHovered && !this.snackPreviewStack.isEmpty()) {
          context.drawItemTooltip(this.textRenderer, this.snackPreviewStack, mouseX, mouseY);
+      } else if (!seasoningTooltip.isEmpty()) {
+         context.drawItemTooltip(this.textRenderer, seasoningTooltip, mouseX, mouseY);
       } else if (!itemTooltip.isEmpty()) {
          context.drawItemTooltip(this.textRenderer, itemTooltip, mouseX, mouseY);
       } else if (!iconTooltip.isEmpty()) {
@@ -3702,7 +3623,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
-   private void renderPokemonChip(DrawContext context) {
+   /** Sprite and name of the selected Pokémon; with several forms, the form's name and ‹ › arrows to switch it. */
+   private void renderPokemonChip(DrawContext context, int mouseX, int mouseY) {
       ButtonWidget chip = this.choosePokemonButton;
       if (chip == null) {
          return;
@@ -3716,11 +3638,28 @@ public final class SnackCalculatorScreen extends FittedScreen {
          textX = iconX + CHIP_ICON_SIZE + 4;
       }
 
-      String label = this.selectedPokemon == null ? "Choose a Pokémon…" : this.selectedPokemon.displayName();
-      int color = this.selectedPokemon == null ? 10526880 : 16777045;
-      String trimmed = this.trimToPixelWidth(label, chip.getX() + chip.getWidth() - 14 - textX);
-      context.drawTextWithShadow(this.textRenderer, Text.literal(trimmed), textX, chip.getY() + 6, color);
-      context.drawTextWithShadow(this.textRenderer, Text.literal("›"), chip.getX() + chip.getWidth() - 9, chip.getY() + 6, 12105912);
+      boolean forms = this.hasOtherForms();
+      String label = this.selectedPokemon == null ? "Choose a Pokémon…" : forms ? this.selectedTargetDisplayName() : this.selectedPokemon.displayName();
+      int color = this.selectedPokemon == null ? 0xA0A0A0 : 0xFFFF55;
+      int textRight = chip.getX() + chip.getWidth() - (forms ? FORM_ARROWS_WIDTH + 2 : 4);
+      context.drawTextWithShadow(this.textRenderer, Text.literal(this.trimToPixelWidth(label, textRight - textX)), textX, chip.getY() + 6, color);
+      if (forms) {
+         int hovered = this.formArrowAt(mouseX, mouseY);
+         int arrowsX = chip.getX() + chip.getWidth() - FORM_ARROWS_WIDTH;
+         context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("‹"), arrowsX + 5, chip.getY() + 6, hovered < 0 ? 0xFFFFFF : 0xA0A0A0);
+         context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("›"), arrowsX + 16, chip.getY() + 6, hovered > 0 ? 0xFFFFFF : 0xA0A0A0);
+      }
+   }
+
+   /** The seasoning in the slot under the mouse, for its item tooltip; empty for an empty slot. */
+   private ItemStack hoveredSeasoningStack(int mouseX, int mouseY) {
+      for (int i = 0; i < this.seasoningButtons.size(); i++) {
+         if (isInsideButton(this.seasoningButtons.get(i), mouseX, mouseY)) {
+            return this.seasoningStack(this.selected[i]);
+         }
+      }
+
+      return ItemStack.EMPTY;
    }
 
    /** Draws text lines as a tooltip, wrapping long ones; lines after the first are gray, like vanilla item tooltips. */
@@ -3922,6 +3861,19 @@ public final class SnackCalculatorScreen extends FittedScreen {
          this.drawButtonHighlight(context, this.shinyChanceButton, -1);
       }
 
+      if (this.structureButton != null && this.structureButton.visible && !StructureChoices.NONE.equals(this.localStructure)) {
+         this.drawButtonHighlight(context, this.structureButton, -1);
+      }
+
+      if (this.pullFullRecipeButton != null && this.pullFullRecipeAmount()) {
+         this.drawButtonHighlight(context, this.pullFullRecipeButton, -11141291);
+      }
+
+      if (this.structureButton != null && this.structureButton.visible) {
+         this.renderButtonItemIcon(context, this.structureButton, "minecraft:stone_bricks");
+      }
+
+      this.renderCurrentBiomeIcon(context);
       this.renderCopyIcon(context);
       this.renderReloadIcon(context);
       this.renderCalculationOptionIcons(context);
@@ -3987,6 +3939,23 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
+   /** A crosshair: "the biome I'm standing in". */
+   private void renderCurrentBiomeIcon(DrawContext context) {
+      if (this.currentBiomeButton != null) {
+         int x = this.currentBiomeButton.getX() + 5;
+         int y = this.currentBiomeButton.getY() + 5;
+         int color = this.currentBiomeButton.active ? -1513240 : -7829368;
+         context.fill(x + 2, y + 1, x + 8, y + 2, color);
+         context.fill(x + 2, y + 8, x + 8, y + 9, color);
+         context.fill(x + 1, y + 2, x + 2, y + 8, color);
+         context.fill(x + 8, y + 2, x + 9, y + 8, color);
+         context.fill(x + 4, y - 1, x + 6, y + 3, color);
+         context.fill(x + 4, y + 7, x + 6, y + 11, color);
+         context.fill(x - 1, y + 4, x + 3, y + 6, color);
+         context.fill(x + 7, y + 4, x + 11, y + 6, color);
+      }
+   }
+
    private void renderCopyIcon(DrawContext context) {
       if (this.copyItemButton != null) {
          int x = this.copyItemButton.getX() + 6;
@@ -4005,11 +3974,67 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private void renderControlTooltip(DrawContext context, int mouseX, int mouseY) {
       String title = null;
       String detail = null;
+      String extra = null;
       String titleColor = "gray";
-      if (isInsideButton(this.choosePokemonButton, mouseX, mouseY)) {
+      int seasoningSlot = -1;
+      for (int i = 0; i < this.seasoningButtons.size(); i++) {
+         if (isInsideButton(this.seasoningButtons.get(i), mouseX, mouseY)) {
+            seasoningSlot = i;
+         }
+      }
+
+      if (this.formArrowAt(mouseX, mouseY) != 0) {
+         List<FormSelectionScreen$FormOption> forms = this.allFormChoices(this.selectedPokemon);
+         title = this.selectedFormLabel();
+         detail = "Form " + (this.selectedFormIndex(forms) + 1) + " of " + forms.size() + ". Click ‹ › or scroll to switch.";
+         titleColor = "yellow";
+      } else if (isInsideButton(this.choosePokemonButton, mouseX, mouseY)) {
          title = this.selectedPokemon == null ? "Choose a Pokémon" : this.selectedTargetDisplayName();
          detail = this.selectedPokemon == null ? "Open the Pokémon list." : "Click to pick another. Right-click to clear.";
+         extra = this.hasOtherForms() ? "Scroll to switch form." : null;
          titleColor = this.selectedPokemon == null ? "gray" : "yellow";
+      } else if (seasoningSlot >= 0) {
+         // A filled slot shows the seasoning's item tooltip instead (renderLayout).
+         title = "Seasoning slot " + (seasoningSlot + 1);
+         detail = "Click to choose. Right-click to clear.";
+      } else if (isInsideButton(this.clearInputsButton, mouseX, mouseY)) {
+         title = "Clear seasonings and biome";
+      } else if (isInsideButton(this.biomeButton, mouseX, mouseY)) {
+         title = this.biomeButtonText();
+         detail = "Click to choose. Right-click to clear.";
+         titleColor = this.selectedBiomeId == null ? "gray" : "white";
+      } else if (isInsideButton(this.currentBiomeButton, mouseX, mouseY)) {
+         title = "Use current biome";
+         detail = this.currentBiomeButton.active
+            ? "Pick the biome you're standing in."
+            : this.selectedPokemon == null ? "Join a world first." : "The biome you're in doesn't work for this Pokémon.";
+         titleColor = this.currentBiomeButton.active ? "white" : "gray";
+      } else if (this.structureButton != null && this.structureButton.visible && isInsideButton(this.structureButton, mouseX, mouseY)) {
+         title = "Inside: " + StructureChoices.label(this.localStructure);
+         detail = "The structure Here simulates you in. Click to choose. Right-click to clear.";
+         titleColor = StructureChoices.NONE.equals(this.localStructure) ? "gray" : "white";
+      } else if (isInsideButton(this.simulateButton, mouseX, mouseY)) {
+         title = this.baitTab ? "Simulate bait" : "Simulate snack";
+         detail = this.baitTab ? "Show what this bait catches in the chosen biome." : "Show what this snack spawns in the chosen biome.";
+         titleColor = "white";
+      } else if (this.simulateHereButton != null && this.simulateHereButton.visible && isInsideButton(this.simulateHereButton, mouseX, mouseY)) {
+         title = "Simulate here";
+         detail = "Score this snack at the spot you're looking at, with the blocks around it.";
+         titleColor = "white";
+      } else if (isInsideButton(this.giveSnackButton, mouseX, mouseY)) {
+         title = "Give ×" + this.giveAmount;
+         detail = "Scroll to change the amount, with Shift in steps of 16.";
+         extra = "Shift-click to give 64.";
+         titleColor = "white";
+      } else if (isInsideButton(this.pullIngredientsButton, mouseX, mouseY)) {
+         title = "Pull ingredients";
+         detail = "Pull the ingredients from this Tom's Storage network.";
+         titleColor = "white";
+      } else if (isInsideButton(this.pullFullRecipeButton, mouseX, mouseY)) {
+         boolean full = this.pullFullRecipeAmount();
+         title = "Pull full recipe: " + (full ? "on" : "off");
+         detail = full ? "Pull a whole batch, even what you already carry." : "Pull only what your inventory is missing.";
+         titleColor = full ? "green" : "gray";
       } else if (isInsideButton(this.ownedOnlyButton, mouseX, mouseY)) {
          boolean onlyOwned = MenuStateStore.onlyOwnedIngredients();
          title = "Only ingredients I own: " + (onlyOwned ? "on" : "off");
@@ -4064,6 +4089,10 @@ public final class SnackCalculatorScreen extends FittedScreen {
             lines.add(Text.literal(detail));
          }
 
+         if (extra != null) {
+            lines.add(Text.literal(extra));
+         }
+
          context.drawTooltip(this.textRenderer, lines, mouseX, mouseY);
       }
    }
@@ -4097,19 +4126,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private void renderSeasoningIcons(DrawContext context) {
-      int top = this.seasoningTop;
-
-      for (int i = 0; i < 3; i++) {
-         int x = this.rightPanelX + 6;
-         int y = top + i * 28;
-         context.fill(x, y, x + 20, y + 20, -1067491489);
-         context.fill(x, y, x + 20, y + 1, -4737097);
-         context.fill(x, y + 20 - 1, x + 20, y + 20, -4737097);
-         context.fill(x, y, x + 1, y + 20, -4737097);
-         context.fill(x + 20 - 1, y, x + 20, y + 20, -4737097);
+      for (int i = 0; i < this.seasoningButtons.size(); i++) {
+         ButtonWidget slot = this.seasoningButtons.get(i);
          ItemStack stack = this.seasoningStack(this.selected[i]);
          if (!stack.isEmpty()) {
-            context.drawItem(stack, x + 2, y + 2);
+            context.drawItem(stack, slot.getX() + 2, slot.getY() + 2);
          }
       }
    }
@@ -4128,53 +4149,23 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
-   private static boolean isInsideWidget(TextFieldWidget field, double x, double y) {
-      return field != null && x >= field.getX() && x < field.getX() + field.getWidth() && y >= field.getY() && y < field.getY() + field.getHeight();
-   }
-
    private static boolean isInsideButton(ButtonWidget button, double x, double y) {
       return button != null && x >= button.getX() && x < button.getX() + button.getWidth() && y >= button.getY() && y < button.getY() + button.getHeight();
    }
 
-   public boolean isTypingInSearch() {
-      return this.giveAmountField != null && this.giveAmountField.isFocused();
-   }
-
    @Override
    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-      if (InlineFormDropdown.keyPressed(this, keyCode)) {
-         return true;
-      }
-
       MinecraftClient client = MinecraftClient.getInstance();
-      if (this.giveAmountField != null && this.giveAmountField.isFocused()) {
-         if (keyCode == 257 || keyCode == 335) {
-            this.commitGiveAmountField();
-            this.giveAmountField.setFocused(false);
-            return true;
-         } else if (keyCode == 256) {
-            this.close();
-            return true;
-         } else {
-            super.keyPressed(keyCode, scanCode, modifiers);
-            return true;
-         }
-      } else {
-         if (!PokeSnackCalcClient.matchesOpenCalculatorKey(keyCode, scanCode) && (client == null || !client.options.inventoryKey.matchesKey(keyCode, scanCode))) {
-            return super.keyPressed(keyCode, scanCode, modifiers);
-         }
-
-         this.close();
-         return true;
+      if (!PokeSnackCalcClient.matchesOpenCalculatorKey(keyCode, scanCode) && (client == null || !client.options.inventoryKey.matchesKey(keyCode, scanCode))) {
+         return super.keyPressed(keyCode, scanCode, modifiers);
       }
+
+      this.close();
+      return true;
    }
 
    @Override
    public void close() {
-      if (this.giveAmountField != null) {
-         this.commitGiveAmountField();
-      }
-
       this.saveRememberedState();
       MinecraftClient.getInstance().setScreen(this.parent);
       DiskCacheStore.releaseRuntimeCaches();

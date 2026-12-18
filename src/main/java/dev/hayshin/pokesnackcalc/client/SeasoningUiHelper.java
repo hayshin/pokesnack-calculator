@@ -67,42 +67,6 @@ public final class SeasoningUiHelper {
       }
    }
 
-   public static void afterCalculatorRender(Object screen, Object context, int mouseX, int mouseY) {
-      try {
-         if (booleanFieldOrFalse(screen, "pokemonFormDropdownOpen")) {
-            return;
-         }
-
-         if (!(field(screen, "selected") instanceof Object[] selected)) {
-            return;
-         }
-
-         int rightPanelX = intField(screen, "rightPanelX");
-         int slotX = rightPanelX + 6;
-         int firstSlotY = intField(screen, "seasoningTop");
-
-         for (int i = 0; i < Math.min(3, selected.length); i++) {
-            int slotY = firstSlotY + i * 28;
-            boolean hovered = mouseX >= slotX && mouseX < slotX + 20 && mouseY >= slotY && mouseY < slotY + 20;
-            if (hovered) {
-               Object seasoningStack = seasoningStack(screen, selected[i]);
-               if (seasoningStack != null && !isEmptyStack(seasoningStack)) {
-                  OverlayZ.push(context);
-
-                  try {
-                     drawItemTooltip(screen, context, seasoningStack, mouseX, mouseY);
-                  } finally {
-                     OverlayZ.pop(context);
-                  }
-               }
-
-               return;
-            }
-         }
-      } catch (Throwable error) {
-      }
-   }
-
    public static boolean afterMouseClicked(boolean handled, Object screen, int button) {
       if (handled && button == 0 && screen != null) {
          try {
@@ -405,18 +369,6 @@ public final class SeasoningUiHelper {
 
    private static int intField(Object target, String name) throws Exception {
       return ((Number)field(target, name)).intValue();
-   }
-
-   private static boolean booleanField(Object target, String name) throws Exception {
-      return Boolean.TRUE.equals(field(target, name));
-   }
-
-   private static boolean booleanFieldOrFalse(Object target, String name) {
-      try {
-         return booleanField(target, name);
-      } catch (Throwable error) {
-         return false;
-      }
    }
 
    private static Object field(Object target, String name) throws Exception {
