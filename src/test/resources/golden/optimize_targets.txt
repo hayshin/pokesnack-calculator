@@ -5,13 +5,13 @@
   minecraft:desert       0.220023 perHour=11.6028 [minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple] rank=1
   minecraft:jungle       0.220023 perHour=11.6028 [minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple] rank=1
   minecraft:plains       0.220023 perHour=11.6028 [minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple] rank=1
-  minecraft:savanna      0.201206 perHour=10.6105 [cobblemon:eggant_berry, minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple] rank=1
+  minecraft:savanna      0.187487 perHour=9.8870 [cobblemon:eggant_berry, minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple] rank=1
 == purrloin biomes=3 routes=6
-  minecraft:jungle       0.832500 perHour=43.9014 [cobblemon:tamato_berry, cobblemon:sitrus_berry, NONE] rank=1
+  minecraft:jungle       0.832500 perHour=43.9014 [cobblemon:sitrus_berry, NONE, NONE] rank=1
   minecraft:plains       0.832500 perHour=43.9014 [cobblemon:tamato_berry, cobblemon:sitrus_berry, NONE] rank=1
-  minecraft:savanna      0.825864 perHour=43.5514 [cobblemon:tamato_berry, cobblemon:colbur_berry, cobblemon:sitrus_berry] rank=1
+  minecraft:savanna      0.796070 perHour=41.9802 [cobblemon:tamato_berry, cobblemon:colbur_berry, cobblemon:sitrus_berry] rank=1
 == kangaskhan biomes=1 routes=1
-  minecraft:savanna      0.147311 perHour=7.7684 [cobblemon:lum_berry, minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple] rank=1
+  minecraft:savanna      0.187487 perHour=9.8870 [cobblemon:lum_berry, minecraft:enchanted_golden_apple, minecraft:enchanted_golden_apple] rank=1
 == golett biomes=2 routes=2
   minecraft:desert       0.832500 perHour=43.9014 [cobblemon:sitrus_berry, NONE, NONE] rank=1
   minecraft:jungle       0.832500 perHour=43.9014 [cobblemon:kelpsy_berry, cobblemon:sitrus_berry, NONE] rank=1

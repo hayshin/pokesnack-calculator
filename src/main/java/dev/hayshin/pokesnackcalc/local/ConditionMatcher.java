@@ -70,7 +70,7 @@ public final class ConditionMatcher {
          return false;
       } else if (condition.isThundering != null && condition.isThundering != world.thundering()) {
          return false;
-      } else if (!condition.dimensions.isEmpty() && condition.dimensions.stream().noneMatch(world.dimension()::equals)) {
+      } else if (!condition.dimensions.isEmpty() && condition.dimensions.stream().map(SpawnCondition::dimensionId).noneMatch(world.dimension()::equals)) {
          return false;
       } else if (!condition.markers.isEmpty()) {
          // Snack positions carry no markers.

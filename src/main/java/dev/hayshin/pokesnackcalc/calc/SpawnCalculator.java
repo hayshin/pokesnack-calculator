@@ -110,31 +110,81 @@ public final class SpawnCalculator {
    }
 
    /**
-    * A spawn's weight before the snack's effects: its base weight times every weight multiplier whose conditions
-    * the biome and the target route are sure to meet.
+    * A spawn's weight before the snack's effects: its base weight times every weight multiplier that is sure to
+    * apply in the biome and on the target route. As in Cobblemon's WeightMultiplier, a multiplier applies when it has
+    * no conditions or any one of them holds, and none of its anticonditions holds.
     */
    static double baseWeight(BiomeMatcher biome, SpawnEntry entry, SpawnEnvironmentProfile profile) {
+      return baseWeight(biome, entry, profile, null);
+   }
+
+   /**
+    * @param rod the rod a fishing spawn is caught with, or null outside fishing. With a rod, a multiplier that asks
+    *     for a rodType or Lure level is checked against it; without one, such a multiplier is left out.
+    */
+   static double baseWeight(BiomeMatcher biome, SpawnEntry entry, SpawnEnvironmentProfile profile, BaitRecipe.RodSetup rod) {
       double weight = entry.weight;
       for (SpawnEntry.WeightMultiplier multiplier : entry.weightMultipliers) {
-         if (!biome.satisfiesConditionsBiomeOnly(multiplier.conditions(), multiplier.antiConditions())) {
-            continue;
-         }
-
-         boolean applies;
-         if (profile == null) {
-            applies = multiplier.conditions().stream().noneMatch(SpawnCondition::hasNonBiomeConstraint)
-               && multiplier.antiConditions().stream().noneMatch(SpawnCondition::hasNonBiomeConstraint);
-         } else {
-            applies = multiplier.conditions().stream().allMatch(profile::definitelySatisfies)
-               && multiplier.antiConditions().stream().noneMatch(profile::definitelySatisfies);
-         }
-
-         if (applies) {
+         boolean conditionHolds = multiplier.conditions().isEmpty()
+            || multiplier.conditions().stream().anyMatch(condition -> surelyHolds(biome, condition, profile, rod));
+         if (conditionHolds && !anticonditionMayHold(biome, multiplier.antiConditions(), profile, rod)) {
             weight *= multiplier.multiplier();
          }
       }
 
       return Math.max(0.0, weight);
+   }
+
+   /** Whether a multiplier condition holds for sure: its biomes include this one, and the rest is certain. */
+   private static boolean surelyHolds(BiomeMatcher biome, SpawnCondition condition, SpawnEnvironmentProfile profile, BaitRecipe.RodSetup rod) {
+      if (condition.hasBiomeConstraint() && condition.biomes.stream().noneMatch(biome::matchesSelector)) {
+         return false;
+      }
+
+      SpawnCondition rest = besidesRod(condition, rod);
+      if (rest == null) {
+         return false;
+      }
+
+      return profile == null ? !rest.hasNonBiomeConstraint() : profile.definitelySatisfiesBesidesBiome(rest);
+   }
+
+   /**
+    * What is left of a condition to check once its rodType and Lure levels are checked against the rod: the condition
+    * itself when there is no rod or it asks for neither, and null when the rod doesn't fit, so it can't hold.
+    */
+   private static SpawnCondition besidesRod(SpawnCondition condition, BaitRecipe.RodSetup rod) {
+      if (rod == null || !condition.hasRodRequirement()) {
+         return condition;
+      }
+
+      String rodId = rod.rodId() == null ? BestBaitOptimizer.DEFAULT_ROD_ID : rod.rodId();
+      return SpawnEnvironmentProfile.rodFits(condition, rodId, rod.lure()) ? condition.withoutRodRequirement() : null;
+   }
+
+   /**
+    * Whether an anticondition could block the multiplier. Without a target route, any anticondition beyond the biome
+    * might hold, so the multiplier is left out; with one, only an anticondition sure to hold blocks it.
+    */
+   private static boolean anticonditionMayHold(
+      BiomeMatcher biome, List<SpawnCondition> antiConditions, SpawnEnvironmentProfile profile, BaitRecipe.RodSetup rod
+   ) {
+      for (SpawnCondition antiCondition : antiConditions) {
+         if (antiCondition.hasBiomeConstraint() && antiCondition.biomes.stream().noneMatch(biome::matchesSelector)) {
+            continue;
+         }
+
+         SpawnCondition rest = besidesRod(antiCondition, rod);
+         if (rest == null) {
+            continue;
+         }
+
+         if (profile == null ? rest.allowsPokeSnack() : profile.definitelySatisfiesBesidesBiome(rest)) {
+            return true;
+         }
+      }
+
+      return false;
    }
 
    public TargetedSimulationResult simulateForTarget(BiomeMatcher biome, List<Seasoning> seasonings, String pokemonQuery) {

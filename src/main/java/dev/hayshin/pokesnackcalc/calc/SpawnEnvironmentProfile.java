@@ -2,6 +2,7 @@ package dev.hayshin.pokesnackcalc.calc;
 
 import dev.hayshin.pokesnackcalc.data.SpawnCondition;
 import dev.hayshin.pokesnackcalc.data.SpawnEntry;
+import dev.hayshin.pokesnackcalc.local.IntRanges;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -260,10 +261,14 @@ public final class SpawnEnvironmentProfile {
    }
 
    public boolean definitelySatisfies(SpawnCondition condition) {
+      return condition == null || !condition.hasBiomeConstraint() && this.definitelySatisfiesBesidesBiome(condition);
+   }
+
+   /** Like {@link #definitelySatisfies}, for a caller that has already checked the condition's biomes itself. */
+   public boolean definitelySatisfiesBesidesBiome(SpawnCondition condition) {
       if (condition == null) {
          return true;
-      } else if (condition.hasBiomeConstraint()
-         || !condition.dimensions.isEmpty()
+      } else if (!condition.dimensions.isEmpty()
          || !condition.structures.isEmpty()
          || !condition.neededBaseBlocks.isEmpty()
          || !condition.neededNearbyBlocks.isEmpty()
@@ -304,7 +309,7 @@ public final class SpawnEnvironmentProfile {
       } else if (!this.depth.isWithin(condition.minDepth, condition.maxDepth)) {
          return false;
       } else {
-         return !condition.fluid.isEmpty() && !this.fluidMayOverlap(condition.fluid) ? false : condition.timeRange == null || this.timeRangesMayOverlap(condition.timeRange);
+         return !condition.fluid.isEmpty() && !this.fluidMayOverlap(condition.fluid) ? false : condition.timeRange == null || this.timeRangesWithin(condition.timeRange);
       }
    }
 
@@ -371,8 +376,7 @@ public final class SpawnEnvironmentProfile {
       Set<String> dimensions = new java.util.HashSet<>();
       for (SpawnCondition condition : entry.conditions) {
          for (String dimension : condition.dimensions) {
-            String id = dimension.trim().toLowerCase(Locale.ROOT);
-            dimensions.add(id.contains(":") ? id : "minecraft:" + id);
+            dimensions.add(SpawnCondition.dimensionId(dimension));
          }
       }
 
@@ -397,6 +401,14 @@ public final class SpawnEnvironmentProfile {
       }
 
       return true;
+   }
+
+   /**
+    * Whether the target's time of day is sure to fall in {@code otherRange}: one of the target's own time ranges lies
+    * inside it. A target without one can spawn at any time, so nothing is sure.
+    */
+   private boolean timeRangesWithin(String otherRange) {
+      return this.timeRanges.stream().anyMatch(ownRange -> IntRanges.timeWithin(ownRange, otherRange));
    }
 
    private boolean timeRangesMayOverlap(String otherRange) {

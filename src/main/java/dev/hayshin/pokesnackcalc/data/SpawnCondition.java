@@ -93,6 +93,7 @@ public final class SpawnCondition {
    public final List<String> markers;
    public final Set<String> unknownKeys;
    private final JsonObject json;
+   private SpawnCondition withoutRodRequirement;
 
    private SpawnCondition(JsonObject json) {
       this.dimensions = stringList(json.get("dimensions"));
@@ -155,9 +156,37 @@ public final class SpawnCondition {
       return this.json.deepCopy();
    }
 
+   /** Whether this condition asks for a rod type or a Lure level, which FishingSpawningCondition checks on the rod. */
+   public boolean hasRodRequirement() {
+      return this.minLureLevel != null || this.maxLureLevel != null || !this.rodTypes.isEmpty();
+   }
+
+   /** This condition without its rodType and Lure levels, for a caller that has checked those against a rod. */
+   public SpawnCondition withoutRodRequirement() {
+      SpawnCondition stripped = this.withoutRodRequirement;
+      if (stripped == null) {
+         JsonObject copy = this.json.deepCopy();
+         copy.remove("rodType");
+         copy.remove("minLureLevel");
+         copy.remove("maxLureLevel");
+         stripped = new SpawnCondition(copy);
+         this.withoutRodRequirement = stripped;
+      }
+
+      return stripped;
+   }
+
    /** Whether a Poké Snack spawn can meet this condition's {@code isPokeSnack} requirement. */
    public boolean allowsPokeSnack() {
       return !Boolean.FALSE.equals(this.isPokeSnack);
+   }
+
+   /**
+    * A dimension id as Cobblemon reads it: a resource id, so {@code overworld} means {@code minecraft:overworld}.
+    */
+   public static String dimensionId(String dimension) {
+      String id = dimension.trim().toLowerCase(Locale.ROOT);
+      return id.contains(":") ? id : "minecraft:" + id;
    }
 
    public static boolean isKnownKey(String key) {

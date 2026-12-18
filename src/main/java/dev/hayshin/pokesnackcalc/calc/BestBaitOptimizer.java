@@ -138,7 +138,7 @@ public final class BestBaitOptimizer {
                   continue;
                }
 
-               double weight = SpawnCalculator.baseWeight(biome, spawn.entry, setup.profile);
+               double weight = SpawnCalculator.baseWeight(biome, spawn.entry, setup.profile, setup.rod);
                if (weight > 0.0) {
                   boolean isTarget = spawn.speciesKey.equals(target.key()) && targetRouteSet.contains(spawn.entry);
                   bites.add(new WeightedBite(spawn.bucket, weight, isTarget, spawn.traits, spawn.baitIds));
@@ -282,7 +282,7 @@ public final class BestBaitOptimizer {
             continue;
          }
 
-         double weight = SpawnCalculator.baseWeight(biome, spawn.entry, profile) * recipe.weightFactor(spawn.traits);
+         double weight = SpawnCalculator.baseWeight(biome, spawn.entry, profile, rod) * recipe.weightFactor(spawn.traits);
          if (weight <= 0.0) {
             continue;
          }

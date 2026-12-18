@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Cobblemon's {@code timeRange} and {@code moonPhase} selectors: comma-separated parts, each a name, a number or
  * {@code a-b} ({@code IntRangesAdapter}). Unknown parts are skipped, so a selector with none left matches nothing.
  */
-final class IntRanges {
+public final class IntRanges {
    private static final Map<String, int[][]> TIME_NAMES = Map.ofEntries(
       Map.entry("any", new int[][]{{0, 23999}}),
       Map.entry("day", new int[][]{{23460, 23999}, {0, 12541}}),
@@ -42,6 +42,43 @@ final class IntRanges {
 
    static boolean timeContains(String selector, int dayTime) {
       return contains(TIME_CACHE.computeIfAbsent(selector, key -> parse(key, TIME_NAMES)), dayTime);
+   }
+
+   /**
+    * Whether every tick of the day that {@code inner} names is also in {@code outer}. False when {@code inner} names
+    * no tick, since a selector that matches nothing can't be relied on.
+    */
+   public static boolean timeWithin(String inner, String outer) {
+      int[][] innerRanges = TIME_CACHE.computeIfAbsent(inner, key -> parse(key, TIME_NAMES));
+      int[][] outerRanges = TIME_CACHE.computeIfAbsent(outer, key -> parse(key, TIME_NAMES));
+      if (innerRanges.length == 0) {
+         return false;
+      }
+
+      for (int[] range : innerRanges) {
+         if (!covered(range, outerRanges)) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   /** Whether the ranges together cover every value of {@code range}. */
+   private static boolean covered(int[] range, int[][] ranges) {
+      int next = range[0];
+      boolean advanced = true;
+      while (next <= range[1] && advanced) {
+         advanced = false;
+         for (int[] candidate : ranges) {
+            if (candidate[0] <= next && candidate[1] >= next) {
+               next = candidate[1] + 1;
+               advanced = true;
+            }
+         }
+      }
+
+      return next > range[1];
    }
 
    static boolean moonContains(String selector, int moonPhase) {

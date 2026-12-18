@@ -1,7 +1,7 @@
 target=falinks chance=0.162687
 tier=1 eligible=14 filtered=7 extra=14 unknown=0 empty=0.000000 seconds=68.3 shiny=0.000366
-  poochyena      0.600561 entries=1 extra=true
+  phanpy         0.363497 entries=1 extra=true
+  poochyena      0.363497 entries=1 extra=true
   falinks        0.162687 entries=2 extra=true
-  phanpy         0.150140 entries=1 extra=true
   ditto          0.069930 entries=2 extra=true
-  donphan        0.016682 entries=1 extra=true
+  donphan        0.040389 entries=1 extra=true

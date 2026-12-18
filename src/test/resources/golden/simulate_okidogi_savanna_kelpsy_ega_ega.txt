@@ -1,7 +1,7 @@
 target=okidogi chance=0.165554
 tier=20 eligible=24 filtered=10 extra=24 unknown=0 empty=0.206236 seconds=68.3 shiny=0.002441
   luxio          0.252064 entries=1 extra=true
-  poochyena      0.237566 entries=1 extra=true
+  poochyena      0.225688 entries=1 extra=true
   okidogi        0.165554 entries=1 extra=true
-  lokix          0.118783 entries=1 extra=true
-  donphan        0.019797 entries=1 extra=true
+  donphan        0.075229 entries=1 extra=true
+  lokix          0.075229 entries=1 extra=true

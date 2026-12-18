@@ -166,4 +166,15 @@ class LocalSpawnModelTest {
    private static boolean fits(String condition, SpawnPosition position, WorldState world) {
       return ConditionMatcher.fits(SpawnCondition.from(JsonParser.parseString(condition).getAsJsonObject()), position, world);
    }
+
+   /** Cobblemon reads dimension ids as resource ids, so a bare {@code overworld} is {@code minecraft:overworld}. */
+   @Test
+   void dimensionWithoutNamespaceMatchesTheOverworld() {
+      SpawnPosition position = grounded(block("minecraft:stone"), true);
+      SpawnCondition bare = SpawnCondition.from(JsonParser.parseString("{\"dimensions\":[\"overworld\"]}").getAsJsonObject());
+      SpawnCondition nether = SpawnCondition.from(JsonParser.parseString("{\"dimensions\":[\"the_nether\"]}").getAsJsonObject());
+
+      assertTrue(ConditionMatcher.fits(bare, position, DAY));
+      assertFalse(ConditionMatcher.fits(nether, position, DAY));
+   }
 }
