@@ -50,6 +50,8 @@ public final class DataIndex {
    private Predicate<String> isModLoaded = modId -> FabricLoader.getInstance().isModLoaded(modId);
    private volatile List<SpeciesInfo> browserSpecies;
    private volatile Map<String, List<DataIndex.FormSpawnOption>> spawnFormOptionsBySpecies;
+   /** The first spawn's {@code pokemon} expression for each "species|form key", so the form can be rebuilt with Cobblemon. */
+   private volatile Map<String, String> spawnFormExpressions = Map.of();
    private static final String BASE_FORM_KEY = "__base__";
    private static final Set<String> NON_FORM_POKEMON_PROPERTIES = Set.of(
       "level",
@@ -238,6 +240,12 @@ public final class DataIndex {
       return species != null && !FormPolicy.collapseSpawnForms(this, species.key()) ? this.cachedSpawnFormOptions().getOrDefault(species.key(), List.of()) : List.of();
    }
 
+   /** The {@code pokemon} expression of a spawn with this form, such as "vulpix alolan"; null when there is none. */
+   public String spawnFormExpression(String speciesKey, String formKey) {
+      this.cachedSpawnFormOptions();
+      return this.spawnFormExpressions.get(SpeciesInfo.normalize(speciesKey) + "|" + formKey);
+   }
+
    public Set<String> selectableSpawnFormSpeciesKeys() {
       return this.cachedSpawnFormOptions().keySet();
    }
@@ -255,14 +263,20 @@ public final class DataIndex {
          }
 
          Map<String, LinkedHashMap<String, String>> labelsByVariantBySpecies = new LinkedHashMap<>();
+         Map<String, String> expressions = new HashMap<>();
 
          for (SpawnEntry entry : this.spawns) {
             SpeciesInfo species = this.findSpecies(entry.speciesKey);
             if (species != null && !FormPolicy.collapseSpawnForms(this, species.key())) {
                DataIndex.SpawnVariant spawnVariant = spawnVariant(species, entry.pokemonExpression);
                labelsByVariantBySpecies.computeIfAbsent(species.key(), item -> new LinkedHashMap<>()).putIfAbsent(spawnVariant.key(), spawnVariant.label());
+               if (entry.pokemonExpression != null && !entry.pokemonExpression.isBlank()) {
+                  expressions.putIfAbsent(species.key() + "|" + spawnVariant.key(), entry.pokemonExpression);
+               }
             }
          }
+
+         this.spawnFormExpressions = Map.copyOf(expressions);
 
          Map<String, List<DataIndex.FormSpawnOption>> optionsBySpecies = new LinkedHashMap<>();
 

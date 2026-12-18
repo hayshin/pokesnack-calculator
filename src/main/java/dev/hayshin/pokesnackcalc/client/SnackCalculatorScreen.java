@@ -345,7 +345,6 @@ public final class SnackCalculatorScreen extends FittedScreen {
       this.cycleSpritesButton = this.addDrawableChild(
          ButtonWidget.builder(Text.empty(), item -> this.toggleSpriteCycling()).dimensions(this.uiLeft + 24, bottomBarY, 20, 20).build()
       );
-      MinimapSpriteResolver.auditInstalledMappings();
       this.reloadButton = this.addDrawableChild(
          ButtonWidget.builder(Text.empty(), item -> this.reloadData()).dimensions(this.uiLeft + 48, bottomBarY, 20, 20).build()
       );
@@ -376,7 +375,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private void openPokemonPicker() {
-      MinimapSpriteResolver.SpriteRef selectedSprite = this.selectedPokemon == null ? null : this.selectedPokemonSprite();
+      PokemonModelIcons.Look selectedSprite = this.selectedPokemon == null ? null : this.selectedPokemonSprite();
       MinecraftClient.getInstance()
          .setScreen(
             this.baitTab
@@ -397,10 +396,12 @@ public final class SnackCalculatorScreen extends FittedScreen {
       return species -> fishable.contains(species.key());
    }
 
-   private MinimapSpriteResolver.SpriteRef selectedPokemonSprite() {
+   private PokemonModelIcons.Look selectedPokemonSprite() {
       return this.selectedSpawnForm != null
-         ? MinimapSpriteResolver.spriteForSpawnForm(this.selectedPokemon, this.selectedSpawnForm, this.selectedFormLabel())
-         : MinimapSpriteResolver.spriteFor(this.selectedPokemon, this.pokemonSpritesCycle);
+         ? PokemonModelIcons.shiny(
+            PokemonModelIcons.lookForSpawnForm(this.selectedPokemon, this.selectedSpawnForm, this.selectedFormLabel()), MenuStateStore.maximizeShinyChance()
+         )
+         : PokemonModelIcons.shiny(PokemonModelIcons.lookFor(this.selectedPokemon, this.pokemonSpritesCycle), MenuStateStore.maximizeShinyChance());
    }
 
    private void selectMainPokemon(SpeciesInfo species) {
@@ -1069,7 +1070,10 @@ public final class SnackCalculatorScreen extends FittedScreen {
                   SpeciesInfo species = part(parts, 1).isBlank() ? null : DataIndex.get().species().get(part(parts, 1));
                   List<RowPart> row = new ArrayList<>();
                   if (species != null) {
-                     row.add(RowPart.sprite(species));
+                     PokemonModelIcons.Look look = part(parts, 5).isBlank()
+                        ? PokemonModelIcons.lookFor(species)
+                        : PokemonModelIcons.lookForSpawnForm(species, part(parts, 5), part(parts, 6));
+                     row.add(RowPart.sprite(species, PokemonModelIcons.shiny(look, "shiny".equals(part(parts, 7)))));
                   }
 
                   row.add(RowPart.text(part(parts, 2), TEXT_WHITE));
@@ -1366,7 +1370,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          int iconHeight = tileHeight - 13;
          if (tile.species() != null) {
             PokemonPickerScreen.drawPokemonIcon(
-               context, tile.species(), MinimapSpriteResolver.spriteFor(tile.species()), iconX, iconY, SPAWN_TILE_ICON_WIDTH, iconHeight
+               context, tile.species(), PokemonModelIcons.lookFor(tile.species()), iconX, iconY, SPAWN_TILE_ICON_WIDTH, iconHeight
             );
          } else {
             context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("-".equals(tile.rank()) ? "∅" : "?"), tileX + SPAWN_TILE_WIDTH / 2, iconY + 14, 10526880);
@@ -1710,7 +1714,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
                double perHour = snackPerHour(seasonings, chance);
                tooltip.addAll(rateTooltip(perHour, Seasoning.shinyChance(seasonings), shinyMode));
                tooltip.add(BIOME_MODEL_ASSUMPTIONS);
-               lines.add(card(this.selectedPokemon, this.selectedTargetDisplayName() + " · " + biomeName, CalcFormat.shortRate(perHour), tooltip));
+               lines.add(this.targetCard(this.selectedTargetDisplayName() + " · " + biomeName, CalcFormat.shortRate(perHour), tooltip, shinyMode));
                lines.add(snackStats(seasonings, CalcFormat.percent(chance) + " per try", shinyMode));
             } else {
                tooltip.add(BIOME_MODEL_ASSUMPTIONS);
@@ -1892,7 +1896,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          double perHour = recipe.catchesPerHour(simulation.targetChance(), false);
          tooltip.addAll(rateTooltip(perHour, recipe.shinyChance(), shinyMode));
          tooltip.add(BAIT_MODEL_ASSUMPTIONS);
-         lines.add(card(this.selectedPokemon, targetName + " · " + biomeName, CalcFormat.shortRate(perHour), tooltip));
+         lines.add(this.targetCard(targetName + " · " + biomeName, CalcFormat.shortRate(perHour), tooltip, shinyMode));
       } else {
          tooltip.add(BAIT_MODEL_ASSUMPTIONS);
          lines.add(card(null, biomeName, "", tooltip));
@@ -2077,7 +2081,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
 
       tooltip.add(BAIT_MODEL_ASSUMPTIONS);
-      lines.add(card(this.selectedPokemon, targetName + " · " + BiomeCatalog.friendlyName(best.biomeId()), CalcFormat.shortRate(perHour), tooltip));
+      lines.add(this.targetCard(targetName + " · " + BiomeCatalog.friendlyName(best.biomeId()), CalcFormat.shortRate(perHour), tooltip, options.shinyMode()));
       lines.add(baitStats(recipe, best.rod(), heldRod, best.chancePerBite(), options.shinyMode()));
       lines.add(this.fishingConditionsOutputLine(best.route()));
       if (result.biomes().size() > 1) {
@@ -2215,7 +2219,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
 
       tooltip.add(BIOME_MODEL_ASSUMPTIONS);
-      lines.add(card(this.selectedPokemon, targetName + " · " + BiomeCatalog.friendlyName(best.biomeId()), CalcFormat.shortRate(perHour), tooltip));
+      lines.add(this.targetCard(targetName + " · " + BiomeCatalog.friendlyName(best.biomeId()), CalcFormat.shortRate(perHour), tooltip, options.shinyMode()));
       lines.add(snackStats(best.seasonings(), CalcFormat.percent(best.chance()) + " per try", options.shinyMode()));
       for (int i = 0; i < result.combinations().size(); i++) {
          BestPokeSnackOptimizer.GlobalCombinationResult combination = result.combinations().get(i);
@@ -2267,7 +2271,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       boolean estimated = estimate != null && estimate.available();
       List<SpawnEntry> structureRoutes = this.selectedStructureFallbackRoutes(estimated);
       if (structureRoutes.isEmpty()) {
-         lines.add(card(this.selectedPokemon, targetName, "", List.of()));
+         lines.add(this.targetCard(targetName, "", List.of(), options.shinyMode()));
          lines.add("NOTE|No snack can spawn this Pokémon in this world.");
          this.statusLine = "";
          SessionDiagnostics.event("optimizer-no-result", "pokemon=" + pokemonKey + " recipe=not-calculated clearedIngredients=" + replacedIngredients + " " + options.cacheKey());
@@ -2283,7 +2287,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       List<String> tooltip = new ArrayList<>(rateTooltip(perHour, Seasoning.shinyChance(recipe), options.shinyMode()));
       tooltip.add("Place this snack inside the structure.");
       tooltip.add(estimated ? structureEstimateText(estimate) + " • " + estimate.biomeCount() + " biomes checked" : "The chance depends on the biome and where you place the snack.");
-      lines.add(card(this.selectedPokemon, targetName + " · " + structureDestination(structureRoutes), estimated ? CalcFormat.shortRate(perHour) : "", tooltip));
+      lines.add(this.targetCard(targetName + " · " + structureDestination(structureRoutes), estimated ? CalcFormat.shortRate(perHour) : "", tooltip, options.shinyMode()));
       lines.add(snackStats(recipe, estimated ? "~" + CalcFormat.percent(typical) + " inside" : "chance varies", options.shinyMode()));
       lines.add(this.routeOutputLine(route));
       this.statusLine = "";
@@ -2451,7 +2455,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          }
 
          lines.add("GAP|");
-         lines.add(card(this.selectedPokemon, targetName + " · here", CalcFormat.shortRate(perHour), tooltip));
+         lines.add(this.targetCard(targetName + " · here", CalcFormat.shortRate(perHour), tooltip, shinyMode));
          lines.add(snackStats(seasonings, CalcFormat.percent(chance) + " per try", shinyMode));
       }
 
@@ -2602,9 +2606,21 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
-   /** {@code CARD|speciesKey|title|rate|tooltip}: sprite, title and rate; the tooltip covers the whole row. */
+   /**
+    * {@code CARD|speciesKey|title|rate|tooltip|formKey|formLabel|shiny}: sprite, title and rate; the tooltip covers the
+    * whole row. The last three fields, empty or missing in older saved results, pick the sprite's model.
+    */
    private static String card(SpeciesInfo species, String title, String rate, List<String> tooltip) {
       return "CARD|" + (species == null ? "" : species.key()) + "|" + title + "|" + rate + "|" + String.join("\n", tooltip);
+   }
+
+   /** A card for the selected Pokémon, drawn in the form it was calculated for, and shiny when shiny priority was on. */
+   private String targetCard(String title, String rate, List<String> tooltip, boolean shiny) {
+      boolean hasForm = this.selectedPokemon != null && this.selectedSpawnForm != null;
+      return card(this.selectedPokemon, title, rate, tooltip)
+         + "|" + (hasForm ? this.selectedSpawnForm : "")
+         + "|" + (hasForm ? this.selectedFormLabel() : "")
+         + "|" + (shiny ? "shiny" : "");
    }
 
    /** {@code STATS|itemIds|text|tooltip|warning|warningTooltip}: item icons, a gray detail line and an optional red warning. */
@@ -2655,7 +2671,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       Arrays.fill(this.selected, Seasoning.NONE);
       this.resultSeasoningSignature = List.of();
       ArrayList lines = new ArrayList();
-      lines.add(card(this.selectedPokemon, targetName + " · fishing", "", List.of()));
+      lines.add(this.targetCard(targetName + " · fishing", "", List.of(), MenuStateStore.maximizeShinyChance()));
       lines.add("NOTE|No bait or biome could be worked out for these routes. Seasonings cleared.");
 
       for (int i = 0; i < entries.size(); i++) {
@@ -2725,7 +2741,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          BiomeCatalog.clearCache();
          BestPokeSnackOptimizer.clearCache();
          BestBaitOptimizer.clearCache();
-         MinimapSpriteResolver.invalidate();
+         PokemonModelIcons.invalidate();
          PerformanceWarmup.resetSpriteWarmup();
          if (this.selectedPokemon != null) {
             this.selectedPokemon = DataIndex.get().findSpecies(this.selectedPokemon.key());
@@ -3735,7 +3751,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          int drawn = 0;
          if (part.species() != null) {
             int size = Math.min(20, height);
-            PokemonPickerScreen.drawPokemonIcon(context, part.species(), MinimapSpriteResolver.spriteFor(part.species()), cursor, y + (height - size) / 2, size);
+            PokemonPickerScreen.drawPokemonIcon(context, part.species(), part.look(), cursor, y + (height - size) / 2, size);
             drawn = size + 4;
          } else if (!part.item().isEmpty()) {
             int itemY = y + (height - 16) / 2;
@@ -4105,8 +4121,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
          detail = "Save your Pokémon, seasonings, biome, and results.";
          titleColor = rememberEnabled ? "green" : "gray";
       } else if (isInsideButton(this.cycleSpritesButton, mouseX, mouseY)) {
-         title = "Moving sprites: " + (this.pokemonSpritesCycle ? "on" : "off");
-         detail = "Let Pokémon pictures switch between their forms.";
+         title = "Moving Pokémon: " + (this.pokemonSpritesCycle ? "on" : "off");
+         detail = "Animate Pokémon models and let them switch between their forms.";
          titleColor = this.pokemonSpritesCycle ? "blue" : "gray";
       } else if (isInsideButton(this.reloadButton, mouseX, mouseY)) {
          title = "Reload Pokémon data";
@@ -4225,33 +4241,33 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    /** One piece of a result row: text, an item, a Pokémon sprite or a gap, with its own hover tooltip. */
-   private record RowPart(String text, int color, ItemStack item, SpeciesInfo species, int width, List<String> tooltip, List<ItemStack> blocks) {
+   private record RowPart(String text, int color, ItemStack item, SpeciesInfo species, PokemonModelIcons.Look look, int width, List<String> tooltip, List<ItemStack> blocks) {
       static RowPart text(String text, int color) {
-         return new RowPart(text, color, ItemStack.EMPTY, null, -1, List.of(), List.of());
+         return new RowPart(text, color, ItemStack.EMPTY, null, null, -1, List.of(), List.of());
       }
 
       static RowPart item(ItemStack item) {
-         return new RowPart("", 0, item, null, -1, List.of(), List.of());
+         return new RowPart("", 0, item, null, null, -1, List.of(), List.of());
       }
 
-      static RowPart sprite(SpeciesInfo species) {
-         return new RowPart("", 0, ItemStack.EMPTY, species, -1, List.of(), List.of());
+      static RowPart sprite(SpeciesInfo species, PokemonModelIcons.Look look) {
+         return new RowPart("", 0, ItemStack.EMPTY, species, look, -1, List.of(), List.of());
       }
 
       static RowPart gap(int width) {
-         return new RowPart("", 0, ItemStack.EMPTY, null, width, List.of(), List.of());
+         return new RowPart("", 0, ItemStack.EMPTY, null, null, width, List.of(), List.of());
       }
 
       RowPart withTooltip(List<String> tooltip) {
-         return new RowPart(this.text, this.color, this.item, this.species, this.width, List.copyOf(tooltip), this.blocks);
+         return new RowPart(this.text, this.color, this.item, this.species, this.look, this.width, List.copyOf(tooltip), this.blocks);
       }
 
       RowPart withBlocks(List<ItemStack> blocks) {
-         return new RowPart(this.text, this.color, this.item, this.species, this.width, this.tooltip, List.copyOf(blocks));
+         return new RowPart(this.text, this.color, this.item, this.species, this.look, this.width, this.tooltip, List.copyOf(blocks));
       }
 
       RowPart withWidth(int width) {
-         return new RowPart(this.text, this.color, this.item, this.species, width, this.tooltip, this.blocks);
+         return new RowPart(this.text, this.color, this.item, this.species, this.look, width, this.tooltip, this.blocks);
       }
    }
 

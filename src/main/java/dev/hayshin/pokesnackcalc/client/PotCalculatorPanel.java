@@ -859,7 +859,7 @@ final class PotCalculatorPanel {
             int y = gridY + i / GRID_COLUMNS * CELL;
             boolean selected = info.key().equals(STATE.speciesKey);
             context.drawGuiTexture(selected ? SLOT_SELECTED : SLOT, x, y, CELL, CELL);
-            PokemonPickerScreen.drawPokemonIcon(context, info, MinimapSpriteResolver.spriteFor(info), x + 3, y + 3, 19);
+            PokemonPickerScreen.drawPokemonIcon(context, info, PokemonModelIcons.lookFor(info), x + 3, y + 3, 19);
             if (hit(mouseX, mouseY, x, y, CELL, CELL)) {
                PotCalculatorPanel.this.tooltip(List.of(Text.literal(info.displayName())), mouseX, mouseY);
             }
@@ -887,9 +887,10 @@ final class PotCalculatorPanel {
          this.formX = -1000;
          boolean onForm = false;
          if (species != null) {
-            MinimapSpriteResolver.SpriteRef sprite = form == null || form.key() == null
-               ? MinimapSpriteResolver.spriteFor(species)
-               : MinimapSpriteResolver.spriteForSpawnForm(species, form.key(), form.label());
+            PokemonModelIcons.Look sprite = PokemonModelIcons.shiny(
+               form == null || form.key() == null ? PokemonModelIcons.lookFor(species) : PokemonModelIcons.lookForSpawnForm(species, form.key(), form.label()),
+               shiny
+            );
             PokemonPickerScreen.drawPokemonIcon(context, species, sprite, x, y, 20);
             int textWidth = (STATE.baitTab ? this.rodX : this.markerX) - x - 25;
             String name = PotCalculatorPanel.this.trim(species.displayName(), textWidth);

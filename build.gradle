@@ -22,8 +22,10 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    // Dev client only; the mod reaches Cobblemon through reflection and doesn't compile against it.
+    // Compiled against for Cobblemon's GUI model renderer; players supply Cobblemon themselves.
+    modCompileOnly "com.cobblemon:fabric:${project.cobblemon_version}"
     modLocalRuntime "com.cobblemon:fabric:${project.cobblemon_version}"
+    modCompileOnly "net.fabricmc:fabric-language-kotlin:${project.fabric_kotlin_version}"
     modLocalRuntime "net.fabricmc:fabric-language-kotlin:${project.fabric_kotlin_version}"
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.3"
 }

@@ -87,7 +87,7 @@ public final class PerformanceWarmup {
          int min = Math.min(list.size(), 64);
          if (number >= 0 && number < min) {
             try {
-               MinimapSpriteResolver.spriteFor((SpeciesInfo)list.get(number));
+               PokemonModelIcons.lookFor((SpeciesInfo)list.get(number));
             } catch (Throwable error) {
                SessionDiagnostics.error("sprite-prewarm", error);
             } finally {

@@ -12,7 +12,7 @@ In a Campfire Pot, click the Poké Snack button under the recipe book button. A 
 - Uses spawn data from currently installed mods, enabled combined resource/data packs, configured data packs, and resources downloaded by AutoModpack instead of relying on one fixed Pokémon list.
 - Handles ordinary biome routes, structure routes, water routes, and fishing-only routes.
 - Calculates the best Poké Bait for Pokémon you can fish: where to cast, what to cook (or put straight on the rod), and the odds per bite. It reads Lure and Luck of the Sea from the Poké Rod in your hand or hotbar.
-- Shows form-specific sprites and lets compatible sprites cycle in the Pokémon browser.
+- Draws Pokémon with Cobblemon's own models, like the PC does, including forms, and can animate them and cycle through forms in the Pokémon browser.
 - Filters out Pokémon, forms, biomes, and structures that are not available in the current environment.
 - Offers calculation options for habitat fit, bite-reducer use, avoiding enchanted golden apples, and prioritizing shiny odds.
 - Shows the blocks, fluids, structures, light, weather, height, and other conditions used by a route.
@@ -31,7 +31,7 @@ CobbleSnack can only read resources that are installed or downloaded on your cli
 - Minecraft 1.21.1
 - Fabric Loader 0.16.0 or newer
 - Fabric API
-- Cobblemon 1.7.0 or newer
+- Cobblemon 1.8.0 or newer
 - Java 21
 
 Tom's Simple Storage is optional.
@@ -75,5 +75,3 @@ The finished mod is written to `build/libs/cobblesnack-1.0.1.jar`. A Java 21 JDK
 ## License
 
 CobbleSnack's code is available under the MIT License.
-
-The bundled E19-style minimap sprites are covered by the Mozilla Public License 2.0 and retain their original attribution. See `NOTICE` and `src/main/resources/META-INF/licenses/cobblesnack/`.

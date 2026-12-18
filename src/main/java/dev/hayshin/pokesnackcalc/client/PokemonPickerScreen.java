@@ -36,7 +36,7 @@ public final class PokemonPickerScreen extends FittedScreen {
    private static final int BACK_HEIGHT = 18;
    private final Screen parent;
    private final SpeciesInfo selected;
-   private final MinimapSpriteResolver.SpriteRef selectedSprite;
+   private final PokemonModelIcons.Look selectedSprite;
    private final Consumer<SpeciesInfo> onPicked;
    private final Predicate<SpeciesInfo> speciesFilter;
    private TextFieldWidget searchField;
@@ -83,13 +83,13 @@ public final class PokemonPickerScreen extends FittedScreen {
     * @param selectedSprite the sprite to show for {@code selected}, e.g. its chosen form; null uses the default sprite
     * @param onPicked called with the clicked Pokémon before this screen returns to {@code parent}
     */
-   public PokemonPickerScreen(Screen parent, SpeciesInfo selected, MinimapSpriteResolver.SpriteRef selectedSprite, Consumer<SpeciesInfo> onPicked) {
+   public PokemonPickerScreen(Screen parent, SpeciesInfo selected, PokemonModelIcons.Look selectedSprite, Consumer<SpeciesInfo> onPicked) {
       this(parent, selected, selectedSprite, onPicked, species -> true);
    }
 
    /** @param speciesFilter which Pokémon the grid may list at all, e.g. only those that can be fished */
    public PokemonPickerScreen(
-      Screen parent, SpeciesInfo selected, MinimapSpriteResolver.SpriteRef selectedSprite, Consumer<SpeciesInfo> onPicked, Predicate<SpeciesInfo> speciesFilter
+      Screen parent, SpeciesInfo selected, PokemonModelIcons.Look selectedSprite, Consumer<SpeciesInfo> onPicked, Predicate<SpeciesInfo> speciesFilter
    ) {
       super(Text.literal("Select Pokémon"));
       this.speciesFilter = speciesFilter;
@@ -678,10 +678,10 @@ public final class PokemonPickerScreen extends FittedScreen {
       int iconSize = Math.max(16, Math.min(cell.width(), cell.height() - labelSpace) - 2 * ICON_PADDING);
       int iconX = x + (cell.width() - iconSize) / 2;
       int iconY = y + (cell.height() - labelSpace - iconSize) / 2;
-      MinimapSpriteResolver.SpriteRef spriteRef = isSelected && this.selectedSprite != null
+      PokemonModelIcons.Look look = isSelected && this.selectedSprite != null
          ? this.selectedSprite
-         : MinimapSpriteResolver.spriteFor(cell.info(), this.spritesCycle);
-      drawPokemonIcon(context, cell.info(), spriteRef, iconX, iconY, iconSize);
+         : PokemonModelIcons.lookFor(cell.info(), this.spritesCycle);
+      drawPokemonIcon(context, cell.info(), look, iconX, iconY, iconSize);
       if (label != null) {
          int labelColor = isSelected ? 16777045 : 16777215;
          drawFittedCenteredText(context, this.textRenderer, label, x + cell.width() / 2, y + cell.height() - LABEL_HEIGHT, Math.max(8, cell.width() - 4), labelColor);
@@ -691,35 +691,17 @@ public final class PokemonPickerScreen extends FittedScreen {
       context.drawTextWithShadow(this.textRenderer, favorite ? "★" : "☆", x + cell.width() - 8, y + 1, favorite ? 16777045 : 14211288);
    }
 
-   /** Draws a Pokémon sprite, or its item icon when there is no sprite, in a {@code size}×{@code size} square. */
-   static void drawPokemonIcon(DrawContext context, SpeciesInfo species, MinimapSpriteResolver.SpriteRef spriteRef, int x, int y, int size) {
-      drawPokemonIcon(context, species, spriteRef, x, y, size, size);
+   /** Draws a Pokémon's model, or its item icon when Cobblemon has no model for it, in a {@code size}×{@code size} square. */
+   static void drawPokemonIcon(DrawContext context, SpeciesInfo species, PokemonModelIcons.Look look, int x, int y, int size) {
+      drawPokemonIcon(context, species, look, x, y, size, size);
    }
 
    /**
-    * Draws a Pokémon sprite trimmed to its visible pixels and scaled to fit a {@code width}×{@code height} box, centered;
-    * or its item icon when there is no sprite.
+    * Draws a Pokémon's model the way Cobblemon's PC does, fitted to a {@code width}×{@code height} box and clipped to it;
+    * or its item icon when Cobblemon has no model for it. Models move while "Moving Pokémon" is on.
     */
-   static void drawPokemonIcon(DrawContext context, SpeciesInfo species, MinimapSpriteResolver.SpriteRef spriteRef, int x, int y, int width, int height) {
-      if (spriteRef != null) {
-         MinimapSpriteResolver.useNearest(spriteRef);
-         MinimapSpriteResolver.Bounds bounds = MinimapSpriteResolver.opaqueBounds(spriteRef);
-         double scale = Math.min((double)width / bounds.width(), (double)height / bounds.height());
-         int drawWidth = Math.max(1, (int)Math.round(bounds.width() * scale));
-         int drawHeight = Math.max(1, (int)Math.round(bounds.height() * scale));
-         context.drawTexture(
-            spriteRef.texture(),
-            x + (width - drawWidth) / 2,
-            y + (height - drawHeight) / 2,
-            drawWidth,
-            drawHeight,
-            bounds.u(),
-            bounds.v(),
-            bounds.width(),
-            bounds.height(),
-            spriteRef.textureWidth(),
-            spriteRef.textureHeight()
-         );
+   static void drawPokemonIcon(DrawContext context, SpeciesInfo species, PokemonModelIcons.Look look, int x, int y, int width, int height) {
+      if (PokemonModelIcons.draw(context, look, x, y, width, height, MenuStateStore.cyclePokemonSprites())) {
          return;
       }
 

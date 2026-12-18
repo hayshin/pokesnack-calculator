@@ -282,16 +282,12 @@ public final class SessionDiagnostics {
          + mapSize("dev.hayshin.pokesnackcalc.calc.BiomeCatalog", "SPECIES_BIOME_CACHE")
          + ",optimizer="
          + mapSize("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "CACHE")
-         + ",sprites="
-         + mapSize("dev.hayshin.pokesnackcalc.client.MinimapSpriteResolver", "RESOLVED")
-         + ",formOptions="
-         + mapSize("dev.hayshin.pokesnackcalc.client.MinimapSpriteResolver", "FORM_OPTIONS")
-         + ",formSprites="
-         + mapSize("dev.hayshin.pokesnackcalc.client.MinimapSpriteResolver", "FORM_SPRITES")
-         + ",spriteDims="
-         + mapSize("dev.hayshin.pokesnackcalc.client.MinimapSpriteResolver", "DIMENSIONS")
-         + ",spriteJobs="
-         + collectionSize("dev.hayshin.pokesnackcalc.client.MinimapSpriteResolver", "PENDING_FORMS")
+         + ",models="
+         + mapSize("dev.hayshin.pokesnackcalc.client.PokemonModelIcons", "BASE")
+         + ",modelForms="
+         + mapSize("dev.hayshin.pokesnackcalc.client.PokemonModelIcons", "SPAWN_FORMS")
+         + ",modelStates="
+         + mapSize("dev.hayshin.pokesnackcalc.client.PokemonModelIcons", "STATES")
          + ",icons="
          + mapSize("dev.hayshin.pokesnackcalc.client.PokemonIconFactory", "CACHE")
          + "}";

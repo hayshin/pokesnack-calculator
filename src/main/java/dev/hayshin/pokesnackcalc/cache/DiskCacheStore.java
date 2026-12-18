@@ -83,7 +83,7 @@ public final class DiskCacheStore {
          // Ingredients and the snack config come from data and config files too; rescan them on reload.
          dev.hayshin.pokesnackcalc.data.SeasoningCatalog.invalidate();
          dev.hayshin.pokesnackcalc.data.SnackConfig.install(null);
-         invokeStaticNoArgs("dev.hayshin.pokesnackcalc.client.MinimapSpriteResolver", "invalidate");
+         invokeStaticNoArgs("dev.hayshin.pokesnackcalc.client.PokemonModelIcons", "invalidate");
          clearStaticMap("dev.hayshin.pokesnackcalc.client.PokemonIconFactory", "CACHE");
          SessionDiagnostics.reload(index, System.nanoTime() - startNanos);
       }
