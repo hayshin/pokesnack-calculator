@@ -50,7 +50,6 @@ import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.block.Block;
 import net.minecraft.client.MinecraftClient;
@@ -137,9 +136,21 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private static final int INPUTS_ROW_MIN_WIDTH = 24 + 3 * 22 - 2 + GROUP_GAP + 80 + 48;
    /** Width of the form arrows at the right end of the Pokémon chip. */
    private static final int FORM_ARROWS_WIDTH = 22;
-   private static final Identifier TAB_TEXTURE = Identifier.ofVanilla("widget/button");
-   private static final Identifier TAB_TEXTURE_SELECTED = Identifier.ofVanilla("widget/button_highlighted");
-   private static final Identifier TAB_TEXTURE_DISABLED = Identifier.ofVanilla("widget/button_disabled");
+   /** Vanilla panel art, 9-sliced to the window's size: the panel is 248×166 in a 256×256 texture with 4px corners. */
+   private static final Identifier PANEL_TEXTURE = Identifier.ofVanilla("textures/gui/demo_background.png");
+   private static final int PANEL_TEXTURE_WIDTH = 248;
+   private static final int PANEL_TEXTURE_HEIGHT = 166;
+   private static final int PANEL_CORNER = 4;
+   /** Space between the panel's border and its controls. */
+   private static final int WINDOW_PADDING = 7;
+   private static final int WINDOW_MAX_WIDTH = 520;
+   private static final int WINDOW_MAX_HEIGHT = 300;
+   /** Margin kept between the window (tabs included) and the screen edge. */
+   private static final int WINDOW_MARGIN = 4;
+   /** How far the Snack/Bait tabs stick out above the window. */
+   private static final int TAB_HEIGHT = 16;
+   private static final int PANEL_COLOR = 0xFFC6C6C6;
+   private static final int PANEL_TEXT_COLOR = 0x404040;
    private static final int CHIP_ICON_SIZE = 16;
    private static final int RESULT_LINE_HEIGHT = 12;
    private static final int SPAWN_TILE_WIDTH = 46;
@@ -153,7 +164,10 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private int uiLeft;
    private int uiTop;
    private int uiWidth;
-   private int inputPanelBottom;
+   private int windowX;
+   private int windowY;
+   private int windowWidth;
+   private int windowHeight;
    private int biomeX;
    private int biomeWidth;
    private SpeciesInfo formChoicesSpecies;
@@ -180,12 +194,17 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
    @Override
    protected int minLayoutWidth() {
-      return 16 + this.leftColumnMinWidth() + GROUP_GAP + INPUTS_ROW_MIN_WIDTH;
+      return 2 * WINDOW_MARGIN + this.minWindowWidth();
    }
 
    @Override
    protected int minLayoutHeight() {
       return 260;
+   }
+
+   /** The narrowest window whose rows still fit: the Pokémon column plus the inputs row, inside the padding. */
+   private int minWindowWidth() {
+      return 2 * WINDOW_PADDING + this.leftColumnMinWidth() + GROUP_GAP + INPUTS_ROW_MIN_WIDTH;
    }
 
    private int calculateButtonMinWidth() {
@@ -199,9 +218,14 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
    @Override
    protected void initLayout() {
-      this.uiLeft = 8;
-      this.uiWidth = Math.max(280, this.width - 16);
-      this.uiTop = 20;
+      // A centered window: as wide as the rows need, growing up to WINDOW_MAX_WIDTH, with the tabs on its top edge.
+      this.windowWidth = Math.max(this.minWindowWidth(), Math.min(WINDOW_MAX_WIDTH, this.width - 2 * WINDOW_MARGIN));
+      this.windowHeight = Math.max(160, Math.min(WINDOW_MAX_HEIGHT, this.height - 2 * WINDOW_MARGIN - TAB_HEIGHT));
+      this.windowX = (this.width - this.windowWidth) / 2;
+      this.windowY = (this.height - this.windowHeight + TAB_HEIGHT) / 2;
+      this.uiLeft = this.windowX + WINDOW_PADDING;
+      this.uiWidth = this.windowWidth - 2 * WINDOW_PADDING;
+      this.uiTop = this.windowY + WINDOW_PADDING;
       int right = this.uiLeft + this.uiWidth;
       boolean fromTomTerminal = TomStorageBridge.isTomTerminalScreen(this.parent);
       int spare = Math.max(0, this.uiWidth - GROUP_GAP - this.leftColumnMinWidth() - INPUTS_ROW_MIN_WIDTH);
@@ -212,11 +236,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
          this.outputLines = List.of(this.tabHint());
       }
 
-      // Tabs in the title row.
-      int tabWidth = Math.max(this.textRenderer.getWidth(SNACK_TAB_LABEL), this.textRenderer.getWidth(BAIT_TAB_LABEL)) + 24;
-      int tabsX = this.width / 2 - tabWidth - 2;
+      // Tabs on the window's top edge, from its left corner.
+      int tabWidth = Math.max(this.textRenderer.getWidth(SNACK_TAB_LABEL), this.textRenderer.getWidth(BAIT_TAB_LABEL)) + 20;
+      int tabsX = this.windowX + 4;
       this.snackTabButton = this.addDrawableChild(this.tabButton(SNACK_TAB_LABEL, false, tabsX, tabWidth));
-      this.baitTabButton = this.addDrawableChild(this.tabButton(BAIT_TAB_LABEL, true, tabsX + tabWidth + 4, tabWidth));
+      this.baitTabButton = this.addDrawableChild(this.tabButton(BAIT_TAB_LABEL, true, tabsX + tabWidth + 2, tabWidth));
 
       // Row 1: Pokémon chip (form arrows inside it), seasoning slots, biome.
       int rowY = this.uiTop;
@@ -316,23 +340,23 @@ public final class SnackCalculatorScreen extends FittedScreen {
          this.pullFullRecipeButton = null;
       }
 
-      this.inputPanelBottom = giveY + 20;
+      int bottomBarY = this.windowY + this.windowHeight - WINDOW_PADDING - 20;
       this.resultsX = this.uiLeft;
-      this.resultsY = this.inputPanelBottom + 12;
+      this.resultsY = giveY + 20 + 6;
       this.resultsWidth = this.uiWidth;
-      this.resultsHeight = Math.max(60, this.height - this.resultsY - 38);
+      this.resultsHeight = Math.max(40, bottomBarY - 6 - this.resultsY);
       this.rememberButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleRememberState()).dimensions(this.uiLeft, this.height - 28, 20, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.toggleRememberState()).dimensions(this.uiLeft, bottomBarY, 20, 20).build()
       );
       this.cycleSpritesButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.toggleSpriteCycling()).dimensions(this.uiLeft + 24, this.height - 28, 20, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.toggleSpriteCycling()).dimensions(this.uiLeft + 24, bottomBarY, 20, 20).build()
       );
       MinimapSpriteResolver.auditInstalledMappings();
       this.reloadButton = this.addDrawableChild(
-         ButtonWidget.builder(Text.empty(), item -> this.reloadData()).dimensions(this.uiLeft + 48, this.height - 28, 20, 20).build()
+         ButtonWidget.builder(Text.empty(), item -> this.reloadData()).dimensions(this.uiLeft + 48, bottomBarY, 20, 20).build()
       );
       this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Done"), item -> this.close()).dimensions(this.uiLeft + this.uiWidth - 50, this.height - 28, 50, 20).build()
+         ButtonWidget.builder(Text.literal("Done"), item -> this.close()).dimensions(this.uiLeft + this.uiWidth - 50, bottomBarY, 50, 20).build()
       );
       if (this.availableBiomes.isEmpty()) {
          this.refreshAvailableBiomes();
@@ -3112,22 +3136,71 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    /**
-    * A Snack/Bait tab. The open tab is drawn highlighted with white text and the other one plain with gray text, so the
-    * open tab no longer looks disabled.
+    * A Snack/Bait tab on the window's top edge, cut from the same panel art. The open tab joins the window (its bottom
+    * border is painted over); the other sits behind it, a little lower and darker.
     */
    private ButtonWidget tabButton(String label, boolean bait, int x, int width) {
-      return new ButtonWidget(x, 1, width, 16, Text.literal(label), item -> this.switchTab(bait), Supplier::get) {
+      return new ButtonWidget(x, this.windowY - TAB_HEIGHT, width, TAB_HEIGHT, Text.literal(label), item -> this.switchTab(bait), Supplier::get) {
          @Override
          protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-            boolean open = SnackCalculatorScreen.this.baitTab == bait;
-            Identifier texture = open || this.active && this.isSelected() ? TAB_TEXTURE_SELECTED : this.active ? TAB_TEXTURE : TAB_TEXTURE_DISABLED;
-            RenderSystem.enableBlend();
-            RenderSystem.enableDepthTest();
-            context.drawGuiTexture(texture, this.getX(), this.getY(), this.getWidth(), this.getHeight());
-            int color = open || this.active && this.isHovered() ? 0xFFFFFF : 0xA0A0A0;
-            this.drawMessage(context, SnackCalculatorScreen.this.textRenderer, color | 0xFF000000);
+            SnackCalculatorScreen screen = SnackCalculatorScreen.this;
+            boolean open = screen.baitTab == bait;
+            int x = this.getX();
+            int top = this.getY() + (open ? 0 : 2);
+            int joinY = screen.windowY;
+            // Draw a taller panel and clip it at the window, so the tab has no bottom border of its own.
+            screen.enableLayoutScissor(context, x, top, x + this.getWidth(), open ? joinY + 3 : joinY);
+            if (!open) {
+               context.setShaderColor(0.82F, 0.82F, 0.82F, 1.0F);
+            }
+
+            screen.drawPanel(context, x, top, this.getWidth(), joinY - top + 8);
+            context.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            context.disableScissor();
+            if (open) {
+               context.fill(x + 3, joinY, x + this.getWidth() - 3, joinY + 3, PANEL_COLOR);
+            }
+
+            int color = open || this.active && this.isHovered() ? PANEL_TEXT_COLOR : 0x5A5A5A;
+            int textX = x + (this.getWidth() - screen.textRenderer.getWidth(this.getMessage())) / 2;
+            context.drawText(screen.textRenderer, this.getMessage(), textX, top + 5, color, false);
          }
       };
+   }
+
+   /** The vanilla panel (as in the demo screen), 9-sliced: corners stay as they are, edges and middle stretch. */
+   private void drawPanel(DrawContext context, int x, int y, int width, int height) {
+      int c = PANEL_CORNER;
+      int midWidth = width - 2 * c;
+      int midHeight = height - 2 * c;
+      int texMidWidth = PANEL_TEXTURE_WIDTH - 2 * c;
+      int texMidHeight = PANEL_TEXTURE_HEIGHT - 2 * c;
+      int rightU = PANEL_TEXTURE_WIDTH - c;
+      int bottomV = PANEL_TEXTURE_HEIGHT - c;
+      this.panelPiece(context, x, y, c, c, 0, 0, c, c);
+      this.panelPiece(context, x + c, y, midWidth, c, c, 0, texMidWidth, c);
+      this.panelPiece(context, x + width - c, y, c, c, rightU, 0, c, c);
+      this.panelPiece(context, x, y + c, c, midHeight, 0, c, c, texMidHeight);
+      this.panelPiece(context, x + c, y + c, midWidth, midHeight, c, c, texMidWidth, texMidHeight);
+      this.panelPiece(context, x + width - c, y + c, c, midHeight, rightU, c, c, texMidHeight);
+      this.panelPiece(context, x, y + height - c, c, c, 0, bottomV, c, c);
+      this.panelPiece(context, x + c, y + height - c, midWidth, c, c, bottomV, texMidWidth, c);
+      this.panelPiece(context, x + width - c, y + height - c, c, c, rightU, bottomV, c, c);
+   }
+
+   private void panelPiece(DrawContext context, int x, int y, int width, int height, int u, int v, int regionWidth, int regionHeight) {
+      if (width > 0 && height > 0) {
+         context.drawTexture(PANEL_TEXTURE, x, y, width, height, u, v, regionWidth, regionHeight, 256, 256);
+      }
+   }
+
+   /** A sunken box like an inventory slot's: dark top and left edge, white bottom and right edge. */
+   private static void drawInset(DrawContext context, int x, int y, int width, int height, int fillColor) {
+      context.fill(x, y, x + width, y + height, fillColor);
+      context.fill(x, y, x + width - 1, y + 1, 0xFF373737);
+      context.fill(x, y, x + 1, y + height - 1, 0xFF373737);
+      context.fill(x + 1, y + height - 1, x + width, y + height, 0xFFFFFFFF);
+      context.fill(x + width - 1, y + 1, x + width, y + height, 0xFFFFFFFF);
    }
 
    private List<FormSelectionScreen$FormOption> allFormChoices(SpeciesInfo species) {
@@ -3504,10 +3577,16 @@ public final class SnackCalculatorScreen extends FittedScreen {
       }
    }
 
+   /** The screen's usual blurred background, then the window panel and the results box, under the widgets. */
+   @Override
+   public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+      super.renderBackground(context, mouseX, mouseY, delta);
+      this.drawPanel(context, this.windowX, this.windowY, this.windowWidth, this.windowHeight);
+      drawInset(context, this.resultsX, this.resultsY, this.resultsWidth, this.resultsHeight, 0xFF262626);
+   }
+
    @Override
    protected void renderLayout(DrawContext context, int mouseX, int mouseY, float delta) {
-      context.fill(this.uiLeft - 5, this.uiTop - 2, this.uiLeft + this.uiWidth + 5, this.inputPanelBottom + 5, 1478694198);
-      context.fill(this.resultsX - 5, this.resultsY - 5, this.resultsX + this.resultsWidth + 5, this.resultsY + this.resultsHeight + 5, 1880625693);
       this.renderWidgets(context, mouseX, mouseY, delta);
       this.renderMainControlHighlights(context);
       this.renderPokemonChip(context, mouseX, mouseY);
@@ -3524,7 +3603,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
       this.hoveredResultAction = null;
 
       // Tile rows span several lines, so start a few lines early: a row scrolled half out of view still draws its lower part.
-      context.enableScissor(this.resultsX, this.resultsY, this.resultsX + this.resultsWidth, this.resultsY + this.resultsHeight);
+      this.enableLayoutScissor(context, this.resultsX, this.resultsY, this.resultsX + this.resultsWidth, this.resultsY + this.resultsHeight);
       ItemStack itemTooltip = ItemStack.EMPTY;
       int rowRight = this.resultsX + this.resultsWidth - 7;
       for (int i = Math.max(0, this.resultsScrollOffset - (SPAWN_TILE_LINES - 1)); i < this.resultsScrollOffset; i++) {
@@ -4113,11 +4192,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private boolean renderSnackPreview(DrawContext context, int mouseX, int mouseY) {
       int x = this.snackPreviewX;
       int y = this.snackPreviewY;
-      context.fill(x, y, x + 20, y + 20, -1067491489);
-      context.fill(x, y, x + 20, y + 1, -4737097);
-      context.fill(x, y + 19, x + 20, y + 20, -4737097);
-      context.fill(x, y, x + 1, y + 20, -4737097);
-      context.fill(x + 19, y, x + 20, y + 20, -4737097);
+      drawInset(context, x + 1, y + 1, 18, 18, 0xFF8B8B8B);
       if (!this.snackPreviewStack.isEmpty()) {
          context.drawItem(this.snackPreviewStack, x + 2, y + 2);
       }

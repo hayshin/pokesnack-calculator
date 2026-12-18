@@ -81,6 +81,14 @@ public abstract class FittedScreen extends Screen {
       return (int)Math.ceil(coordinate * this.fitScale);
    }
 
+   /**
+    * {@link DrawContext#enableScissor} for a rectangle in this screen's coordinates. The plain call ignores the fit
+    * scale, so it would clip the wrong area whenever the screen is scaled down.
+    */
+   protected final void enableLayoutScissor(DrawContext context, int x1, int y1, int x2, int y2) {
+      context.enableScissor(this.toWindowFloor(x1), this.toWindowFloor(y1), this.toWindowCeil(x2), this.toWindowCeil(y2));
+   }
+
    private double fromWindow(double coordinate) {
       return coordinate / this.fitScale;
    }
