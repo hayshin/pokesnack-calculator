@@ -1,11 +1,14 @@
 package dev.hayshin.pokesnackcalc.cache;
 
+import dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer;
+import dev.hayshin.pokesnackcalc.calc.BiomeCatalog;
 import dev.hayshin.pokesnackcalc.calc.BiomeReplacementPolicy;
+import dev.hayshin.pokesnackcalc.client.PokemonIconFactory;
+import dev.hayshin.pokesnackcalc.client.PokemonModelIcons;
 import dev.hayshin.pokesnackcalc.data.DataIndex;
 import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
-import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -279,52 +282,14 @@ public final class SessionDiagnostics {
 
    private static String cacheSizes() {
       return "caches{biomes="
-         + mapSize("dev.hayshin.pokesnackcalc.calc.BiomeCatalog", "SPECIES_BIOME_CACHE")
+         + BiomeCatalog.speciesCacheSize()
          + ",optimizer="
-         + mapSize("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "CACHE")
-         + ",models="
-         + mapSize("dev.hayshin.pokesnackcalc.client.PokemonModelIcons", "BASE")
-         + ",modelForms="
-         + mapSize("dev.hayshin.pokesnackcalc.client.PokemonModelIcons", "SPAWN_FORMS")
-         + ",modelStates="
-         + mapSize("dev.hayshin.pokesnackcalc.client.PokemonModelIcons", "STATES")
+         + BestPokeSnackOptimizer.cacheSize()
+         + ","
+         + PokemonModelIcons.cacheSizes()
          + ",icons="
-         + mapSize("dev.hayshin.pokesnackcalc.client.PokemonIconFactory", "CACHE")
+         + PokemonIconFactory.cacheSize()
          + "}";
-   }
-
-   private static int mapSize(String text, String value) {
-      try {
-         Field field = Class.forName(text).getDeclaredField(value);
-         field.setAccessible(true);
-         int number;
-         if (field.get(null) instanceof Map map) {
-            number = map.size();
-         } else {
-            number = -1;
-         }
-
-         return number;
-      } catch (Throwable error) {
-         return -1;
-      }
-   }
-
-   private static int collectionSize(String text, String value) {
-      try {
-         Field field = Class.forName(text).getDeclaredField(value);
-         field.setAccessible(true);
-         int number;
-         if (field.get(null) instanceof Collection collection) {
-            number = collection.size();
-         } else {
-            number = -1;
-         }
-
-         return number;
-      } catch (Throwable error) {
-         return -1;
-      }
    }
 
    private static String details() {

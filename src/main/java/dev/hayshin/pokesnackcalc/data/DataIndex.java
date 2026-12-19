@@ -37,7 +37,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 
 public final class DataIndex {
-   private static volatile DataIndex INSTANCE;
    private static volatile boolean CONTEXT_CACHE_CHECKED;
    private static volatile int AUDIT_SOURCES_RESTORED_ID;
    private static final java.util.concurrent.atomic.AtomicInteger GENERATIONS = new java.util.concurrent.atomic.AtomicInteger();
@@ -614,7 +613,21 @@ public final class DataIndex {
       return index;
    }
 
-   private static DataIndex load() {
+   /**
+    * Rebuilds an index that {@link DiskCacheStore} saved: species keyed by key and alias, spawns, warnings and the
+    * spawn rule file count. Derived lookups are rebuilt lazily as for a scanned index.
+    */
+   public static DataIndex restored(Map<String, SpeciesInfo> speciesByKey, List<SpawnEntry> spawns, List<String> warnings, int spawnRuleFileCount) {
+      DataIndex index = new DataIndex();
+      index.species.putAll(speciesByKey);
+      index.spawns.addAll(spawns);
+      index.warnings.addAll(warnings);
+      index.spawnRuleFileCount = spawnRuleFileCount;
+      return index;
+   }
+
+   /** Scans every installed data source. Callers should go through {@link #get()}, which caches the result. */
+   public static DataIndex load() {
       DataIndex index = new DataIndex();
       LinkedHashMap<String, DataIndex.ResourceJson> resourceByKey = collectResources(DataIndex::isInterestingCategory, index.warnings);
       index.parseResources(resourceByKey);

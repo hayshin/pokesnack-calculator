@@ -23,6 +23,10 @@ public final class BiomeCatalog {
    private BiomeCatalog() {
    }
 
+   public static int speciesCacheSize() {
+      return SPECIES_BIOME_CACHE.size();
+   }
+
    public static void clearCache() {
       SPECIES_BIOME_CACHE.clear();
       NATURAL_BIOME_CACHE.clear();

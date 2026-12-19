@@ -1,18 +1,25 @@
 package dev.hayshin.pokesnackcalc.cache;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import dev.hayshin.pokesnackcalc.calc.BestBaitOptimizer;
+import dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer;
+import dev.hayshin.pokesnackcalc.calc.BiomeCatalog;
+import dev.hayshin.pokesnackcalc.client.PokemonIconFactory;
+import dev.hayshin.pokesnackcalc.client.PokemonModelIcons;
 import dev.hayshin.pokesnackcalc.data.DataIndex;
+import dev.hayshin.pokesnackcalc.data.SeasoningCatalog;
+import dev.hayshin.pokesnackcalc.data.SnackConfig;
 import dev.hayshin.pokesnackcalc.data.SpawnCondition;
 import dev.hayshin.pokesnackcalc.data.SpawnEntry;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
@@ -28,6 +35,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.stream.Stream;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 
 public final class DiskCacheStore {
    private static final int SCHEMA = 6;
@@ -38,6 +47,10 @@ public final class DiskCacheStore {
    private static final String SPAWNS = "spawns.json";
    private static final String WARNINGS = "warnings.txt";
    private static final String README = "README.txt";
+   private static final Gson GSON = new Gson();
+   private static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
+   /** The one process-wide index, shared by every world and server. Guarded by {@code DataIndex.class}. */
+   private static volatile DataIndex current;
 
    private DiskCacheStore() {
    }
@@ -48,10 +61,9 @@ public final class DiskCacheStore {
 
    public static DataIndex currentIndex() {
       synchronized (DataIndex.class) {
-         DataIndex reflectedInstance = reflectedInstance();
-         if (reflectedInstance != null) {
-            SessionDiagnostics.indexReused(reflectedInstance);
-            return reflectedInstance;
+         if (current != null) {
+            SessionDiagnostics.indexReused(current);
+            return current;
          }
 
          long startNanos = System.nanoTime();
@@ -59,11 +71,11 @@ public final class DiskCacheStore {
          String source = "disk";
          if (index == null) {
             source = "source-scan";
-            index = scanSources();
+            index = DataIndex.load();
             save(index);
          }
 
-         setReflectedInstance(index);
+         current = index;
          SessionDiagnostics.indexReady(source, index, System.nanoTime() - startNanos);
          return index;
       }
@@ -72,56 +84,20 @@ public final class DiskCacheStore {
    public static void reloadIndex() {
       synchronized (DataIndex.class) {
          long startNanos = System.nanoTime();
-         DataIndex index = scanSources();
-         setReflectedInstance(index);
+         DataIndex index = DataIndex.load();
+         current = index;
          save(index);
-         invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BiomeCatalog", "clearCache");
-         invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "clearCache");
-         invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "clearPreparedIndex");
-         invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestBaitOptimizer", "clearCache");
-         invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestBaitOptimizer", "clearPreparedIndex");
+         BiomeCatalog.clearCache();
+         BestPokeSnackOptimizer.clearCache();
+         BestPokeSnackOptimizer.clearPreparedIndex();
+         BestBaitOptimizer.clearCache();
+         BestBaitOptimizer.clearPreparedIndex();
          // Ingredients and the snack config come from data and config files too; rescan them on reload.
-         dev.hayshin.pokesnackcalc.data.SeasoningCatalog.invalidate();
-         dev.hayshin.pokesnackcalc.data.SnackConfig.install(null);
-         invokeStaticNoArgs("dev.hayshin.pokesnackcalc.client.PokemonModelIcons", "invalidate");
-         clearStaticMap("dev.hayshin.pokesnackcalc.client.PokemonIconFactory", "CACHE");
+         SeasoningCatalog.invalidate();
+         SnackConfig.install(null);
+         PokemonModelIcons.invalidate();
+         PokemonIconFactory.clearCache();
          SessionDiagnostics.reload(index, System.nanoTime() - startNanos);
-      }
-   }
-
-   private static DataIndex scanSources() {
-      try {
-         Method method = DataIndex.class.getDeclaredMethod("load");
-         method.setAccessible(true);
-         if (method.invoke(null) instanceof DataIndex index) {
-            return index;
-         } else {
-            throw new IllegalStateException("DataIndex.load() returned no index");
-         }
-      } catch (ReflectiveOperationException error) {
-         throw new IllegalStateException("Could not scan PokeSnack Calculator source data", error);
-      }
-   }
-
-   private static DataIndex reflectedInstance() {
-      try {
-         Field field = DataIndex.class.getDeclaredField("INSTANCE");
-         field.setAccessible(true);
-         Object value = field.get(null);
-         DataIndex index;
-         return value instanceof DataIndex ? (index = (DataIndex)value) : null;
-      } catch (Throwable error) {
-         return null;
-      }
-   }
-
-   private static void setReflectedInstance(DataIndex index) {
-      try {
-         Field field = DataIndex.class.getDeclaredField("INSTANCE");
-         field.setAccessible(true);
-         field.set(null, index);
-      } catch (Throwable error) {
-         throw new IllegalStateException("Could not publish PokeSnack Calculator DataIndex", error);
       }
    }
 
@@ -155,9 +131,9 @@ public final class DiskCacheStore {
             try {
                Path cacheDirectory = cacheDirectory();
                Files.createDirectories(cacheDirectory);
-               Map speciesDocument = speciesDocument(index);
-               Map spawnsDocument = spawnsDocument(index);
-               LinkedHashMap metadata = new LinkedHashMap();
+               Map<String, Object> speciesDocument = speciesDocument(index);
+               Map<String, Object> spawnsDocument = spawnsDocument(index);
+               Map<String, Object> metadata = new LinkedHashMap<>();
                metadata.put("schema", SCHEMA);
                metadata.put("pokesnackCalculatorVersion", CACHE_VERSION);
                metadata.put("createdUtc", Instant.now().toString());
@@ -183,9 +159,9 @@ public final class DiskCacheStore {
 
    public static void releaseRuntimeCaches() {
       SessionDiagnostics.uiClose();
-      invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BiomeCatalog", "clearCache");
-      invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "clearCache");
-      invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestBaitOptimizer", "clearCache");
+      BiomeCatalog.clearCache();
+      BestPokeSnackOptimizer.clearCache();
+      BestBaitOptimizer.clearCache();
       SessionDiagnostics.afterEphemeralClear();
    }
 
@@ -196,21 +172,12 @@ public final class DiskCacheStore {
       }
    }
 
-   private static void releaseDataIndexOnly() {
-      try {
-         Field field = DataIndex.class.getDeclaredField("INSTANCE");
-         field.setAccessible(true);
-         field.set(null, null);
-      } catch (Throwable error) {
-      }
-   }
-
    private static boolean isCacheUsable() {
       try {
          Path cacheDirectory = cacheDirectory();
          Path path = cacheDirectory.resolve("metadata.json");
          if (Files.isRegularFile(path) && Files.isRegularFile(cacheDirectory.resolve("species.json")) && Files.isRegularFile(cacheDirectory.resolve("spawns.json"))) {
-            if (!(parseJson(Files.readString(path, StandardCharsets.UTF_8), Map.class) instanceof Map map)) {
+            if (!(parseJson(Files.readString(path, StandardCharsets.UTF_8)) instanceof Map<?, ?> map)) {
                return false;
             } else {
                if (intValue(map.get("schema"), -1) != SCHEMA) {
@@ -230,27 +197,18 @@ public final class DiskCacheStore {
 
    private static DataIndex readIndex() throws Exception {
       Path cacheDirectory = cacheDirectory();
-      Object speciesJson = parseJson(Files.readString(cacheDirectory.resolve("species.json"), StandardCharsets.UTF_8), Map.class);
-      Object spawnsJson = parseJson(Files.readString(cacheDirectory.resolve("spawns.json"), StandardCharsets.UTF_8), Map.class);
-      Object metadataJson = parseJson(Files.readString(cacheDirectory.resolve("metadata.json"), StandardCharsets.UTF_8), Map.class);
-      if (speciesJson instanceof Map speciesRoot && spawnsJson instanceof Map spawnsRoot) {
-         DataIndex index = new DataIndex();
-         Field speciesField = DataIndex.class.getDeclaredField("species");
-         Field spawnsField = DataIndex.class.getDeclaredField("spawns");
-         Field warningsField = DataIndex.class.getDeclaredField("warnings");
-         Field ruleFileCountField = DataIndex.class.getDeclaredField("spawnRuleFileCount");
-         speciesField.setAccessible(true);
-         spawnsField.setAccessible(true);
-         warningsField.setAccessible(true);
-         ruleFileCountField.setAccessible(true);
-         Map speciesByKey = (Map)speciesField.get(index);
-         List spawns = (List)spawnsField.get(index);
-         List warnings = (List)warningsField.get(index);
-         if (!(speciesRoot.get("species") instanceof List speciesArray)) {
+      Map<?, ?> speciesJson = parseJson(Files.readString(cacheDirectory.resolve("species.json"), StandardCharsets.UTF_8));
+      Map<?, ?> spawnsJson = parseJson(Files.readString(cacheDirectory.resolve("spawns.json"), StandardCharsets.UTF_8));
+      Map<?, ?> metadataJson = parseJson(Files.readString(cacheDirectory.resolve("metadata.json"), StandardCharsets.UTF_8));
+      if (speciesJson != null && spawnsJson != null) {
+         Map<String, SpeciesInfo> speciesByKey = new LinkedHashMap<>();
+         List<SpawnEntry> spawns = new ArrayList<>();
+         List<String> warnings = new ArrayList<>();
+         if (!(speciesJson.get("species") instanceof List<?> speciesArray)) {
             throw new IOException("species.json has no species array");
          } else {
             for (Object speciesElement : speciesArray) {
-               if (speciesElement instanceof Map speciesObject) {
+               if (speciesElement instanceof Map<?, ?> speciesObject) {
                   String key = stringValue(speciesObject.get("key"));
                   if (!key.isBlank()) {
                      SpeciesInfo species = new SpeciesInfo(key, stringValue(speciesObject.get("displayName")));
@@ -263,10 +221,9 @@ public final class DiskCacheStore {
                      species.setBaseAspects(stringList(speciesObject.get("baseAspects")));
                      species.setHitbox(doubleValue(speciesObject.get("hitboxWidth"), 1.0), doubleValue(speciesObject.get("hitboxHeight"), 1.0));
                      species.setBaseScale(doubleValue(speciesObject.get("baseScale"), 1.0));
-                     Object forms = speciesObject.get("forms");
-                     if (forms instanceof List) {
-                        for (Object formElement : (List)forms) {
-                           if (formElement instanceof Map formObject) {
+                     if (speciesObject.get("forms") instanceof List<?> forms) {
+                        for (Object formElement : forms) {
+                           if (formElement instanceof Map<?, ?> formObject) {
                               species.addForm(
                                  new SpeciesInfo.FormInfo(
                                     stringValue(formObject.get("name")),
@@ -292,16 +249,15 @@ public final class DiskCacheStore {
                }
             }
 
-            if (!(spawnsRoot.get("spawns") instanceof List spawnArray)) {
+            if (!(spawnsJson.get("spawns") instanceof List<?> spawnArray)) {
                throw new IOException("spawns.json has no spawns array");
             } else {
                for (Object spawnElement : spawnArray) {
-                  if (spawnElement instanceof Map spawnObject) {
-                     ArrayList multipliers = new ArrayList();
-                     Object multiplierArray = spawnObject.get("weightMultipliers");
-                     if (multiplierArray instanceof List) {
-                        for (Object multiplierElement : (List)multiplierArray) {
-                           if (multiplierElement instanceof Map multiplierObject) {
+                  if (spawnElement instanceof Map<?, ?> spawnObject) {
+                     List<SpawnEntry.WeightMultiplier> multipliers = new ArrayList<>();
+                     if (spawnObject.get("weightMultipliers") instanceof List<?> multiplierArray) {
+                        for (Object multiplierElement : multiplierArray) {
+                           if (multiplierElement instanceof Map<?, ?> multiplierObject) {
                               multipliers.add(
                                  new SpawnEntry.WeightMultiplier(
                                     doubleValue(multiplierObject.get("multiplier"), 1.0),
@@ -340,11 +296,8 @@ public final class DiskCacheStore {
                   }
                }
 
-               if (metadataJson instanceof Map metadata) {
-                  ruleFileCountField.setInt(index, intValue(metadata.get("spawnRuleFileCount"), 0));
-               }
-
-               return index;
+               int spawnRuleFileCount = metadataJson == null ? 0 : intValue(metadataJson.get("spawnRuleFileCount"), 0);
+               return DataIndex.restored(speciesByKey, spawns, warnings, spawnRuleFileCount);
             }
          }
       } else {
@@ -352,17 +305,17 @@ public final class DiskCacheStore {
       }
    }
 
-   private static Map<String, Object> speciesDocument(DataIndex index) throws Exception {
+   private static Map<String, Object> speciesDocument(DataIndex index) {
       IdentityHashMap<SpeciesInfo, List<String>> aliasesBySpecies = new IdentityHashMap<>();
 
       for (Entry<String, SpeciesInfo> entry : index.species().entrySet()) {
          aliasesBySpecies.computeIfAbsent(entry.getValue(), item -> new ArrayList<>()).add(entry.getKey());
       }
 
-      ArrayList speciesArray = new ArrayList();
+      List<Object> speciesArray = new ArrayList<>();
 
       for (SpeciesInfo species : index.uniqueSpecies()) {
-         LinkedHashMap speciesObject = new LinkedHashMap();
+         Map<String, Object> speciesObject = new LinkedHashMap<>();
          speciesObject.put("key", species.key());
          speciesObject.put("displayName", species.displayName());
          speciesObject.put("nationalPokedexNumber", species.nationalPokedexNumber());
@@ -379,16 +332,16 @@ public final class DiskCacheStore {
          aliases.remove(species.key());
          aliases.sort(String.CASE_INSENSITIVE_ORDER);
          speciesObject.put("aliases", aliases);
-         ArrayList formArray = new ArrayList();
+         List<Object> formArray = new ArrayList<>();
 
          for (SpeciesInfo.FormInfo formInfo : species.forms()) {
-            LinkedHashMap formObject = new LinkedHashMap();
+            Map<String, Object> formObject = new LinkedHashMap<>();
             formObject.put("name", formInfo.name());
             formObject.put("aspects", formInfo.aspects());
-            formObject.put("primaryType", privateField(formInfo, "primaryType"));
-            formObject.put("secondaryType", privateField(formInfo, "secondaryType"));
-            formObject.put("eggGroups", privateField(formInfo, "eggGroups"));
-            formObject.put("evYield", privateField(formInfo, "evYield"));
+            formObject.put("primaryType", formInfo.primaryType());
+            formObject.put("secondaryType", formInfo.secondaryType());
+            formObject.put("eggGroups", formInfo.eggGroups());
+            formObject.put("evYield", formInfo.evYield());
             formArray.add(formObject);
          }
 
@@ -396,17 +349,17 @@ public final class DiskCacheStore {
          speciesArray.add(speciesObject);
       }
 
-      LinkedHashMap document = new LinkedHashMap();
+      Map<String, Object> document = new LinkedHashMap<>();
       document.put("description", "Global PokeSnack Calculator species/form cache. Shared by every world/server.");
       document.put("species", speciesArray);
       return document;
    }
 
    private static Map<String, Object> spawnsDocument(DataIndex index) {
-      ArrayList spawnArray = new ArrayList(index.spawns().size());
+      List<Object> spawnArray = new ArrayList<>(index.spawns().size());
 
       for (SpawnEntry entry : index.spawns()) {
-         LinkedHashMap spawnObject = new LinkedHashMap();
+         Map<String, Object> spawnObject = new LinkedHashMap<>();
          spawnObject.put("id", entry.id);
          spawnObject.put("pokemon", entry.pokemonExpression);
          spawnObject.put("speciesKey", entry.speciesKey);
@@ -419,10 +372,10 @@ public final class DiskCacheStore {
 
          spawnObject.put("conditions", conditionListDocument(entry.conditions));
          spawnObject.put("antiConditions", conditionListDocument(entry.antiConditions));
-         ArrayList multiplierArray = new ArrayList();
+         List<Object> multiplierArray = new ArrayList<>();
 
          for (SpawnEntry.WeightMultiplier multiplier : entry.weightMultipliers) {
-            LinkedHashMap multiplierObject = new LinkedHashMap();
+            Map<String, Object> multiplierObject = new LinkedHashMap<>();
             multiplierObject.put("multiplier", multiplier.multiplier());
             multiplierObject.put("conditions", conditionListDocument(multiplier.conditions()));
             multiplierObject.put("antiConditions", conditionListDocument(multiplier.antiConditions()));
@@ -433,14 +386,14 @@ public final class DiskCacheStore {
          spawnArray.add(spawnObject);
       }
 
-      LinkedHashMap document = new LinkedHashMap();
+      Map<String, Object> document = new LinkedHashMap<>();
       document.put("description", "Global PokeSnack Calculator world-spawn cache. Shared by every world/server.");
       document.put("spawns", spawnArray);
       return document;
    }
 
    private static List<Object> conditionListDocument(List<SpawnCondition> conditions) {
-      ArrayList documents = new ArrayList();
+      List<Object> documents = new ArrayList<>();
 
       for (SpawnCondition condition : conditions) {
          documents.add(conditionDocument(condition));
@@ -450,20 +403,15 @@ public final class DiskCacheStore {
    }
 
    /** The condition's source JSON, so every field it was read with survives the cache. */
-   @SuppressWarnings("unchecked")
-   private static Map<String, Object> conditionDocument(SpawnCondition condition) {
-      try {
-         return (Map<String, Object>)parseJson(condition.json().toString(), Map.class);
-      } catch (Exception error) {
-         throw new IllegalStateException("Could not copy a spawn condition into the cache", error);
-      }
+   private static Map<?, ?> conditionDocument(SpawnCondition condition) {
+      return parseJson(condition.json().toString());
    }
 
-   private static List<SpawnCondition> conditionsFrom(Object value) throws Exception {
-      if (!(value instanceof List array)) {
+   private static List<SpawnCondition> conditionsFrom(Object value) {
+      if (!(value instanceof List<?> array)) {
          return List.of();
       } else {
-         ArrayList conditions = new ArrayList();
+         List<SpawnCondition> conditions = new ArrayList<>();
 
          for (Object element : array) {
             if (element instanceof Map<?, ?> source) {
@@ -485,9 +433,9 @@ public final class DiskCacheStore {
                   }
                }
 
-               Class jsonObjectClass = Class.forName("com.google.gson.JsonObject");
-               Object json = parseJson(compactJson(fields), jsonObjectClass);
-               if (SpawnCondition.class.getMethod("from", jsonObjectClass).invoke(null, json) instanceof SpawnCondition condition) {
+               // Round-trip through text so numbers parse as they do from data files.
+               SpawnCondition condition = SpawnCondition.from(GSON.fromJson(GSON.toJson(fields), JsonObject.class));
+               if (condition != null) {
                   conditions.add(condition);
                }
             }
@@ -497,27 +445,12 @@ public final class DiskCacheStore {
       }
    }
 
-   private static Object privateField(Object target, String name) throws Exception {
-      Field field = target.getClass().getDeclaredField(name);
-      field.setAccessible(true);
-      return field.get(target);
-   }
-
    static Path gameDirectoryForDiagnostics() {
       return gameDir();
    }
 
    private static Path gameDir() {
-      try {
-         Class loaderClass = Class.forName("net.fabricmc.loader.api.FabricLoader");
-         Object loader = loaderClass.getMethod("getInstance").invoke(null);
-         if (loaderClass.getMethod("getGameDir").invoke(loader) instanceof Path path) {
-            return path;
-         }
-      } catch (Throwable error) {
-      }
-
-      return Paths.get(".").toAbsolutePath().normalize();
+      return FabricLoader.getInstance().getGameDir();
    }
 
    private static String sourceFingerprint() {
@@ -546,21 +479,10 @@ public final class DiskCacheStore {
    }
 
    private static List<String> installedModFingerprints() {
-      ArrayList fingerprints = new ArrayList();
+      List<String> fingerprints = new ArrayList<>();
 
-      try {
-         Class loaderClass = Class.forName("net.fabricmc.loader.api.FabricLoader");
-         Object loader = loaderClass.getMethod("getInstance").invoke(null);
-         Object mods = loaderClass.getMethod("getAllMods").invoke(loader);
-         if (mods instanceof Iterable) {
-            for (Object mod : (Iterable)mods) {
-               Object metadata = mod.getClass().getMethod("getMetadata").invoke(mod);
-               String id = String.valueOf(metadata.getClass().getMethod("getId").invoke(metadata));
-               Object version = metadata.getClass().getMethod("getVersion").invoke(metadata);
-               fingerprints.add("mod:" + id + "=" + version);
-            }
-         }
-      } catch (Throwable error) {
+      for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+         fingerprints.add("mod:" + mod.getMetadata().getId() + "=" + mod.getMetadata().getVersion());
       }
 
       return fingerprints;
@@ -627,24 +549,13 @@ public final class DiskCacheStore {
       return "PokeSnack Calculator global disk cache\n=============================\n\nThis is ONE cache shared by every singleplayer world and every server.\nPokeSnack Calculator does not create per-world or per-server copies.\n\nFiles:\n  metadata.json  - cache version, source fingerprint and counts\n  species.json   - all cached Pokémon, forms, typings, EV yields and aliases\n  spawns.json    - all cached world spawn entries and parsed conditions\n  warnings.txt   - data-scan warnings/notes\n\nPokeSnack Calculator overwrites these same files when the source data changes or\nwhen you press Reload data. It does not keep old generations/history.\n\nHybrid RAM behavior:\n  These files remain the persistent/source-of-truth cache. At Minecraft\n  startup PokeSnack Calculator parses them once into ONE process-wide DataIndex and\n  reuses that same object across every world/server and every GUI open.\n  This is faster than reparsing species.json/spawns.json on every open.\n\n  Temporary optimizer/biome result caches are cleared whenever the main\n  PokeSnack Calculator screen closes. Sprite/icon lookups and the one DataIndex stay\n  resident for fast reopen, are bounded by the installed Pokemon/resources,\n  and are replaced (not duplicated) by Reload data.\n\nTemporary diagnostics:\n  config/pokesnack_calculator/diagnostics/session.log records timings, cache entry\n  counts and JVM memory snapshots. It is overwritten each Minecraft launch\n  and capped at 4 MiB.\n";
    }
 
-   private static String prettyJson(Object value) throws Exception {
-      Class builderClass = Class.forName("com.google.gson.GsonBuilder");
-      Object builder = builderClass.getConstructor().newInstance();
-      builderClass.getMethod("setPrettyPrinting").invoke(builder);
-      Object gson = builderClass.getMethod("create").invoke(builder);
-      return (String)gson.getClass().getMethod("toJson", Object.class).invoke(gson, value);
+   private static String prettyJson(Object value) {
+      return PRETTY_GSON.toJson(value);
    }
 
-   private static String compactJson(Object value) throws Exception {
-      Class gsonClass = Class.forName("com.google.gson.Gson");
-      Object gson = gsonClass.getConstructor().newInstance();
-      return (String)gsonClass.getMethod("toJson", Object.class).invoke(gson, value);
-   }
-
-   private static Object parseJson(String json, Class<?> type) throws Exception {
-      Class gsonClass = Class.forName("com.google.gson.Gson");
-      Object gson = gsonClass.getConstructor().newInstance();
-      return gsonClass.getMethod("fromJson", String.class, Class.class).invoke(gson, json, type);
+   /** Parses a JSON object into plain maps, lists, strings, doubles and booleans; null for anything else. */
+   private static Map<?, ?> parseJson(String json) {
+      return GSON.fromJson(json, Map.class);
    }
 
    private static void atomicWrite(Path path, String text) throws IOException {
@@ -664,24 +575,6 @@ public final class DiskCacheStore {
    private static void writeDiagnostic(String fileName, String message) {
       try {
          atomicWrite(cacheDirectory().resolve(fileName), message + System.lineSeparator());
-      } catch (Throwable error) {
-      }
-   }
-
-   private static void invokeStaticNoArgs(String className, String methodName) {
-      try {
-         Class.forName(className).getMethod(methodName).invoke(null);
-      } catch (Throwable error) {
-      }
-   }
-
-   private static void clearStaticMap(String className, String fieldName) {
-      try {
-         Field field = Class.forName(className).getDeclaredField(fieldName);
-         field.setAccessible(true);
-         if (field.get(null) instanceof Map map) {
-            map.clear();
-         }
       } catch (Throwable error) {
       }
    }

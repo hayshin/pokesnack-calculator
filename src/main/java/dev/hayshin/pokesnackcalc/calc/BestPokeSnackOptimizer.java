@@ -32,6 +32,10 @@ public final class BestPokeSnackOptimizer {
       CACHE.clear();
    }
 
+   public static int cacheSize() {
+      return CACHE.size();
+   }
+
    public static synchronized void clearPreparedIndex() {
       preparedData = null;
       preparedIndex = null;

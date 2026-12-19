@@ -146,7 +146,7 @@ final class PotCalculatorPanel {
       buttons.add(ui.toggle);
       buttons.add(ui.panel);
       buttons.add(ui.searchField);
-      if (ui.recipeBookOpen() || ui.narrow() || !PotScreenFields.available()) {
+      if (ui.recipeBookOpen() || ui.narrow()) {
          STATE.open = false;
       } else if (STATE.open) {
          ui.movePot(ui.openPotX());
@@ -198,7 +198,7 @@ final class PotCalculatorPanel {
       if (STATE.open) {
          STATE.open = false;
          this.movePot(this.closedPotX());
-      } else if (this.narrow() || !PotScreenFields.available()) {
+      } else if (this.narrow()) {
          this.openFullCalculator();
          return;
       } else {
@@ -216,13 +216,13 @@ final class PotCalculatorPanel {
 
    /** Moves the pot and every widget drawn on it (recipe book button, cook button, other mods' buttons). */
    private void movePot(int newX) {
-      int oldX = PotScreenFields.x(this.screen);
+      int oldX = this.screen.x;
       int delta = newX - oldX;
       if (delta == 0) {
          return;
       }
 
-      int potY = PotScreenFields.y(this.screen);
+      int potY = this.screen.y;
       for (ClickableWidget widget : Screens.getButtons(this.screen)) {
          if (widget != this.toggle && widget != this.searchField && widget != this.panel
             && widget.getX() >= oldX && widget.getX() < oldX + POT_WIDTH
@@ -231,7 +231,7 @@ final class PotCalculatorPanel {
          }
       }
 
-      PotScreenFields.setX(this.screen, newX);
+      this.screen.x = newX;
    }
 
    /** Runs every frame: follows the pot and gives way when the player opens the recipe book. */
@@ -240,8 +240,8 @@ final class PotCalculatorPanel {
          STATE.open = false;
       }
 
-      int potX = PotScreenFields.x(this.screen);
-      int potY = PotScreenFields.y(this.screen);
+      int potX = this.screen.x;
+      int potY = this.screen.y;
       // Under the recipe book button, left of the crafting grid.
       this.toggle.setPosition(potX + 5, potY + 55);
       this.panel.visible = STATE.open;
@@ -538,8 +538,8 @@ final class PotCalculatorPanel {
          return;
       }
 
-      int potX = PotScreenFields.x(this.screen);
-      int potY = PotScreenFields.y(this.screen);
+      int potX = this.screen.x;
+      int potY = this.screen.y;
       List<Slot> seasoningSlots = PotFiller.seasoningSlots(this.screen.getScreenHandler());
       for (int i = 0; i < seasoningSlots.size(); i++) {
          ItemStack wanted = i < row.ingredients().size() ? stack(row.ingredients().get(i).itemId()) : ItemStack.EMPTY;

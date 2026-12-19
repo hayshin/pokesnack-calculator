@@ -19,6 +19,14 @@ public final class PokemonIconFactory {
    private static final Identifier POKEMON_COMPONENT_ID = Identifier.of("cobblemon", "pokemon_item");
    private static final Map<String, ItemStack> CACHE = new ConcurrentHashMap<>();
 
+   public static void clearCache() {
+      CACHE.clear();
+   }
+
+   public static int cacheSize() {
+      return CACHE.size();
+   }
+
    private PokemonIconFactory() {
    }
 

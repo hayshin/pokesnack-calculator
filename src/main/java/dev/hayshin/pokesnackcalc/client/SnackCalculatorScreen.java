@@ -39,8 +39,6 @@ import dev.hayshin.pokesnackcalc.local.LocalSnapshot;
 import dev.hayshin.pokesnackcalc.local.LocalSpawnModel;
 import dev.hayshin.pokesnackcalc.local.StructureChoices;
 import dev.hayshin.pokesnackcalc.local.WorldState;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -266,10 +264,9 @@ public final class SnackCalculatorScreen extends FittedScreen {
       this.choosePokemonButton = this.addDrawableChild(
          ButtonWidget.builder(Text.empty(), item -> this.openPokemonPicker()).dimensions(this.uiLeft + 24, rowY, leftWidth - 24, 20).build()
       );
-      this.clearInputsButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("×"), item -> {
-         TomStorageBridge.clearInputs(this);
-         this.refreshButtonLabels();
-      }).dimensions(columnX, rowY, 20, 20).build());
+      this.clearInputsButton = this.addDrawableChild(
+         ButtonWidget.builder(Text.literal("×"), item -> this.clearInputs()).dimensions(columnX, rowY, 20, 20).build()
+      );
       this.seasoningButtons.clear();
       for (int i = 0; i < 3; i++) {
          int slot = i;
@@ -1556,11 +1553,36 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private void openSeasoningPicker(int slot) {
-      MinecraftClient.getInstance().setScreen(new SeasoningSelectionScreen(this, this.selected[slot], item -> {
+      MinecraftClient.getInstance().setScreen(new SeasoningSelectionScreen(this, this.selected[slot], List.of(this.selected), item -> {
          this.selected[slot] = item;
          this.refreshButtonLabels();
          this.saveRememberedState();
       }));
+   }
+
+   private void clearInputs() {
+      Arrays.fill(this.selected, Seasoning.NONE);
+      this.selectedBiomeId = null;
+      this.statusLine = "Cleared seasonings and biome.";
+      this.refreshButtonLabels();
+      this.saveRememberedState();
+   }
+
+   /** The screen the calculator was opened from, such as a Tom's Storage terminal; null when opened in the world. */
+   Screen parentScreen() {
+      return this.parent;
+   }
+
+   int giveAmount() {
+      return this.giveAmount;
+   }
+
+   List<Seasoning> selectedSeasonings() {
+      return List.of(this.selected);
+   }
+
+   void setStatusLine(String statusLine) {
+      this.statusLine = statusLine;
    }
 
    private List<Seasoning> currentSeasoningSignature() {
@@ -2701,7 +2723,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          }
       }
 
-      itemIds.addAll(TomStorageBridge.storedItemIds(this));
+      itemIds.addAll(TomStorageBridge.storedItemIds(this.parent));
       return itemIds;
    }
 
@@ -2882,23 +2904,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
    }
 
    private boolean pullFullRecipeAmount() {
-      try {
-         Field field = TomStorageBridge.class.getDeclaredField("pullFullRecipeAmount");
-         field.setAccessible(true);
-         return field.getBoolean(null);
-      } catch (Throwable error) {
-         return false;
-      }
+      return TomStorageBridge.pullFullRecipeAmount();
    }
 
    private void togglePullFullRecipeAmount() {
-      try {
-         Field field = TomStorageBridge.class.getDeclaredField("pullFullRecipeAmount");
-         field.setAccessible(true);
-         field.setBoolean(null, !field.getBoolean(null));
-      } catch (Throwable error) {
-      }
-
+      TomStorageBridge.setPullFullRecipeAmount(!TomStorageBridge.pullFullRecipeAmount());
       this.refreshButtonLabels();
    }
 
@@ -3007,7 +3017,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          return;
       }
 
-      MinecraftClient.getInstance().setScreen(SeasoningSelectionScreen.forExclusions(this, MenuStateStore.excludedIngredients(), excluded -> {
+      MinecraftClient.getInstance().setScreen(SeasoningSelectionScreen.forExclusions(this, List.of(this.selected), MenuStateStore.excludedIngredients(), excluded -> {
          MenuStateStore.setExcludedIngredients(excluded);
          BestPokeSnackOptimizer.clearCache();
          BestBaitOptimizer.clearCache();
@@ -3563,7 +3573,7 @@ public final class SnackCalculatorScreen extends FittedScreen {
          return true;
       }
 
-      boolean handled = SeasoningUiHelper.afterMouseClicked(super.onMouseClicked(mouseX, mouseY, button), this, button);
+      boolean handled = ButtonFocus.clearAfterClick(super.onMouseClicked(mouseX, mouseY, button), this, button);
       if (button == 0 && this.getFocused() instanceof ButtonWidget) {
          this.setFocused((Element)null);
       }

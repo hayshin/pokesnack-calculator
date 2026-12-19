@@ -1,0 +1,4 @@
+accessWidener v2 named
+# The Campfire Pot panel reads the pot screen's position and moves it aside, like the recipe book does.
+accessible field net/minecraft/client/gui/screen/ingame/HandledScreen x I
+accessible field net/minecraft/client/gui/screen/ingame/HandledScreen y I

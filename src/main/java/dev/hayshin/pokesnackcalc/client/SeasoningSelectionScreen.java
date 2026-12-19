@@ -18,14 +18,19 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
 
 public final class SeasoningSelectionScreen extends FittedScreen {
    private static final int ROW_HEIGHT = 18;
    private static final int BUTTON_HEIGHT = 16;
    private static final int ICON_BOX = 16;
+   private static final int GOLD = 0xFFFFD54A;
+   private static final int GOLD_SOFT = 0xB0F6C343;
    private static Seasoning.PickerGroup lastGroup = Seasoning.PickerGroup.ALL;
    private final Screen parent;
    private final Seasoning selected;
+   /** The seasonings in the calculator's slots, framed in gold in the list. */
+   private final List<Seasoning> inUse;
    private final Consumer<Seasoning> onSelected;
    /** Non-null in exclusion mode: the item ids the optimizer must not use, toggled by clicking rows. */
    private final Set<String> excluded;
@@ -62,27 +67,31 @@ public final class SeasoningSelectionScreen extends FittedScreen {
    private int insetHeight;
    private int bottomRowY;
 
-   public SeasoningSelectionScreen(Screen parent, Seasoning seasoning, Consumer<Seasoning> onSelected) {
+   public SeasoningSelectionScreen(Screen parent, Seasoning seasoning, List<Seasoning> inUse, Consumer<Seasoning> onSelected) {
       super(Text.literal("Select seasoning"));
       this.parent = parent;
       this.selected = seasoning == null ? Seasoning.NONE : seasoning;
+      this.inUse = List.copyOf(inUse);
       this.onSelected = onSelected;
       this.excluded = null;
       this.onExclusionsChanged = null;
    }
 
-   private SeasoningSelectionScreen(Screen parent, Set<String> excluded, Consumer<Set<String>> onExclusionsChanged) {
+   private SeasoningSelectionScreen(Screen parent, List<Seasoning> inUse, Set<String> excluded, Consumer<Set<String>> onExclusionsChanged) {
       super(Text.literal("Excluded ingredients (click to toggle)"));
       this.parent = parent;
       this.selected = Seasoning.NONE;
+      this.inUse = List.copyOf(inUse);
       this.onSelected = null;
       this.excluded = new LinkedHashSet<>(excluded);
       this.onExclusionsChanged = onExclusionsChanged;
    }
 
    /** A picker where clicking an ingredient toggles whether the optimizer may use it; each toggle is saved. */
-   public static SeasoningSelectionScreen forExclusions(Screen parent, Set<String> excluded, Consumer<Set<String>> onExclusionsChanged) {
-      return new SeasoningSelectionScreen(parent, excluded, onExclusionsChanged);
+   public static SeasoningSelectionScreen forExclusions(
+      Screen parent, List<Seasoning> inUse, Set<String> excluded, Consumer<Set<String>> onExclusionsChanged
+   ) {
+      return new SeasoningSelectionScreen(parent, inUse, excluded, onExclusionsChanged);
    }
 
    private boolean exclusionMode() {
@@ -308,7 +317,7 @@ public final class SeasoningSelectionScreen extends FittedScreen {
          this.setScrollFromMouse(mouseY);
          return true;
       } else {
-         return SeasoningUiHelper.afterMouseClicked(super.onMouseClicked(mouseX, mouseY, button), this, button);
+         return ButtonFocus.clearAfterClick(super.onMouseClicked(mouseX, mouseY, button), this, button);
       }
    }
 
@@ -373,7 +382,59 @@ public final class SeasoningSelectionScreen extends FittedScreen {
 
       String footer = this.footerText(this.filtered.size(), tabLabel(lastGroup), this.exclusionMode() ? this.excluded.size() : 0);
       context.drawText(this.textRenderer, footer, this.windowX + WINDOW_PADDING, this.bottomRowY + (BACK_HEIGHT - 8) / 2, GuiPanels.PANEL_TEXT_COLOR, false);
-      SeasoningUiHelper.afterPickerRender(this, context, mouseX, mouseY);
+      this.renderInUseMarkers(context, mouseX, mouseY);
+   }
+
+   /**
+    * Frames the seasonings already in the calculator's slots in gold; the one this slot holds pulses and gets an
+    * arrow. Then draws the tooltip of the icon under the mouse.
+    */
+   private void renderInUseMarkers(DrawContext context, int mouseX, int mouseY) {
+      ItemStack hoveredStack = ItemStack.EMPTY;
+
+      for (int i = 0; i < this.rowButtons.size(); i++) {
+         int index = this.scrollOffset + i;
+         if (index < 0 || index >= this.filtered.size()) {
+            continue;
+         }
+
+         Seasoning seasoning = this.filtered.get(index);
+         ButtonWidget button = this.rowButtons.get(i);
+         int iconX = button.getX() - 20;
+         int y = button.getY();
+         if (seasoning != Seasoning.NONE && this.inUse.contains(seasoning)) {
+            boolean current = seasoning == this.selected;
+            int borderColor = current ? pulsingGold() : GOLD;
+            context.drawBorder(iconX - 2, y - 2, this.rowButtonWidth + 23, 20, borderColor);
+            context.fill(iconX - 2, y, iconX, y + 16, current ? borderColor : GOLD_SOFT);
+            if (current) {
+               context.fill(iconX - 10, y + 7, iconX - 4, y + 9, GOLD);
+               context.fill(iconX - 5, y + 5, iconX - 4, y + 11, GOLD);
+               context.fill(iconX - 4, y + 6, iconX - 3, y + 10, GOLD);
+               context.fill(iconX - 3, y + 7, iconX - 2, y + 9, GOLD);
+            }
+         }
+
+         if (mouseX >= iconX && mouseX < iconX + 16 && mouseY >= y && mouseY < y + 16) {
+            hoveredStack = this.seasoningStack(seasoning);
+         }
+      }
+
+      if (!hoveredStack.isEmpty()) {
+         OverlayZ.push(context);
+
+         try {
+            context.drawItemTooltip(this.textRenderer, hoveredStack, mouseX, mouseY);
+         } finally {
+            OverlayZ.pop(context);
+         }
+      }
+   }
+
+   private static int pulsingGold() {
+      double phase = System.currentTimeMillis() % 1650L / 1650.0 * Math.PI * 2.0;
+      int alpha = (int)Math.round((Math.sin(phase) + 1.0) * 0.5 * 255.0);
+      return alpha << 24 | 0xFFC42D;
    }
 
    private void renderRowIcons(DrawContext context) {
@@ -456,6 +517,13 @@ public final class SeasoningSelectionScreen extends FittedScreen {
          return true;
       }
 
-      return SeasoningUiHelper.handlePickerKey(this, keyCode, scanCode, modifiers) ? true : super.keyPressed(keyCode, scanCode, modifiers);
+      if (keyCode == GLFW.GLFW_KEY_ESCAPE
+         || this.client.options.inventoryKey.matchesKey(keyCode, scanCode)
+         || PokeSnackCalcClient.matchesOpenCalculatorKey(keyCode, scanCode)) {
+         this.close();
+         return true;
+      }
+
+      return super.keyPressed(keyCode, scanCode, modifiers);
    }
 }

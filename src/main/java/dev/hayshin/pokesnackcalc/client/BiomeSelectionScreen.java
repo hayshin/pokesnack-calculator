@@ -214,7 +214,7 @@ public final class BiomeSelectionScreen extends FittedScreen {
          this.setScrollFromMouse(mouseY);
          return true;
       } else {
-         return SeasoningUiHelper.afterMouseClicked(super.onMouseClicked(mouseX, mouseY, button), this, button);
+         return ButtonFocus.clearAfterClick(super.onMouseClicked(mouseX, mouseY, button), this, button);
       }
    }
 

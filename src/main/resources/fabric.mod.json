@@ -9,6 +9,7 @@
   ],
   "license": "MIT",
   "icon": "assets/pokesnack_calculator/icon.png",
+  "accessWidener": "pokesnack_calculator.accesswidener",
   "environment": "client",
   "entrypoints": {
     "client": [

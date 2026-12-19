@@ -104,6 +104,11 @@ public final class PokemonModelIcons {
       STATES.clear();
    }
 
+   /** Cache sizes for the session log: base looks, spawn-form looks and floating states. */
+   public static String cacheSizes() {
+      return "models=" + BASE.size() + ",modelForms=" + SPAWN_FORMS.size() + ",modelStates=" + STATES.size();
+   }
+
    /**
     * Draws the model the way a PC slot does, scaled to a {@code width}×{@code height} box and clipped to it.
     *
