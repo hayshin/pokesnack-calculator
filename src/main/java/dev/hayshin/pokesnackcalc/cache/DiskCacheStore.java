@@ -30,7 +30,7 @@ import java.util.Map.Entry;
 import java.util.stream.Stream;
 
 public final class DiskCacheStore {
-   private static final int SCHEMA = 5;
+   private static final int SCHEMA = 6;
    private static final String CACHE_VERSION = "1.0.4";
    private static final Object IO_LOCK = new Object();
    private static final String METADATA = "metadata.json";
@@ -185,6 +185,7 @@ public final class DiskCacheStore {
       SessionDiagnostics.uiClose();
       invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BiomeCatalog", "clearCache");
       invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer", "clearCache");
+      invokeStaticNoArgs("dev.hayshin.pokesnackcalc.calc.BestBaitOptimizer", "clearCache");
       SessionDiagnostics.afterEphemeralClear();
    }
 
@@ -322,7 +323,9 @@ public final class DiskCacheStore {
                            doubleValue(spawnObject.get("weight"), 1.0),
                            conditionsFrom(spawnObject.get("conditions")),
                            conditionsFrom(spawnObject.get("antiConditions")),
-                           multipliers
+                           multipliers,
+                           "unknown",
+                           nullableString(spawnObject.get("splitGroup"))
                         )
                      );
                   }
@@ -410,6 +413,10 @@ public final class DiskCacheStore {
          spawnObject.put("context", entry.context);
          spawnObject.put("bucket", entry.bucket);
          spawnObject.put("weight", entry.weight);
+         if (entry.splitGroup != null) {
+            spawnObject.put("splitGroup", entry.splitGroup);
+         }
+
          spawnObject.put("conditions", conditionListDocument(entry.conditions));
          spawnObject.put("antiConditions", conditionListDocument(entry.antiConditions));
          ArrayList multiplierArray = new ArrayList();

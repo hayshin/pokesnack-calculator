@@ -40,6 +40,9 @@ public final class DataIndex {
    private static volatile DataIndex INSTANCE;
    private static volatile boolean CONTEXT_CACHE_CHECKED;
    private static volatile int AUDIT_SOURCES_RESTORED_ID;
+   private static final java.util.concurrent.atomic.AtomicInteger GENERATIONS = new java.util.concurrent.atomic.AtomicInteger();
+   /** Unique to this index in the session, for keying caches built from it. */
+   private final int generation = GENERATIONS.incrementAndGet();
    private final Map<String, SpeciesInfo> species = new LinkedHashMap<>();
    private final List<SpawnEntry> spawns = new ArrayList<>();
    private final List<String> warnings = new ArrayList<>();
@@ -115,6 +118,10 @@ public final class DataIndex {
 
    public Map<String, SpeciesInfo> species() {
       return Collections.unmodifiableMap(this.species);
+   }
+
+   public int generation() {
+      return this.generation;
    }
 
    public List<SpawnEntry> spawns() {
@@ -1172,7 +1179,9 @@ public final class DataIndex {
       if (isEnabled(json) && this.modsSatisfied(json)) {
          JsonElement spawnsJson = json.get("spawns");
          if (spawnsJson != null && spawnsJson.isJsonArray()) {
+            int spawnIndex = -1;
             for (JsonElement spawnJson : spawnsJson.getAsJsonArray()) {
+               spawnIndex++;
                String pokemonExpression;
                JsonObject spawn;
                if (spawnJson.isJsonObject()
@@ -1218,7 +1227,21 @@ public final class DataIndex {
                      List<SpawnCondition> conditions = conditionJson.stream().map(SpawnCondition::from).toList();
                      List<SpawnCondition> antiConditions = antiConditionJson.stream().map(SpawnCondition::from).toList();
                      List<SpawnEntry.WeightMultiplier> weightMultipliers = parseWeightMultipliers(spawn);
-                     this.spawns.add(new SpawnEntry(spawnId, pokemonExpression, speciesKey, positionType, bucket, weight, conditions, antiConditions, weightMultipliers, resource.resourceName()));
+                     this.spawns.addAll(
+                        SpawnEntry.split(
+                           spawnId,
+                           pokemonExpression,
+                           speciesKey,
+                           positionType,
+                           bucket,
+                           weight,
+                           conditions,
+                           antiConditions,
+                           weightMultipliers,
+                           resource.resourceName(),
+                           resource.resourceName() + "#" + spawnIndex
+                        )
+                     );
                   } else {
                      this.excludedSpawnRouteCount++;
                      this.recordExcludedRoute(

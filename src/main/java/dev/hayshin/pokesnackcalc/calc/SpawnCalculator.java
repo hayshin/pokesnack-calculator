@@ -42,6 +42,7 @@ public final class SpawnCalculator {
       int filteredByConditions = 0;
       int withExtraConditions = 0;
       int unknownSpecies = 0;
+      SpawnEntry.OncePerSpawn once = new SpawnEntry.OncePerSpawn();
 
       for (SpawnEntry entry : this.data.spawns()) {
          if (entry.isFishingRoute() || !biome.satisfiesEntryBiome(entry)) {
@@ -74,7 +75,7 @@ public final class SpawnCalculator {
          }
 
          double weight = baseWeight(biome, entry, profile) * recipe.weightFactor(species.resolveForSpawnString(entry.pokemonExpression));
-         if (weight <= 0.0) {
+         if (weight <= 0.0 || !once.admit(entry)) {
             continue;
          }
 

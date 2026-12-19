@@ -1,8 +1,10 @@
 package dev.hayshin.pokesnackcalc.data;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public final class SpawnEntry {
    public final String id;
@@ -11,10 +13,17 @@ public final class SpawnEntry {
    public final String context;
    public final String bucket;
    public final double weight;
+   /** None, or the one condition all of the entry's requirements are in: {@link #split} makes sure of it. */
    public final List<SpawnCondition> conditions;
    public final List<SpawnCondition> antiConditions;
    public final List<SpawnEntry.WeightMultiplier> weightMultipliers;
    public final boolean hasUnknownConditions;
+   /**
+    * Shared by the entries one multi-condition spawn was split into ({@link #split}), null otherwise. Cobblemon
+    * counts such a spawn once when any one of its conditions holds, so a pool of competitors must too: see
+    * {@link OncePerSpawn}.
+    */
+   public final String splitGroup;
    public String source;
 
    public SpawnEntry(
@@ -43,7 +52,28 @@ public final class SpawnEntry {
       List<SpawnEntry.WeightMultiplier> weightMultipliers,
       String source
    ) {
+      this(id, pokemonExpression, speciesKey, context, bucket, weight, conditions, antiConditions, weightMultipliers, source, null);
+   }
+
+   public SpawnEntry(
+      String id,
+      String pokemonExpression,
+      String speciesKey,
+      String context,
+      String bucket,
+      double weight,
+      List<SpawnCondition> conditions,
+      List<SpawnCondition> antiConditions,
+      List<SpawnEntry.WeightMultiplier> weightMultipliers,
+      String source,
+      String splitGroup
+   ) {
+      if (conditions.size() > 1) {
+         throw new IllegalArgumentException("A spawn entry holds at most one condition; use SpawnEntry.split: " + id);
+      }
+
       this.id = id;
+      this.splitGroup = splitGroup;
       this.pokemonExpression = pokemonExpression;
       this.speciesKey = speciesKey;
       this.bucket = bucket;
@@ -61,6 +91,43 @@ public final class SpawnEntry {
                multiplier -> multiplier.conditions.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
                   || multiplier.antiConditions.stream().anyMatch(condition -> !condition.unknownKeys.isEmpty())
             );
+   }
+
+   /**
+    * The spawn as entries with at most one condition each. Cobblemon accepts a spawn when any one of its conditions
+    * holds, so a spawn with several is the same as one spawn per condition, as long as a pool counts it once
+    * ({@link OncePerSpawn}). With one entry per condition, every check can treat an entry's conditions as one set of
+    * requirements.
+    *
+    * @param splitGroup a key unique to this spawn, shared by the entries it splits into
+    */
+   public static List<SpawnEntry> split(
+      String id,
+      String pokemonExpression,
+      String speciesKey,
+      String context,
+      String bucket,
+      double weight,
+      List<SpawnCondition> conditions,
+      List<SpawnCondition> antiConditions,
+      List<SpawnEntry.WeightMultiplier> weightMultipliers,
+      String source,
+      String splitGroup
+   ) {
+      if (conditions.size() <= 1) {
+         return List.of(new SpawnEntry(id, pokemonExpression, speciesKey, context, bucket, weight, conditions, antiConditions, weightMultipliers, source));
+      }
+
+      // The position type comes from the whole spawn: a rodType in any condition makes every part a fishing spawn.
+      String sharedContext = conditions.stream().anyMatch(condition -> !condition.rodTypes.isEmpty()) ? "fishing" : context;
+      List<SpawnEntry> entries = new ArrayList<>(conditions.size());
+      for (SpawnCondition condition : conditions) {
+         entries.add(
+            new SpawnEntry(id, pokemonExpression, speciesKey, sharedContext, bucket, weight, List.of(condition), antiConditions, weightMultipliers, source, splitGroup)
+         );
+      }
+
+      return List.copyOf(entries);
    }
 
    public void setSource(String source) {
@@ -165,6 +232,26 @@ public final class SpawnEntry {
       public WeightMultiplier {
          conditions = List.copyOf(conditions);
          antiConditions = List.copyOf(antiConditions);
+      }
+   }
+
+   /**
+    * Lets one entry per split spawn into a pool. Use one per pool, and ask it last, once an entry has passed every
+    * other check: the first entry of a spawn that gets that far is counted and its siblings are left out.
+    */
+   public static final class OncePerSpawn {
+      private Set<String> seen;
+
+      public boolean admit(SpawnEntry entry) {
+         if (entry.splitGroup == null) {
+            return true;
+         }
+
+         if (this.seen == null) {
+            this.seen = new HashSet<>();
+         }
+
+         return this.seen.add(entry.splitGroup);
       }
    }
 }

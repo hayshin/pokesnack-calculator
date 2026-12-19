@@ -43,6 +43,20 @@ public final class StructureSelectorPolicy {
       return fallbackIsUsable(normalize(selector), aetherLoaded);
    }
 
+   /**
+    * Reads the current world's structures, if it changed. Call it on the client thread before handing work that checks
+    * structures to another thread: off the client thread, this class only uses what was read last.
+    */
+   public static void refresh() {
+      currentState();
+   }
+
+   /** Names the structure state last read, for keying results that depend on which structures exist. */
+   public static String stateIdentity() {
+      StructureSelectorPolicy.RuntimeState state = runtimeState;
+      return state.identity() + "/" + state.source();
+   }
+
    public static boolean routeIsAvailable(SpawnEntry entry) {
       return entry != null && (!entry.hasStructureConstraint() || routeIsUsable(entry));
    }
@@ -317,6 +331,12 @@ public final class StructureSelectorPolicy {
          client = MinecraftClient.getInstance();
       } catch (Throwable error) {
          return StructureSelectorPolicy.RuntimeState.disconnected();
+      }
+
+      if (client != null && !client.isOnThread()) {
+         // A worker can't touch the world: a disconnect may be tearing down its registries. The client thread
+         // refreshes the state before it starts the work.
+         return runtimeState;
       }
 
       if (client != null && client.world != null) {

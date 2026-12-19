@@ -29,7 +29,10 @@ import java.util.Set;
 public final class SeasoningCatalog {
    public static final String BAIT_SEASONING_TAG = "cobblemon:recipe_filters/bait_seasoning";
    private static volatile SeasoningCatalog current;
+   private static final java.util.concurrent.atomic.AtomicInteger GENERATIONS = new java.util.concurrent.atomic.AtomicInteger();
 
+   /** Unique to this catalog in the session, for keying caches that depend on the ingredients. */
+   private final int generation = GENERATIONS.incrementAndGet();
    private final List<Ingredient> ingredients;
    private final Map<String, Ingredient> byItem;
    private final List<String> warnings;
@@ -98,6 +101,10 @@ public final class SeasoningCatalog {
       }
 
       return catalog;
+   }
+
+   public int generation() {
+      return this.generation;
    }
 
    /** Replaces the current catalog; used by tests and by "Reload data". */

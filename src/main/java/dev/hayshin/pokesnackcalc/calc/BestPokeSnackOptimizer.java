@@ -2,6 +2,7 @@ package dev.hayshin.pokesnackcalc.calc;
 
 import dev.hayshin.pokesnackcalc.cache.SessionDiagnostics;
 import dev.hayshin.pokesnackcalc.data.DataIndex;
+import dev.hayshin.pokesnackcalc.data.SeasoningCatalog;
 import dev.hayshin.pokesnackcalc.data.SpawnEntry;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
 import java.util.ArrayList;
@@ -52,9 +53,9 @@ public final class BestPokeSnackOptimizer {
          return new OptimizationResult(target, List.of(), 0, 0);
       }
 
-      String cacheKey = System.identityHashCode(this.data)
+      String cacheKey = this.data.generation()
          + ":" + BiomeReplacementPolicy.cacheIdentity()
-         + ":" + System.identityHashCode(Seasoning.values()[0])
+         + ":" + SeasoningCatalog.current().generation()
          + ":" + target.key()
          + ":form=" + (spawnFilter == null ? "" : SpeciesInfo.normalize(spawnFilter))
          + ":" + biomeIds.hashCode()
@@ -250,13 +251,14 @@ public final class BestPokeSnackOptimizer {
       }
 
       List<WeightedSpawn> spawns = new ArrayList<>();
+      SpawnEntry.OncePerSpawn once = new SpawnEntry.OncePerSpawn();
       for (IndexedSpawn spawn : competitors.compatible) {
          if (!biome.satisfiesEntryBiome(spawn.entry)) {
             continue;
          }
 
          double weight = SpawnCalculator.baseWeight(biome, spawn.entry, competitors.profile);
-         if (weight > 0.0) {
+         if (weight > 0.0 && once.admit(spawn.entry)) {
             boolean isTarget = spawn.speciesKey.equals(target.key()) && targetRoutes.contains(spawn.entry);
             spawns.add(new WeightedSpawn(spawn.bucket, weight, isTarget, spawn.traits));
          }

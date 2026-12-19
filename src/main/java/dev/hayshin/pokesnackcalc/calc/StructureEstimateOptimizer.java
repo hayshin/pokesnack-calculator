@@ -126,6 +126,7 @@ public final class StructureEstimateOptimizer {
 
             SpawnEnvironmentProfile profile = SpawnEnvironmentProfile.fromTarget(route);
             List<WeightedSpawn> spawns = new ArrayList<>();
+            SpawnEntry.OncePerSpawn once = new SpawnEntry.OncePerSpawn();
             for (SpawnEntry entry : spawnsByContext.getOrDefault(route.context, List.of())) {
                int bucket = SnackBuckets.indexOf(entry.bucket);
                SpeciesInfo species = bucket < 0 || !biome.satisfiesEntryBiome(entry) || !profile.isCompatible(entry) ? null : this.data.speciesOf(entry);
@@ -134,7 +135,7 @@ public final class StructureEstimateOptimizer {
                }
 
                double weight = SpawnCalculator.baseWeight(biome, entry, profile);
-               if (weight > 0.0) {
+               if (weight > 0.0 && once.admit(entry)) {
                   spawns.add(new WeightedSpawn(bucket, weight, targetRoutes.contains(entry), species.resolveForSpawnString(entry.pokemonExpression)));
                }
             }

@@ -137,6 +137,11 @@ public final class SnackCalculatorScreen extends FittedScreen {
    private ButtonWidget baitTabButton;
    private String hoveredResultAction;
    private boolean calculating;
+   /**
+    * The K screen opened last. A calculation still running when the player reopens K belongs to the old screen, and
+    * its result must not overwrite the remembered state the new one restored.
+    */
+   private static SnackCalculatorScreen live;
    private boolean restoredRememberedState;
    private int giveAmount = 1;
    private static final int ROW_HEIGHT = 24;
@@ -184,6 +189,22 @@ public final class SnackCalculatorScreen extends FittedScreen {
       this.pokemonSpritesCycle = MenuStateStore.cyclePokemonSprites();
       BiomeReplacementPolicy.refreshForCurrentConnection();
       this.restoreRememberedState();
+      live = this;
+   }
+
+   /** Whether this screen's finished calculation may still show its result and save state; see {@link #live}. */
+   private boolean isLive() {
+      return live == this;
+   }
+
+   /** The exception a calculation threw, without the CompletableFuture wrapper around it. */
+   static Throwable calculationError(Throwable error) {
+      Throwable cause = error;
+      while ((cause instanceof java.util.concurrent.CompletionException || cause instanceof java.util.concurrent.ExecutionException) && cause.getCause() != null) {
+         cause = cause.getCause();
+      }
+
+      return cause;
    }
 
    @Override
@@ -1986,10 +2007,16 @@ public final class SnackCalculatorScreen extends FittedScreen {
 
          return new SnackCalculatorScreen.BestCalculation(biomeResult, structureEstimate);
       }, OPTIMIZER_EXECUTOR).whenComplete((calculation, error) -> MinecraftClient.getInstance().execute(() -> {
+         if (!this.isLive()) {
+            return;
+         }
+
          this.calculating = false;
          if (error != null) {
-            this.statusLine = "Calculation failed: " + error.getClass().getSimpleName();
-            this.outputLines = List.of(error.getMessage() == null ? "Unknown calculation error." : error.getMessage());
+            Throwable cause = calculationError(error);
+            SessionDiagnostics.error("snack-optimizer", cause);
+            this.statusLine = "Calculation failed: " + cause.getClass().getSimpleName();
+            this.outputLines = List.of(cause.getMessage() == null ? "Unknown calculation error." : cause.getMessage());
             this.refreshButtonLabels();
             return;
          }
@@ -2029,6 +2056,8 @@ public final class SnackCalculatorScreen extends FittedScreen {
       RecipeCandidates.Options options,
       BaitRecipe.RodSetup heldRod
    ) {
+      // The worker checks structures with what the client thread read last; read the current world now.
+      StructureSelectorPolicy.refresh();
       this.calculating = true;
       this.statusLine = "Finding the best " + (options.shinyMode() ? "shiny " : "") + "bait for " + targetName + "...";
       this.outputLines = List.of("NOTE|Checking every biome and bait.");
@@ -2037,10 +2066,14 @@ public final class SnackCalculatorScreen extends FittedScreen {
       CompletableFuture.supplyAsync(
          () -> new BestBaitOptimizer(index).optimize(biomeLookup, pokemonKey, spawnFilter, heldRod, BAIT_RESULT_LIMIT, options), OPTIMIZER_EXECUTOR
       ).whenComplete((result, error) -> MinecraftClient.getInstance().execute(() -> {
+         if (!this.isLive()) {
+            return;
+         }
+
          this.calculating = false;
          if (error != null || result == null || result.biomes().isEmpty()) {
             if (error != null) {
-               SessionDiagnostics.event("bait-optimizer-error", "pokemon=" + pokemonKey + " error=" + error);
+               SessionDiagnostics.event("bait-optimizer-error", "pokemon=" + pokemonKey + " error=" + calculationError(error));
             }
 
             this.showFishingOnlyRoutes(targetName, pokemonKey, fishingRoutes);
@@ -2376,10 +2409,16 @@ public final class SnackCalculatorScreen extends FittedScreen {
          List<LocalSpawnModel.RankedRecipe> best = targetName == null ? List.of() : model.rank(targetEntries, options, 5);
          return new SnackCalculatorScreen.LocalCalculation(snapshot, modelled, current, best);
       }, OPTIMIZER_EXECUTOR).whenComplete((calculation, error) -> client.execute(() -> {
+         if (!this.isLive()) {
+            return;
+         }
+
          this.calculating = false;
          if (error != null) {
-            this.statusLine = "Simulation failed: " + error.getClass().getSimpleName();
-            this.outputLines = List.of(error.getMessage() == null ? "Unknown simulation error." : error.getMessage());
+            Throwable cause = calculationError(error);
+            SessionDiagnostics.error("local-simulation", cause);
+            this.statusLine = "Simulation failed: " + cause.getClass().getSimpleName();
+            this.outputLines = List.of(cause.getMessage() == null ? "Unknown simulation error." : cause.getMessage());
          } else {
             this.outputLines = List.copyOf(localResultLines(calculation, anchor, targetName, targetEntries, seasonings, shinyMode, nearbyPokemon, config));
             this.statusLine = "";

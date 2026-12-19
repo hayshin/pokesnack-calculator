@@ -32,81 +32,44 @@ public final class SpawnEnvironmentProfile {
    private SpawnEnvironmentProfile(SpawnEntry targetEntry) {
       this.targetEntry = targetEntry;
       this.context = targetEntry.context;
-      SpawnEnvironmentProfile.MutableRange skyLightRange = new SpawnEnvironmentProfile.MutableRange(0, 15);
-      SpawnEnvironmentProfile.MutableRange lightRange = new SpawnEnvironmentProfile.MutableRange(0, 15);
-      SpawnEnvironmentProfile.MutableRange yRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange widthRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange heightRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange depthRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange xRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      SpawnEnvironmentProfile.MutableRange zRange = new SpawnEnvironmentProfile.MutableRange(Integer.MIN_VALUE, Integer.MAX_VALUE);
-      Boolean needsSky = null;
-      Boolean needsRain = null;
-      Boolean needsThunder = null;
-      Boolean needsSlimeChunk = null;
-      Boolean needsSourceFluid = null;
-      Integer requiredMoonPhase = null;
-      List<List<String>> fluidSelectorGroups = new ArrayList<>();
-      List<String> requiredTimeRanges = new ArrayList<>();
-
-      for (SpawnCondition condition : targetEntry.conditions) {
-         skyLightRange.apply(condition.minSkyLight, condition.maxSkyLight);
-         lightRange.apply(condition.minLight, condition.maxLight);
-         yRange.apply(condition.minY, condition.maxY);
-         widthRange.apply(condition.minWidth, condition.maxWidth);
-         heightRange.apply(condition.minHeight, condition.maxHeight);
-         depthRange.apply(condition.minDepth, condition.maxDepth);
-         xRange.apply(condition.minX, condition.maxX);
-         zRange.apply(condition.minZ, condition.maxZ);
-         if (condition.canSeeSky != null) {
-            needsSky = mergeBoolean(needsSky, condition.canSeeSky);
-         }
-
-         if (condition.isRaining != null) {
-            needsRain = mergeBoolean(needsRain, condition.isRaining);
-         }
-
-         if (condition.isThundering != null) {
-            needsThunder = mergeBoolean(needsThunder, condition.isThundering);
-         }
-
-         if (condition.isSlimeChunk != null) {
-            needsSlimeChunk = mergeBoolean(needsSlimeChunk, condition.isSlimeChunk);
-         }
-
-         if (condition.fluidIsSource != null) {
-            needsSourceFluid = mergeBoolean(needsSourceFluid, condition.fluidIsSource);
-         }
-
-         if (requiredMoonPhase == null && condition.moonPhase != null) {
-            requiredMoonPhase = condition.moonPhase;
-         }
-
-         if (!condition.fluid.isEmpty()) {
-            fluidSelectorGroups.add(condition.fluid);
-         }
-
-         if (condition.timeRange != null && !condition.timeRange.isBlank()) {
-            requiredTimeRanges.add(condition.timeRange);
-         }
+      // A spawn entry has at most one condition (SpawnEntry.split), so it alone describes the target's spot.
+      SpawnCondition condition = targetEntry.conditions.isEmpty() ? null : targetEntry.conditions.get(0);
+      if (condition == null) {
+         this.skyLight = new SpawnEnvironmentProfile.Range(0, 15);
+         this.light = new SpawnEnvironmentProfile.Range(0, 15);
+         this.x = Range.ANY;
+         this.y = Range.ANY;
+         this.z = Range.ANY;
+         this.width = Range.ANY;
+         this.height = Range.ANY;
+         this.depth = Range.ANY;
+         this.canSeeSky = null;
+         this.isRaining = null;
+         this.isThundering = null;
+         this.isSlimeChunk = null;
+         this.fluidIsSource = null;
+         this.moonPhase = null;
+         this.fluidGroups = List.of();
+         this.timeRanges = List.of();
+         return;
       }
 
-      this.skyLight = skyLightRange.toRange();
-      this.light = lightRange.toRange();
-      this.x = xRange.toRange();
-      this.y = yRange.toRange();
-      this.z = zRange.toRange();
-      this.width = widthRange.toRange();
-      this.height = heightRange.toRange();
-      this.depth = depthRange.toRange();
-      this.canSeeSky = needsSky;
-      this.isRaining = needsRain;
-      this.isThundering = needsThunder;
-      this.isSlimeChunk = needsSlimeChunk;
-      this.fluidIsSource = needsSourceFluid;
-      this.moonPhase = requiredMoonPhase;
-      this.fluidGroups = List.copyOf(fluidSelectorGroups);
-      this.timeRanges = List.copyOf(requiredTimeRanges);
+      this.skyLight = Range.of(condition.minSkyLight, condition.maxSkyLight, 0, 15);
+      this.light = Range.of(condition.minLight, condition.maxLight, 0, 15);
+      this.x = Range.of(condition.minX, condition.maxX, Integer.MIN_VALUE, Integer.MAX_VALUE);
+      this.y = Range.of(condition.minY, condition.maxY, Integer.MIN_VALUE, Integer.MAX_VALUE);
+      this.z = Range.of(condition.minZ, condition.maxZ, Integer.MIN_VALUE, Integer.MAX_VALUE);
+      this.width = Range.of(condition.minWidth, condition.maxWidth, Integer.MIN_VALUE, Integer.MAX_VALUE);
+      this.height = Range.of(condition.minHeight, condition.maxHeight, Integer.MIN_VALUE, Integer.MAX_VALUE);
+      this.depth = Range.of(condition.minDepth, condition.maxDepth, Integer.MIN_VALUE, Integer.MAX_VALUE);
+      this.canSeeSky = condition.canSeeSky;
+      this.isRaining = condition.isRaining;
+      this.isThundering = condition.isThundering;
+      this.isSlimeChunk = condition.isSlimeChunk;
+      this.fluidIsSource = condition.fluidIsSource;
+      this.moonPhase = condition.moonPhase;
+      this.fluidGroups = condition.fluid.isEmpty() ? List.of() : List.of(condition.fluid);
+      this.timeRanges = condition.timeRange == null || condition.timeRange.isBlank() ? List.of() : List.of(condition.timeRange);
    }
 
    public static SpawnEnvironmentProfile fromTarget(SpawnEntry entry) {
@@ -412,25 +375,7 @@ public final class SpawnEnvironmentProfile {
    }
 
    private boolean timeRangesMayOverlap(String otherRange) {
-      for (String ownRange : this.timeRanges) {
-         if (!simpleTimeOverlap(ownRange, otherRange)) {
-            return false;
-         }
-      }
-
-      return true;
-   }
-
-   private static boolean simpleTimeOverlap(String first, String second) {
-      String firstRange = first.toLowerCase(Locale.ROOT).trim();
-      String secondRange = second.toLowerCase(Locale.ROOT).trim();
-      if (firstRange.equals(secondRange)) {
-         return true;
-      }
-
-      Set<String> daytime = Set.of("day", "morning", "dawn", "noon");
-      Set<String> nighttime = Set.of("night", "midnight");
-      return daytime.contains(firstRange) && nighttime.contains(secondRange) ? false : !nighttime.contains(firstRange) || !daytime.contains(secondRange);
+      return this.timeRanges.stream().allMatch(ownRange -> IntRanges.timeOverlaps(ownRange, otherRange));
    }
 
    private static boolean selectorMayOverlap(String first, String second) {
@@ -443,39 +388,14 @@ public final class SpawnEnvironmentProfile {
       }
    }
 
-   private static Boolean mergeBoolean(Boolean current, Boolean next) {
-      if (current == null) {
-         return next;
-      } else {
-         return current.equals(next) ? current : current;
-      }
-   }
-
-   private static final class MutableRange {
-      int min;
-      int max;
-
-      MutableRange(int min, int max) {
-         this.min = min;
-         this.max = max;
-      }
-
-      void apply(Integer lowerBound, Integer upperBound) {
-         if (lowerBound != null) {
-            this.min = Math.max(this.min, lowerBound);
-         }
-
-         if (upperBound != null) {
-            this.max = Math.min(this.max, upperBound);
-         }
-      }
-
-      SpawnEnvironmentProfile.Range toRange() {
-         return new SpawnEnvironmentProfile.Range(this.min, this.max);
-      }
-   }
-
    private record Range(int min, int max) {
+      static final Range ANY = new Range(Integer.MIN_VALUE, Integer.MAX_VALUE);
+
+      /** The condition's bounds within the default ones, as Cobblemon clamps light levels to 0-15. */
+      static Range of(Integer lowerBound, Integer upperBound, int defaultMin, int defaultMax) {
+         return new Range(lowerBound == null ? defaultMin : Math.max(defaultMin, lowerBound), upperBound == null ? defaultMax : Math.min(defaultMax, upperBound));
+      }
+
       boolean overlaps(Integer otherMin, Integer otherMax) {
          int lower = otherMin == null ? Integer.MIN_VALUE : otherMin;
          int upper = otherMax == null ? Integer.MAX_VALUE : otherMax;

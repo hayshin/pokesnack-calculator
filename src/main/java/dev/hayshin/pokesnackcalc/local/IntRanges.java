@@ -64,6 +64,28 @@ public final class IntRanges {
       return true;
    }
 
+   /**
+    * Whether some tick of the day is in both selectors. True when either names no tick it knows, since a name this
+    * table lacks may still match in Cobblemon, and leaving a competitor out would overstate the target's odds.
+    */
+   public static boolean timeOverlaps(String first, String second) {
+      int[][] firstRanges = TIME_CACHE.computeIfAbsent(first, key -> parse(key, TIME_NAMES));
+      int[][] secondRanges = TIME_CACHE.computeIfAbsent(second, key -> parse(key, TIME_NAMES));
+      if (firstRanges.length == 0 || secondRanges.length == 0) {
+         return true;
+      }
+
+      for (int[] a : firstRanges) {
+         for (int[] b : secondRanges) {
+            if (a[0] <= b[1] && b[0] <= a[1]) {
+               return true;
+            }
+         }
+      }
+
+      return false;
+   }
+
    /** Whether the ranges together cover every value of {@code range}. */
    private static boolean covered(int[] range, int[][] ranges) {
       int next = range[0];

@@ -1,5 +1,6 @@
 package dev.hayshin.pokesnackcalc.client;
 
+import dev.hayshin.pokesnackcalc.cache.SessionDiagnostics;
 import dev.hayshin.pokesnackcalc.calc.BaitRecipe;
 import dev.hayshin.pokesnackcalc.calc.BestBaitOptimizer;
 import dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer;
@@ -361,6 +362,7 @@ final class PotCalculatorPanel {
       BaitRecipe.RodSetup rod = HeldRodReader.read(this.client);
       // Structure availability depends on the world's registries, so it is read here rather than on the worker.
       StructureFallback structures = bait ? null : StructureFallback.of(index.findSpecies(key), routes);
+      StructureSelectorPolicy.refresh();
       // Again, in case the tab switched to Bait above.
       STATE.resultSettings = this.resultKey();
       STATE.calculating = true;
@@ -375,6 +377,7 @@ final class PotCalculatorPanel {
 
             STATE.calculating = false;
             if (error != null) {
+               SessionDiagnostics.error("pot-calculator", SnackCalculatorScreen.calculationError(error));
                STATE.message = "Calculation failed. Press K to try the full calculator.";
             } else if (rows.isEmpty()) {
                STATE.message = bait

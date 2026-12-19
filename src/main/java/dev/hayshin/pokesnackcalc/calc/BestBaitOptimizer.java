@@ -2,6 +2,7 @@ package dev.hayshin.pokesnackcalc.calc;
 
 import dev.hayshin.pokesnackcalc.cache.SessionDiagnostics;
 import dev.hayshin.pokesnackcalc.data.DataIndex;
+import dev.hayshin.pokesnackcalc.data.SeasoningCatalog;
 import dev.hayshin.pokesnackcalc.data.SnackConfig;
 import dev.hayshin.pokesnackcalc.data.SpawnCondition;
 import dev.hayshin.pokesnackcalc.data.SpawnEntry;
@@ -80,9 +81,10 @@ public final class BestBaitOptimizer {
       }
 
       List<String> biomeIds = BiomeCatalog.naturallySupportedBiomeIds(biomeLookup, this.data);
-      String cacheKey = System.identityHashCode(this.data)
+      String cacheKey = this.data.generation()
          + ":" + BiomeReplacementPolicy.cacheIdentity()
-         + ":" + System.identityHashCode(Seasoning.values()[0])
+         + ":" + SeasoningCatalog.current().generation()
+         + ":" + StructureSelectorPolicy.stateIdentity()
          + ":" + target.key()
          + ":form=" + (spawnFilter == null ? "" : SpeciesInfo.normalize(spawnFilter))
          + ":" + biomeIds.hashCode()
@@ -106,7 +108,9 @@ public final class BestBaitOptimizer {
       for (SpawnEntry route : targetRoutes) {
          BaitRecipe.RodSetup rod = rodFor(route, heldRod);
          SpawnEnvironmentProfile profile = SpawnEnvironmentProfile.fromTarget(route);
-         List<IndexedSpawn> compatible = index.stream().filter(spawn -> profile.isFishingCompatible(spawn.entry, rod.rodId(), rod.lure())).toList();
+         List<IndexedSpawn> compatible = index.stream()
+            .filter(spawn -> profile.isFishingCompatible(spawn.entry, rod.rodId(), rod.lure()) && StructureSelectorPolicy.routeIsAvailable(spawn.entry))
+            .toList();
          Set<String> requiredBait = requiredBait(route);
          List<BaitRecipe> recipes = recipesByRod.computeIfAbsent(rod, key -> candidates(traits, key, options))
             .stream()
@@ -141,7 +145,7 @@ public final class BestBaitOptimizer {
                double weight = SpawnCalculator.baseWeight(biome, spawn.entry, setup.profile, setup.rod);
                if (weight > 0.0) {
                   boolean isTarget = spawn.speciesKey.equals(target.key()) && targetRouteSet.contains(spawn.entry);
-                  bites.add(new WeightedBite(spawn.bucket, weight, isTarget, spawn.traits, spawn.baitIds));
+                  bites.add(new WeightedBite(spawn.bucket, weight, isTarget, spawn.traits, spawn.baitIds, spawn.entry.splitGroup));
                }
             }
 
@@ -248,6 +252,7 @@ public final class BestBaitOptimizer {
          SpawnEnvironmentProfile profile = SpawnEnvironmentProfile.fromTarget(route);
          List<IndexedSpawn> spawns = index.stream()
             .filter(spawn -> biome.satisfiesEntryBiome(spawn.entry) && profile.isFishingCompatible(spawn.entry, rod.rodId(), rod.lure()))
+            .filter(spawn -> StructureSelectorPolicy.routeIsAvailable(spawn.entry))
             .toList();
          Simulation simulation = speciesOdds(recipe, rod, route, spawns, profile, biome, bucketCount, target.key());
          Set<String> requiredBait = requiredBait(route);
@@ -277,13 +282,14 @@ public final class BestBaitOptimizer {
       double[] totals = new double[bucketCount];
       Map<String, double[]> bySpecies = new LinkedHashMap<>();
       Map<String, String> names = new LinkedHashMap<>();
+      SpawnEntry.OncePerSpawn once = new SpawnEntry.OncePerSpawn();
       for (IndexedSpawn spawn : spawns) {
          if (!spawn.baitIds.isEmpty() && (baitId == null || !spawn.baitIds.contains(baitId))) {
             continue;
          }
 
          double weight = SpawnCalculator.baseWeight(biome, spawn.entry, profile, rod) * recipe.weightFactor(spawn.traits);
-         if (weight <= 0.0) {
+         if (weight <= 0.0 || !once.admit(spawn.entry)) {
             continue;
          }
 
@@ -315,17 +321,31 @@ public final class BestBaitOptimizer {
       return bySize != 0 ? bySize : first.recipe.key().compareTo(second.recipe.key());
    }
 
-   /** The bait's chance per bite: spawns that need a different bait item drop out. */
+   /**
+    * The bait's chance per bite: spawns that need a different bait item drop out. A split spawn counts once, here
+    * rather than when the bites are gathered, since its parts may ask for different bait.
+    */
    static double chancePerBite(BaitRecipe recipe, List<WeightedBite> bites, int bucketCount) {
       String baitId = baitItemId(recipe);
       double[] totalWeights = new double[bucketCount];
       double[] targetWeights = new double[bucketCount];
+      Set<String> counted = null;
       for (WeightedBite bite : bites) {
          if (!bite.baitIds.isEmpty() && (baitId == null || !bite.baitIds.contains(baitId))) {
             continue;
          }
 
          double weight = bite.baseWeight * recipe.weightFactor(bite.traits);
+         if (weight > 0.0 && bite.splitGroup != null) {
+            if (counted == null) {
+               counted = new java.util.HashSet<>();
+            }
+
+            if (!counted.add(bite.splitGroup)) {
+               continue;
+            }
+         }
+
          if (weight > 0.0) {
             totalWeights[bite.bucket] += weight;
             if (bite.target) {
@@ -417,7 +437,10 @@ public final class BestBaitOptimizer {
       return lower.indexOf(':') >= 0 ? lower : "minecraft:" + lower;
    }
 
-   /** Every fishing spawn with a known species and fishing bucket. */
+   /**
+    * Every fishing spawn with a known species and fishing bucket. Which structures exist depends on the world, so
+    * callers check {@link StructureSelectorPolicy#routeIsAvailable} themselves; this index outlives a world.
+    */
    private List<IndexedSpawn> spawnIndex() {
       List<IndexedSpawn> index = preparedIndex;
       if (index != null && preparedData == this.data) {
@@ -434,7 +457,7 @@ public final class BestBaitOptimizer {
          List<IndexedSpawn> spawns = new ArrayList<>();
          for (SpawnEntry entry : this.data.spawns()) {
             int bucket = SnackBuckets.indexIn(buckets, entry.bucket);
-            if (!entry.isFishingRoute() || bucket < 0 || !StructureSelectorPolicy.routeIsAvailable(entry)) {
+            if (!entry.isFishingRoute() || bucket < 0) {
                continue;
             }
 
@@ -488,7 +511,8 @@ public final class BestBaitOptimizer {
    public record Simulation(BaitRecipe recipe, BaitRecipe.RodSetup rod, SpawnEntry route, double targetChance, List<SpeciesOdds> species) {
    }
 
-   record WeightedBite(int bucket, double baseWeight, boolean target, SpeciesInfo.ResolvedTraits traits, Set<String> baitIds) {
+   /** @param splitGroup the bite's {@link SpawnEntry#splitGroup}, so a split spawn is counted once */
+   record WeightedBite(int bucket, double baseWeight, boolean target, SpeciesInfo.ResolvedTraits traits, Set<String> baitIds, String splitGroup) {
    }
 
    private record Scored(BaitRecipe recipe, double chance, double perHour) {

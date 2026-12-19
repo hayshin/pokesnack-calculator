@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,6 +64,8 @@ public final class LocalSpawnModel {
       }
 
       List<Candidate> candidates = new ArrayList<>();
+      // The entries one split spawn became count as one candidate: the first that fits, at the best weight of any.
+      Map<String, Integer> splitCandidates = new HashMap<>();
       for (SpawnEntry entry : data.spawns()) {
          PositionType type = PositionType.fromId(entry.context);
          List<SpawnPosition> positions = type == null ? null : byType.get(type);
@@ -89,9 +92,25 @@ public final class LocalSpawnModel {
             }
          }
 
-         if (possible) {
-            candidates.add(new Candidate(entry, species, species.resolveForSpawnString(entry.pokemonExpression), bucket, type, highest));
+         if (!possible) {
+            continue;
          }
+
+         Integer sibling = entry.splitGroup == null ? null : splitCandidates.get(entry.splitGroup);
+         if (sibling != null) {
+            Candidate kept = candidates.get(sibling);
+            if (highest > kept.highestBaseWeight()) {
+               candidates.set(sibling, new Candidate(kept.entry(), kept.species(), kept.traits(), kept.bucket(), kept.type(), highest));
+            }
+
+            continue;
+         }
+
+         if (entry.splitGroup != null) {
+            splitCandidates.put(entry.splitGroup, candidates.size());
+         }
+
+         candidates.add(new Candidate(entry, species, species.resolveForSpawnString(entry.pokemonExpression), bucket, type, highest));
       }
 
       return new LocalSpawnModel(candidates, config);
