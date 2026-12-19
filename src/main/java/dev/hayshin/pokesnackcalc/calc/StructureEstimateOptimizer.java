@@ -5,13 +5,13 @@ import dev.hayshin.pokesnackcalc.data.DataIndex;
 import dev.hayshin.pokesnackcalc.data.SpawnEntry;
 import dev.hayshin.pokesnackcalc.data.SpeciesInfo;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -104,7 +104,7 @@ public final class StructureEstimateOptimizer {
 
    /** Every (biome, structure route) pair the target could spawn in, with the spawns that could share the spot. */
    private List<Scenario> scenarios(BiomeLookup biomeLookup, List<SpawnEntry> structureRoutes, boolean practicalHabitats) {
-      Set<SpawnEntry> targetRoutes = new HashSet<>(structureRoutes);
+      Predicate<SpawnEntry> isTargetRoute = SpawnEntry.sameSpawnAsAny(structureRoutes);
       Map<String, List<SpawnEntry>> spawnsByContext = new LinkedHashMap<>();
       for (SpawnEntry entry : this.data.spawns()) {
          if (!entry.isFishingRoute() && StructureSelectorPolicy.routeIsAvailable(entry)) {
@@ -136,7 +136,7 @@ public final class StructureEstimateOptimizer {
 
                double weight = SpawnCalculator.baseWeight(biome, entry, profile);
                if (weight > 0.0 && once.admit(entry)) {
-                  spawns.add(new WeightedSpawn(bucket, weight, targetRoutes.contains(entry), species.resolveForSpawnString(entry.pokemonExpression)));
+                  spawns.add(new WeightedSpawn(bucket, weight, isTargetRoute.test(entry), species.resolveForSpawnString(entry.pokemonExpression)));
                }
             }
 

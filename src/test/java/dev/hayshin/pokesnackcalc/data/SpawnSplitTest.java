@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.google.gson.JsonParser;
+import dev.hayshin.pokesnackcalc.calc.BestPokeSnackOptimizer;
 import dev.hayshin.pokesnackcalc.calc.Seasoning;
 import dev.hayshin.pokesnackcalc.calc.SpawnCalculator;
 import dev.hayshin.pokesnackcalc.testing.Fixtures;
@@ -55,6 +56,23 @@ class SpawnSplitTest {
       assertEquals(donphanChance(index(oneCondition)), donphanChance(index(twoConditions)), 1e-12);
    }
 
+   /**
+    * The first part of the split target has no biome limit, so it isn't a ranked route, but it fits the savanna and is
+    * the one admitted. It must still count as the target, not as a competitor that hides the savanna part.
+    */
+   @Test
+   void aSplitTargetCountsAsTheTargetWhicheverPartIsAdmitted() throws IOException {
+      String split = """
+         { "id": "test-split-donphan", "pokemon": "donphan", "type": "pokemon", "spawnablePositionType": "grounded",
+           "bucket": "common", "weight": 10.0,
+           "conditions": [ { "minY": -64 }, { "biomes": ["#cobblemon:is_savanna"] } ] }""";
+      String biomeOnly = """
+         { "id": "test-split-donphan", "pokemon": "donphan", "type": "pokemon", "spawnablePositionType": "grounded",
+           "bucket": "common", "weight": 10.0, "condition": { "biomes": ["#cobblemon:is_savanna"] } }""";
+
+      assertEquals(optimizedDonphanChance(index(biomeOnly)), optimizedDonphanChance(index(split)), 1e-12);
+   }
+
    @Test
    void anEntryRefusesSeveralConditions() {
       SpawnCondition condition = SpawnCondition.from(JsonParser.parseString("{\"minY\":0}").getAsJsonObject());
@@ -68,6 +86,16 @@ class SpawnSplitTest {
       return new SpawnCalculator(index)
          .simulateForTarget(Fixtures.biome("savanna"), List.of(Seasoning.NONE, Seasoning.NONE, Seasoning.NONE), "donphan")
          .targetChance();
+   }
+
+   private static double optimizedDonphanChance(DataIndex index) {
+      BestPokeSnackOptimizer.clearCache();
+      BestPokeSnackOptimizer.clearPreparedIndex();
+      return new BestPokeSnackOptimizer(index).optimizeAllBiomes(Fixtures.biomes(), "donphan", 50).combinations().stream()
+         .filter(combination -> combination.biomeId().equals("minecraft:savanna"))
+         .findFirst()
+         .orElseThrow()
+         .chance();
    }
 
    private DataIndex index(String competitor) throws IOException {

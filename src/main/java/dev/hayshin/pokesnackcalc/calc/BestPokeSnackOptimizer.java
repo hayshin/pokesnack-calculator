@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -74,6 +75,7 @@ public final class BestPokeSnackOptimizer {
       Set<SpawnEntry> targetRoutes = new HashSet<>(this.data.spawnsForSpecies(target.key(), spawnFilter).stream().filter(SpawnEntry::isBiomeRankable).toList());
       List<SnackRecipe> recipes = this.candidateRecipes(target, spawnFilter, options).stream().map(SnackRecipe::of).toList();
       List<RouteCompetitors> routeCompetitors = this.routeCompetitors(targetRoutes);
+      Predicate<SpawnEntry> isTargetRoute = SpawnEntry.sameSpawnAsAny(targetRoutes);
       Map<String, GlobalCombinationResult> bestByBiome = new LinkedHashMap<>();
       int preparedRouteCount = 0;
 
@@ -85,7 +87,7 @@ public final class BestPokeSnackOptimizer {
 
          List<BiomeRoute> routes = new ArrayList<>(routeCompetitors.size());
          for (RouteCompetitors competitors : routeCompetitors) {
-            BiomeRoute route = prepareRoute(biome, competitors, target, targetRoutes, options.practicalHabitats());
+            BiomeRoute route = prepareRoute(biome, competitors, target, isTargetRoute, options.practicalHabitats());
             if (route != null) {
                routes.add(route);
             }
@@ -248,7 +250,7 @@ public final class BestPokeSnackOptimizer {
       return result;
    }
 
-   private static BiomeRoute prepareRoute(BiomeMatcher biome, RouteCompetitors competitors, SpeciesInfo target, Set<SpawnEntry> targetRoutes, boolean practicalHabitats) {
+   private static BiomeRoute prepareRoute(BiomeMatcher biome, RouteCompetitors competitors, SpeciesInfo target, Predicate<SpawnEntry> isTargetRoute, boolean practicalHabitats) {
       SpawnEntry route = competitors.profile.targetEntry;
       if (!biome.satisfiesEntryBiome(route) || !HabitatPolicy.allows(biome, route, practicalHabitats)) {
          return null;
@@ -263,7 +265,7 @@ public final class BestPokeSnackOptimizer {
 
          double weight = SpawnCalculator.baseWeight(biome, spawn.entry, competitors.profile);
          if (weight > 0.0 && once.admit(spawn.entry)) {
-            boolean isTarget = spawn.speciesKey.equals(target.key()) && targetRoutes.contains(spawn.entry);
+            boolean isTarget = spawn.speciesKey.equals(target.key()) && isTargetRoute.test(spawn.entry);
             spawns.add(new WeightedSpawn(spawn.bucket, weight, isTarget, spawn.traits));
          }
       }

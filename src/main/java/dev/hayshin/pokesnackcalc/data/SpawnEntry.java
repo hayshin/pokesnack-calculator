@@ -1,10 +1,12 @@
 package dev.hayshin.pokesnackcalc.data;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class SpawnEntry {
    public final String id;
@@ -233,6 +235,22 @@ public final class SpawnEntry {
          conditions = List.copyOf(conditions);
          antiConditions = List.copyOf(antiConditions);
       }
+   }
+
+   /**
+    * Matches the routes and every entry split from the same spawn as one of them. {@link OncePerSpawn} counts whichever
+    * sibling it admits first, so decide whether that entry is a target with this rather than by route membership.
+    */
+   public static Predicate<SpawnEntry> sameSpawnAsAny(Collection<SpawnEntry> routes) {
+      Set<SpawnEntry> entries = new HashSet<>(routes);
+      Set<String> groups = new HashSet<>();
+      for (SpawnEntry route : routes) {
+         if (route.splitGroup != null) {
+            groups.add(route.splitGroup);
+         }
+      }
+
+      return entry -> entries.contains(entry) || entry.splitGroup != null && groups.contains(entry.splitGroup);
    }
 
    /**
