@@ -89,7 +89,7 @@ public final class TomStorageBridge {
    public static boolean isSearchFieldFocused(Object screen) {
       try {
          return tomField(screen, "searchField") instanceof TextFieldWidget field && field.isFocused();
-      } catch (ReflectiveOperationException | RuntimeException error) {
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
          return false;
       }
    }
@@ -155,7 +155,7 @@ public final class TomStorageBridge {
 
             resetTransferState();
          }
-      } catch (Exception error) {
+      } catch (Exception | LinkageError error) {
          PENDING.clear();
          SessionDiagnostics.error("tom-storage-transfer", error);
          if (transferOwner != null) {
@@ -304,7 +304,7 @@ public final class TomStorageBridge {
                      : "Pulling " + total + " item" + (total == 1 ? "" : "s") + ": " + transferSummary
                )
          );
-      } catch (Exception error) {
+      } catch (Exception | LinkageError error) {
          PENDING.clear();
          resetTransferState();
          SessionDiagnostics.error("tom-storage-pull", error);
@@ -329,7 +329,7 @@ public final class TomStorageBridge {
          }
 
          return itemIds;
-      } catch (ReflectiveOperationException | RuntimeException error) {
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
          SessionDiagnostics.error("tom-storage-read", error);
          return Set.of();
       }
